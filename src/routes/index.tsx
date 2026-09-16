@@ -105,11 +105,6 @@ const process = [
   { number: "05", title: "Deliver", details: "Final walkthrough\nOngoing support" },
 ];
 
-const articles = [
-  { category: "Materials", title: "Choosing the Right Pavers", read: "6 min read" },
-  { category: "Planning", title: "What Does an Outdoor Living Project Cost?", read: "8 min read" },
-  { category: "Design", title: "Pool Design Fundamentals", read: "5 min read" },
-];
 
 function ArrowLink({ children, href = "#start-project" }: { children: React.ReactNode; href?: string }) {
   return (
