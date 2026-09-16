@@ -63,7 +63,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const navItems = ["Services", "Portfolio", "Process", "About", "DPG University", "Financing"];
+const navItems = ["Services", "Portfolio", "Process", "About", "Financing"];
 
 const metrics = [
   { value: "30+", label: "Years of Experience", icon: Award },
