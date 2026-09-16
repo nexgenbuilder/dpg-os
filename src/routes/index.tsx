@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -267,7 +267,7 @@ function Index() {
             <a href="tel:+19252395645" className="flex items-center gap-2 text-xs font-bold"><Phone className="size-4 text-accent" />(925) 239-5645</a>
             <Button asChild className="h-11 rounded-none bg-accent px-5 text-xs font-bold uppercase text-accent-foreground hover:bg-accent/90"><a href="#start-project">Start your project <ArrowRight /></a></Button>
           </div>
-          <Button aria-label={menuOpen ? "Close menu" : "Open menu" variant="ghost" size="icon" className="rounded-none lg:hidden" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X /> : <Menu />}</Button>
+          <Button aria-label={menuOpen ? "Close menu" : "Open menu"} variant="ghost" size="icon" className="rounded-none lg:hidden" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X /> : <Menu />}</Button>
         </div>
         {menuOpen ? (
           <nav className="absolute inset-x-0 top-full border-b border-border bg-background p-5 lg:hidden">
