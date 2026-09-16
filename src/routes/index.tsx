@@ -368,7 +368,12 @@ function Index() {
           <img src={visualizerImage} alt="Landscape blueprint transitioning into a finished outdoor environment" className="absolute inset-0 h-full w-full object-cover" width={1600} height={912} loading="lazy" />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,var(--hero-overlay)_38%,transparent_78%)]" />
           <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 py-16 sm:px-8 lg:items-center lg:px-10">
-            <div className="max-w-xl"><p className="eyebrow">DPG Design Visualizer</p><h2 className="display mt-5 text-6xl leading-[.85] sm:text-8xl">SEE IT<br /><span className="text-accent">BEFORE</span><br />WE BUILD IT.</h2><p className="mt-6 max-w-md text-sm leading-7 text-foreground/80">Explore your outdoor living concept before construction begins. One vision—from first line to finished environment.</p><div className="mt-8"><Button className="h-13 rounded-none bg-accent px-7 text-xs uppercase text-accent-foreground"><Play /> Explore DPG Design</Button></div></div>
+            <div className="max-w-xl">
+              <span className="inline-flex items-center gap-2 border border-accent bg-accent/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-accent"><Sparkles className="size-3" aria-hidden="true" /> Coming soon</span>
+              <h2 className="display mt-5 text-6xl leading-[.85] sm:text-8xl">SEE IT<br /><span className="text-accent">BEFORE</span><br />WE BUILD IT.</h2>
+              <p className="mt-6 max-w-md text-sm leading-7 text-foreground/80">The DPG Design Visualizer is in development. Soon you'll be able to explore your outdoor living concept before construction begins—from first blueprint line to finished environment.</p>
+              <div className="mt-8 inline-flex h-12 items-center gap-2 border border-foreground/30 px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/70"><Play className="size-4" aria-hidden="true" /> Launching soon</div>
+            </div>
           </div>
         </section>
 
