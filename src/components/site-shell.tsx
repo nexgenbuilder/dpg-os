@@ -6,21 +6,9 @@ import logoAsset from "@/assets/dpg-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { PHONE_DISPLAY, PHONE_HREF, navItems } from "@/lib/site-content";
 
-export function ArrowLink({
-  children,
-  to = "/contact",
-  hash,
-}: {
-  children: React.ReactNode;
-  to?: string;
-  hash?: string;
-}) {
+export function ArrowLink({ children, to = "/contact" }: { children: React.ReactNode; to?: string }) {
   return (
-    <Link
-      to={to}
-      hash={hash}
-      className="group inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent"
-    >
+    <Link to={to} className="group inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">
       {children}
       <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
     </Link>
