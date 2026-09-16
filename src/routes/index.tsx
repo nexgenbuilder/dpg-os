@@ -377,13 +377,6 @@ function Index() {
           </div>
         </section>
 
-        <section id="dpg-university" className="section-shell">
-          <SectionHeading eyebrow="DPG University" title={<>BETTER PROJECTS START<br /><span className="text-muted-foreground">WITH BETTER INFORMATION.</span></>} copy="Expert guidance for planning, designing and building an outdoor environment that lasts." />
-          <div className="mt-12 grid gap-3 md:grid-cols-3">
-            {articles.map((article, index) => <article key={article.title} className="group border border-border bg-card p-6 sm:p-8"><div className="flex items-center justify-between"><span className="eyebrow">{article.category}</span><span className="display text-4xl text-border">0{index + 1}</span></div><h3 className="display mt-16 text-3xl leading-none">{article.title}</h3><div className="mt-8 flex items-center justify-between border-t border-border pt-5"><span className="text-[10px] uppercase text-muted-foreground">{article.read}</span><ArrowRight className="size-5 text-accent transition-transform group-hover:translate-x-1" /></div></article>)}
-          </div>
-          <div className="mt-8"><ArrowLink>Explore DPG University</ArrowLink></div>
-        </section>
 
         <section className="border-y border-border bg-secondary">
           <div className="mx-auto grid max-w-[1500px] lg:grid-cols-2">
