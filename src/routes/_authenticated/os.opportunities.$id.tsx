@@ -128,7 +128,7 @@ function OpportunityDetail() {
       });
       await supabase.from("audit_events").insert({
         actor_id: session?.userId ?? null,
-        actor_name: session?.profile?.full_name ?? null,
+        actor_name: session?.fullName ?? null,
         action: "stage_changed",
         record_type: "opportunity",
         record_id: id,
