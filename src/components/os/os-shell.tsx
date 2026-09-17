@@ -236,6 +236,12 @@ export function OsShell({ children }: { children: ReactNode }) {
                     ))
                   )}
                 </ul>
+                <Link
+                  to="/os/notifications"
+                  className="block border-t border-[var(--os-border)] px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent"
+                >
+                  View all notifications
+                </Link>
               </div>
             ) : null}
           </div>
