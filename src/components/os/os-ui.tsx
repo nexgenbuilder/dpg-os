@@ -99,3 +99,121 @@ export function money(value: number): string {
     maximumFractionDigits: 0,
   }).format(value);
 }
+
+export function OsPill({
+  label,
+  tone = "muted",
+}: {
+  label: string;
+  tone?: "muted" | "accent" | "warn" | "good";
+}) {
+  const tones: Record<string, string> = {
+    muted: "border-[var(--os-border)] text-muted-foreground",
+    accent: "border-accent/60 text-accent",
+    warn: "border-destructive/60 text-destructive",
+    good: "border-emerald-500/50 text-emerald-400",
+  };
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-sm border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]",
+        tones[tone],
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function OsTabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: { id: string; label: string }[];
+  active: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap gap-1 border-b border-[var(--os-border)]">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => onChange(t.id)}
+          className={cn(
+            "-mb-px border-b-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors",
+            active === t.id
+              ? "border-accent text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function OsFilterBar({
+  options,
+  active,
+  onChange,
+}: {
+  options: { id: string; label: string; count?: number }[];
+  active: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          onClick={() => onChange(o.id)}
+          className={cn(
+            "rounded-sm border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors",
+            active === o.id
+              ? "border-accent bg-accent text-accent-foreground"
+              : "border-[var(--os-border)] text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+          {typeof o.count === "number" ? <span className="ml-1.5 opacity-70">{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function OsField({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <div className="mt-1 text-sm text-foreground">{value ?? "—"}</div>
+    </div>
+  );
+}
+
+export function OsEmpty({ message }: { message: string }) {
+  return <p className="py-8 text-center text-sm text-muted-foreground">{message}</p>;
+}
+
+export function labelize(value: string | null | undefined): string {
+  if (!value) return "—";
+  return value
+    .split("_")
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+export function shortDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function relativeDays(value: string | null | undefined): string {
+  if (!value) return "No contact logged";
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${days} days ago`;
+}
