@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      assemblies: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          measurement_unit: string
+          name: string
+          project_type: Database["public"]["Enums"]["project_type"] | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          measurement_unit?: string
+          name: string
+          project_type?: Database["public"]["Enums"]["project_type"] | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          measurement_unit?: string
+          name?: string
+          project_type?: Database["public"]["Enums"]["project_type"] | null
+        }
+        Relationships: []
+      }
+      assembly_materials: {
+        Row: {
+          assembly_id: string
+          id: string
+          item_id: string | null
+          material_name: string
+          quantity_per_unit: number
+          sort_order: number
+          unit: string
+          waste_factor: number
+        }
+        Insert: {
+          assembly_id: string
+          id?: string
+          item_id?: string | null
+          material_name: string
+          quantity_per_unit?: number
+          sort_order?: number
+          unit?: string
+          waste_factor?: number
+        }
+        Update: {
+          assembly_id?: string
+          id?: string
+          item_id?: string | null
+          material_name?: string
+          quantity_per_unit?: number
+          sort_order?: number
+          unit?: string
+          waste_factor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assembly_materials_assembly_id_fkey"
+            columns: ["assembly_id"]
+            isOneToOne: false
+            referencedRelation: "assemblies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assembly_materials_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       change_orders: {
         Row: {
           amount: number
@@ -219,6 +294,334 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string | null
+          entered_by: string | null
+          expense_date: string
+          id: string
+          payment_method: string | null
+          project_id: string | null
+          receipt_url: string | null
+          vendor: string
+        }
+        Insert: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          entered_by?: string | null
+          expense_date?: string
+          id?: string
+          payment_method?: string | null
+          project_id?: string | null
+          receipt_url?: string | null
+          vendor: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          entered_by?: string | null
+          expense_date?: string
+          id?: string
+          payment_method?: string | null
+          project_id?: string | null
+          receipt_url?: string | null
+          vendor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_entered_by_fkey"
+            columns: ["entered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_items: {
+        Row: {
+          average_unit_cost: number
+          category: string
+          created_at: string
+          description: string | null
+          id: string
+          location_id: string | null
+          name: string
+          quantity_allocated: number
+          quantity_on_hand: number
+          quantity_on_order: number
+          reorder_threshold: number
+          sku: string
+          status: string
+          supplier_id: string | null
+          unit: string
+          updated_at: string
+        }
+        Insert: {
+          average_unit_cost?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          location_id?: string | null
+          name: string
+          quantity_allocated?: number
+          quantity_on_hand?: number
+          quantity_on_order?: number
+          reorder_threshold?: number
+          sku: string
+          status?: string
+          supplier_id?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          average_unit_cost?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          location_id?: string | null
+          name?: string
+          quantity_allocated?: number
+          quantity_on_hand?: number
+          quantity_on_order?: number
+          reorder_threshold?: number
+          sku?: string
+          status?: string
+          supplier_id?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_items_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_locations: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+        }
+        Relationships: []
+      }
+      inventory_transactions: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          location_id: string | null
+          notes: string | null
+          performed_by: string | null
+          project_id: string | null
+          quantity: number
+          reason: string | null
+          txn_type: Database["public"]["Enums"]["inventory_txn_type"]
+          unit_cost: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          location_id?: string | null
+          notes?: string | null
+          performed_by?: string | null
+          project_id?: string | null
+          quantity: number
+          reason?: string | null
+          txn_type: Database["public"]["Enums"]["inventory_txn_type"]
+          unit_cost?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          location_id?: string | null
+          notes?: string | null
+          performed_by?: string | null
+          project_id?: string | null
+          quantity?: number
+          reason?: string | null
+          txn_type?: Database["public"]["Enums"]["inventory_txn_type"]
+          unit_cost?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_transactions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_items: {
+        Row: {
+          amount: number
+          description: string
+          id: string
+          invoice_id: string
+          quantity: number
+          sort_order: number
+          unit_price: number
+        }
+        Insert: {
+          amount?: number
+          description: string
+          id?: string
+          invoice_id: string
+          quantity?: number
+          sort_order?: number
+          unit_price?: number
+        }
+        Update: {
+          amount?: number
+          description?: string
+          id?: string
+          invoice_id?: string
+          quantity?: number
+          sort_order?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          due_date: string | null
+          id: string
+          invoice_number: string
+          issue_date: string
+          milestone: string | null
+          notes: string | null
+          project_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          tax: number
+          total: number
+          updated_at: string
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_number: string
+          issue_date?: string
+          milestone?: string | null
+          notes?: string | null
+          project_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          tax?: number
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_number?: string
+          issue_date?: string
+          milestone?: string | null
+          notes?: string | null
+          project_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          tax?: number
+          total?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -571,6 +974,80 @@ export type Database = {
           },
         ]
       }
+      payments: {
+        Row: {
+          amount: number
+          contact_id: string | null
+          created_at: string
+          id: string
+          invoice_id: string | null
+          method: string | null
+          notes: string | null
+          payment_code: string
+          payment_date: string
+          project_id: string | null
+          recorded_by: string | null
+          reference: string | null
+        }
+        Insert: {
+          amount?: number
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          method?: string | null
+          notes?: string | null
+          payment_code: string
+          payment_date?: string
+          project_id?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+        }
+        Update: {
+          amount?: number
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          method?: string | null
+          notes?: string | null
+          payment_code?: string
+          payment_date?: string
+          project_id?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -609,6 +1086,119 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      project_inventory_allocations: {
+        Row: {
+          allocated_by: string | null
+          created_at: string
+          id: string
+          item_id: string
+          project_id: string
+          quantity_allocated: number
+          quantity_consumed: number
+          updated_at: string
+        }
+        Insert: {
+          allocated_by?: string | null
+          created_at?: string
+          id?: string
+          item_id: string
+          project_id: string
+          quantity_allocated?: number
+          quantity_consumed?: number
+          updated_at?: string
+        }
+        Update: {
+          allocated_by?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string
+          project_id?: string
+          quantity_allocated?: number
+          quantity_consumed?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_inventory_allocations_allocated_by_fkey"
+            columns: ["allocated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_inventory_allocations_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_inventory_allocations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_material_requirements: {
+        Row: {
+          assembly_id: string | null
+          created_at: string
+          id: string
+          item_id: string | null
+          material_name: string
+          notes: string | null
+          project_id: string
+          quantity_required: number
+          unit: string
+        }
+        Insert: {
+          assembly_id?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          material_name: string
+          notes?: string | null
+          project_id: string
+          quantity_required?: number
+          unit?: string
+        }
+        Update: {
+          assembly_id?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          material_name?: string
+          notes?: string | null
+          project_id?: string
+          quantity_required?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_material_requirements_assembly_id_fkey"
+            columns: ["assembly_id"]
+            isOneToOne: false
+            referencedRelation: "assemblies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_material_requirements_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_material_requirements_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       project_milestones: {
         Row: {
@@ -883,6 +1473,36 @@ export type Database = {
           },
         ]
       }
+      suppliers: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          notes: string | null
+          phone: string | null
+          website: string | null
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          website?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1005,6 +1625,23 @@ export type Database = {
         | "SUBCONTRACTOR"
         | "VENDOR"
         | "OTHER"
+      inventory_txn_type:
+        | "PURCHASE"
+        | "RECEIVE"
+        | "ALLOCATE"
+        | "RELEASE"
+        | "TRANSFER"
+        | "CONSUME"
+        | "RETURN"
+        | "ADJUSTMENT"
+      invoice_status:
+        | "DRAFT"
+        | "SENT"
+        | "VIEWED"
+        | "PARTIAL"
+        | "PAID"
+        | "OVERDUE"
+        | "VOID"
       lead_status:
         | "NEW"
         | "CONTACTED"
@@ -1194,6 +1831,25 @@ export const Constants = {
         "SUBCONTRACTOR",
         "VENDOR",
         "OTHER",
+      ],
+      inventory_txn_type: [
+        "PURCHASE",
+        "RECEIVE",
+        "ALLOCATE",
+        "RELEASE",
+        "TRANSFER",
+        "CONSUME",
+        "RETURN",
+        "ADJUSTMENT",
+      ],
+      invoice_status: [
+        "DRAFT",
+        "SENT",
+        "VIEWED",
+        "PARTIAL",
+        "PAID",
+        "OVERDUE",
+        "VOID",
       ],
       lead_status: [
         "NEW",
