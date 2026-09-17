@@ -28,6 +28,7 @@ import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
+import { Route as AuthenticatedOsContactsRouteImport } from './routes/_authenticated/os.contacts'
 import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
 
@@ -125,6 +126,11 @@ const AuthenticatedOsIndexRoute = AuthenticatedOsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsContactsRoute = AuthenticatedOsContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsLeadsRoute = AuthenticatedOsLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/': typeof AuthenticatedOsIndexRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio': typeof PortfolioIndexRoute
+  '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os': typeof AuthenticatedOsIndexRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRoute
   '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRoute
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/os/contacts'
     | '/os/leads'
     | '/os/opportunities'
     | '/os/'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/portfolio/$slug'
     | '/portfolio'
+    | '/os/contacts'
     | '/os/leads'
     | '/os/opportunities'
     | '/os'
@@ -266,6 +277,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/_authenticated/os/contacts'
     | '/_authenticated/os/leads'
     | '/_authenticated/os/opportunities'
     | '/_authenticated/os/'
@@ -424,6 +436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsIndexRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/contacts': {
+      id: '/_authenticated/os/contacts'
+      path: '/contacts'
+      fullPath: '/os/contacts'
+      preLoaderRoute: typeof AuthenticatedOsContactsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/_authenticated/os/leads': {
       id: '/_authenticated/os/leads'
       path: '/leads'
@@ -442,12 +461,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedOsRouteChildren {
+  AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRoute
   AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRoute
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
 }
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
+  AuthenticatedOsContactsRoute: AuthenticatedOsContactsRoute,
   AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRoute,
   AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
