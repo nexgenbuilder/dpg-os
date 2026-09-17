@@ -36,6 +36,7 @@ import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
 import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authenticated/os.projects'
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
+import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -176,6 +177,11 @@ const AuthenticatedOsRelationshipsRoute =
     path: '/relationships',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/projects': typeof AuthenticatedOsProjectsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/projects': typeof AuthenticatedOsProjectsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesById {
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/_authenticated/os/projects': typeof AuthenticatedOsProjectsRoute
   '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRouteTypes {
@@ -289,6 +298,7 @@ export interface FileRouteTypes {
     | '/os/opportunities'
     | '/os/projects'
     | '/os/relationships'
+    | '/os/tasks'
     | '/os/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -315,6 +325,7 @@ export interface FileRouteTypes {
     | '/os/opportunities'
     | '/os/projects'
     | '/os/relationships'
+    | '/os/tasks'
     | '/os'
   id:
     | '__root__'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/opportunities'
     | '/_authenticated/os/projects'
     | '/_authenticated/os/relationships'
+    | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
   fileRoutesById: FileRoutesById
 }
@@ -556,6 +568,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsRelationshipsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/tasks': {
+      id: '/_authenticated/os/tasks'
+      path: '/tasks'
+      fullPath: '/os/tasks'
+      preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
   }
 }
 
@@ -568,6 +587,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
   AuthenticatedOsProjectsRoute: typeof AuthenticatedOsProjectsRoute
   AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
+  AuthenticatedOsTasksRoute: typeof AuthenticatedOsTasksRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
 }
 
@@ -580,6 +600,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
   AuthenticatedOsProjectsRoute: AuthenticatedOsProjectsRoute,
   AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
+  AuthenticatedOsTasksRoute: AuthenticatedOsTasksRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
 }
 
