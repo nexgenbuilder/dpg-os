@@ -94,6 +94,9 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
           ))}
         </nav>
         <div className="hidden items-center gap-5 lg:flex">
+          <Link to="/auth" className="nav-link text-muted-foreground hover:text-accent">
+            Portal
+          </Link>
           <a href={PHONE_HREF} className="flex items-center gap-2 text-xs font-bold">
             <Phone className="size-4 text-accent" />
             {PHONE_DISPLAY}
@@ -130,6 +133,9 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
             <Link to="/contact" onClick={() => setMenuOpen(false)} className="border-b border-border px-2 py-4 text-sm font-bold uppercase">
               Contact
             </Link>
+            <Link to="/auth" onClick={() => setMenuOpen(false)} className="border-b border-border px-2 py-4 text-sm font-bold uppercase text-muted-foreground">
+              Team portal
+            </Link>
           </div>
           <Button asChild className="mt-5 h-12 w-full rounded-none bg-accent text-accent-foreground">
             <Link to="/contact" onClick={() => setMenuOpen(false)}>
@@ -163,6 +169,9 @@ function Footer() {
               ))}
               <Link to="/contact" className="hover:text-accent">
                 Contact
+              </Link>
+              <Link to="/auth" className="hover:text-accent">
+                Team portal
               </Link>
             </div>
           </div>
