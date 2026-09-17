@@ -124,7 +124,7 @@ function Index() {
               <article key={project.title} className={`group relative min-h-[420px] overflow-hidden border border-border ${index === 0 ? "lg:col-span-7" : "lg:col-span-5"}`}>
                 <img src={project.image} alt={project.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" width={1600} height={1008} loading="lazy" />
                 <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" />
-                <div className="absolute inset-x-0 bottom-0 p-6"><span className="display text-4xl text-accent/70">0{index + 1}</span><h3 className="display mt-2 text-3xl">{project.title}</h3><p className="mt-2 text-xs uppercase text-muted-foreground">{project.tags}</p><div className="mt-5"><ArrowLink to="/portfolio">Explore project</ArrowLink></div></div>
+                <div className="absolute inset-x-0 bottom-0 p-6"><span className="display text-4xl text-accent/70">0{index + 1}</span><h3 className="display mt-2 text-3xl">{project.title}</h3><p className="mt-2 text-xs uppercase text-muted-foreground">{project.tags}</p><div className="mt-5"><Link to="/portfolio/$slug" params={{ slug: project.slug }} className="group/link inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Explore project<ArrowRight className="size-4 transition-transform group-hover/link:translate-x-1" aria-hidden="true" /></Link></div></div>
               </article>
             )) : <div className="col-span-12 border border-border p-12 text-center text-muted-foreground">More {filter.toLowerCase()} projects are being prepared for the full portfolio.</div>}
           </div>
