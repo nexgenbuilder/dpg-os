@@ -7,7 +7,10 @@ export type SiteTheme = "dark" | "white";
 const ThemeContext = createContext<SiteTheme>("dark");
 
 export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<SiteTheme>("dark");
+  const [theme, setTheme] = useState<SiteTheme>(() => {
+    if (typeof document === "undefined") return "dark";
+    return document.documentElement.dataset["siteTheme"] === "white" ? "white" : "dark";
+  });
   const { data } = useQuery({
     queryKey: ["site-appearance"],
     staleTime: 60_000,

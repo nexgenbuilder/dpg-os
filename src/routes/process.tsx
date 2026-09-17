@@ -47,7 +47,7 @@ function ProcessPage() {
       <section className="section-shell">
         <div className="grid gap-2">
           {processSteps.map((step) => (
-            <article key={step.number} className="grid gap-6 border border-border bg-card p-7 sm:p-10 lg:grid-cols-[120px_minmax(0,.7fr)_minmax(0,1.3fr)] lg:items-center">
+            <article key={step.number} data-motion data-motion-item className="kinetic-card grid gap-6 border border-border bg-card p-7 sm:p-10 lg:grid-cols-[120px_minmax(0,.7fr)_minmax(0,1.3fr)] lg:items-center">
               <span className="display text-6xl text-accent/70">{step.number}</span>
               <h2 className="display text-4xl">{step.title}</h2>
               <div>
@@ -73,7 +73,7 @@ function ProcessPage() {
           />
           <div className="mt-10 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
             {principles.map(({ label, icon: Icon }) => (
-              <div key={label} className="border border-border bg-card p-5 text-center">
+              <div key={label} data-motion data-motion-item className="kinetic-card border border-border bg-card p-5 text-center">
                 <Icon className="mx-auto size-7 text-accent" strokeWidth={1.5} />
                 <p className="mt-5 text-[11px] font-bold uppercase leading-5">{label}</p>
               </div>

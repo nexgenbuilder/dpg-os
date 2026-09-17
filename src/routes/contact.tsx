@@ -28,15 +28,15 @@ function ContactPage() {
     <SiteShell>
       <section className="section-shell pt-32 lg:pt-40">
         <div className="grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:gap-16">
-          <div>
-            <p className="eyebrow">Start your project</p>
-            <h1 className="display mt-4 text-6xl leading-[.83] sm:text-7xl">
+          <div data-motion>
+            <p className="eyebrow kinetic-eyebrow">Start your project</p>
+            <div className="kinetic-title-mask"><h1 className="display mt-4 text-6xl leading-[.83] sm:text-7xl">
               LET'S BUILD
               <br />
               SOMETHING
               <br />
               <span className="text-accent">EXTRAORDINARY.</span>
-            </h1>
+            </h1></div>
             <p className="mt-7 max-w-md text-sm leading-7 text-muted-foreground">
               Tell us where you are and where you want to go. We'll bring the design, planning and craftsmanship together.
             </p>
