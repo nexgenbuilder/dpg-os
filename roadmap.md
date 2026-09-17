@@ -16,5 +16,5 @@ Note: DPG University has been removed from scope at client request.
 - [x] Sprint 4: Inventory, materials, financials
 - [x] Sprint 5: Tasks, communications, notifications, role workspaces
 - [x] Sprint 6: Reporting and admin portal (automations removed from scope)
-- [ ] Sprint 7: Blog CMS and website connection
+- [x] Sprint 7: Blog CMS and website connection (public journal at /journal)
 - [ ] Sprint 8: Polish and full demo run-through
