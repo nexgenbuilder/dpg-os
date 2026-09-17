@@ -1412,8 +1412,12 @@ export type Database = {
           created_at: string
           filename: string
           id: string
+          is_archived: boolean
+          media_kind: string
           mime_type: string | null
+          poster_url: string | null
           size_bytes: number | null
+          storage_path: string | null
           uploaded_by: string | null
           url: string
         }
@@ -1422,8 +1426,12 @@ export type Database = {
           created_at?: string
           filename: string
           id?: string
+          is_archived?: boolean
+          media_kind?: string
           mime_type?: string | null
+          poster_url?: string | null
           size_bytes?: number | null
+          storage_path?: string | null
           uploaded_by?: string | null
           url: string
         }
@@ -1432,8 +1440,12 @@ export type Database = {
           created_at?: string
           filename?: string
           id?: string
+          is_archived?: boolean
+          media_kind?: string
           mime_type?: string | null
+          poster_url?: string | null
           size_bytes?: number | null
+          storage_path?: string | null
           uploaded_by?: string | null
           url?: string
         }
@@ -2169,6 +2181,98 @@ export type Database = {
           value?: string
         }
         Relationships: []
+      }
+      site_media_placements: {
+        Row: {
+          created_at: string
+          default_alt_text: string
+          default_url: string
+          id: string
+          media_id: string | null
+          page_label: string
+          placement_key: string
+          placement_label: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          default_alt_text?: string
+          default_url: string
+          id?: string
+          media_id?: string | null
+          page_label: string
+          placement_key: string
+          placement_label: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          default_alt_text?: string
+          default_url?: string
+          id?: string
+          media_id?: string | null
+          page_label?: string
+          placement_key?: string
+          placement_label?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_media_placements_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_media_placements_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_settings: {
+        Row: {
+          created_at: string
+          id: string
+          setting_key: string
+          setting_value: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          setting_key: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          setting_key?: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       suppliers: {
         Row: {

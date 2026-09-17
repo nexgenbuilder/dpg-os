@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { PostBody } from "@/components/post-body";
+import { MediaPicker } from "@/components/os/media-picker";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import {
@@ -318,7 +319,7 @@ function PostEditor() {
               </Field>
               <Field
                 label="Body"
-                hint="Use ## for a heading, ### for a sub-heading, > for a quote, - for list items and ![alt](image link) for an image."
+                hint="Use ## for headings, > for quotes and - for lists. Add uploaded images or videos below."
               >
                 <textarea
                   value={draft.body}
@@ -326,6 +327,9 @@ function PostEditor() {
                   rows={20}
                   className={`${inputClass} font-mono text-xs leading-6`}
                 />
+              </Field>
+              <Field label="Add media to article">
+                <MediaPicker onPick={(url, kind) => setDraft((d) => ({ ...d, body: `${d.body}${d.body ? "\n\n" : ""}${kind === "video" ? `@[video](${url})` : `![Image description](${url})`}` }))} />
               </Field>
               <Field label="Featured image link">
                 <input
@@ -335,6 +339,7 @@ function PostEditor() {
                   placeholder="https://…"
                 />
               </Field>
+              <MediaPicker kind="image" onPick={(url) => setDraft((d) => ({ ...d, featured_image_url: url }))} />
             </OsCard>
           ) : tab === "seo" ? (
             <OsCard className="space-y-4">
@@ -360,6 +365,10 @@ function PostEditor() {
                   className={inputClass}
                   placeholder="https://…"
                 />
+              </Field>
+              <MediaPicker kind="image" onPick={(url) => setDraft((d) => ({ ...d, social_image_url: url }))} />
+              <Field label="Embed a YouTube or Vimeo video" hint="Only YouTube and Vimeo links are accepted.">
+                <div className="flex gap-2"><input id="video-embed-url" className={inputClass} placeholder="https://youtube.com/watch?v=…" /><button type="button" onClick={() => { const input = document.getElementById("video-embed-url") as HTMLInputElement | null; if (input?.value) { setDraft((d) => ({ ...d, body: `${d.body}${d.body ? "\n\n" : ""}@[embed](${input.value})` })); input.value = ""; } }} className="border border-accent px-3 text-[10px] font-bold uppercase text-accent">Add</button></div>
               </Field>
               <Field label="Canonical URL" hint="Only needed when the article is published elsewhere first.">
                 <input

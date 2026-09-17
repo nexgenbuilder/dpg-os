@@ -53,7 +53,7 @@ export const Route = createFileRoute("/journal/$slug")({
         <h1 className="display text-4xl">ARTICLE NOT FOUND</h1>
         <p className="mt-4 text-sm text-muted-foreground">This article may have been moved or unpublished.</p>
         <Button asChild className="mt-8 h-12 rounded-none bg-accent text-accent-foreground">
-          <Link to="/journal">Back to the journal</Link>
+          <Link to="/journal">Back to DPG Journal</Link>
         </Button>
       </div>
     </SiteShell>
@@ -71,7 +71,7 @@ function ArticlePage() {
     <SiteShell>
       <article className="mx-auto max-w-[900px] px-5 pb-24 pt-32 sm:px-8">
         <Link to="/journal" className="eyebrow text-accent">
-          ← Journal
+          ← DPG Journal
         </Link>
         <p className="eyebrow mt-8">{post.category?.name ?? "Outdoor living"}</p>
         <h1 className="display mt-3 text-[clamp(2.25rem,5vw,4.25rem)] leading-[.9]">{post.title}</h1>

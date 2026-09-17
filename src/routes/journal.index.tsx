@@ -7,13 +7,13 @@ export const Route = createFileRoute("/journal/")({
   loader: () => listPublishedPosts(),
   head: () => ({
     meta: [
-      { title: "Outdoor Living Journal | DPG Outdoor Living" },
+      { title: "DPG Journal | DPG Outdoor Living" },
       {
         name: "description",
         content:
           "Cost guides, material comparisons and build notes from a Bay Area design-build contractor with three decades of outdoor living projects.",
       },
-      { property: "og:title", content: "Outdoor Living Journal | DPG Outdoor Living" },
+      { property: "og:title", content: "DPG Journal | DPG Outdoor Living" },
       {
         property: "og:description",
         content: "Cost guides, material comparisons and build notes from the DPG Outdoor Living team.",
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/journal/")({
   errorComponent: () => (
     <SiteShell>
       <JournalFrame>
-        <p className="text-sm text-muted-foreground">The journal is unavailable right now. Please try again shortly.</p>
+        <p className="text-sm text-muted-foreground">DPG Journal is unavailable right now. Please try again shortly.</p>
       </JournalFrame>
     </SiteShell>
   ),
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/journal/")({
 function JournalFrame({ children }: { children: React.ReactNode }) {
   return (
     <section className="mx-auto max-w-[1500px] px-5 pb-24 pt-32 sm:px-8 lg:px-10">
-      <p className="eyebrow">Journal</p>
+      <p className="eyebrow">DPG Journal</p>
       <h1 className="display mt-3 max-w-4xl text-[clamp(2.5rem,6vw,5.5rem)] leading-[.86]">
         NOTES FROM
         <br />

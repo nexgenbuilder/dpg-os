@@ -18,3 +18,7 @@ Note: DPG University has been removed from scope at client request.
 - [x] Sprint 6: Reporting and admin portal (automations removed from scope)
 - [x] Sprint 7: Blog CMS and website connection (public journal at /journal)
 - [ ] Sprint 8: Polish and full demo run-through
+- [x] Sprint 9: Managed media library and website image placement controls
+- [x] Sprint 10: Blog image and video uploads, picker, embeds and public rendering
+- [x] Sprint 11: Private Dark / White website presentation control
+- [x] Sprint 12: Synthetic lawns, DPG Journal rename, motion and homepage introduction

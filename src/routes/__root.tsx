@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { SiteThemeProvider } from "@/components/site-theme";
 
 function NotFoundComponent() {
   return (
@@ -101,6 +102,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=sessionStorage.getItem('dpg-theme-preview')||localStorage.getItem('dpg-active-theme');if(t==='white'||t==='dark')document.documentElement.dataset.siteTheme=t}catch(e){}" }} />
       </head>
       <body>
         {children}
@@ -115,8 +117,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <SiteThemeProvider><Outlet /></SiteThemeProvider>
     </QueryClientProvider>
   );
 }

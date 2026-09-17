@@ -11,6 +11,7 @@ import {
   Star,
   Users,
   Waves,
+  Sprout,
 } from "lucide-react";
 
 import drivewayImage from "@/assets/service-driveway.jpg";
@@ -20,6 +21,7 @@ import poolImage from "@/assets/service-pool.jpg";
 import afterImage from "@/assets/transformation-after.jpg";
 import blackhawkImage from "@/assets/project-blackhawk.jpg";
 import lafayetteImage from "@/assets/project-lafayette.jpg";
+import syntheticLawnImage from "@/assets/service-synthetic-lawn.jpg";
 
 export const PHONE_DISPLAY = "(925) 239-5645";
 export const PHONE_HREF = "tel:+19252395645";
@@ -30,7 +32,7 @@ export const navItems = [
   { label: "Process", to: "/process" },
   { label: "About", to: "/about" },
   { label: "Financing", to: "/financing" },
-  { label: "Journal", to: "/journal" },
+  { label: "DPG Journal", to: "/journal" },
 ] as const;
 
 export const metrics = [
@@ -81,6 +83,13 @@ export const services = [
       "Full outdoor kitchens with weather-rated cabinetry, stone surfaces and layouts planned around how you actually host.",
     image: kitchenImage,
     icon: Building2,
+  },
+  {
+    name: "Synthetic Lawns",
+    description: "Durable. Water-wise. Versatile.",
+    detail: "Premium synthetic lawns designed for year-round use, meaningful water savings and an allergy-friendly outdoor surface.",
+    image: syntheticLawnImage,
+    icon: Sprout,
   },
   {
     name: "Pergolas & Structures",
