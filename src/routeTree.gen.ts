@@ -47,6 +47,7 @@ import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_auth
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
 import { Route as AuthenticatedOsBlogIndexRouteImport } from './routes/_authenticated/os.blog.index'
+import { Route as AuthenticatedOsBlogIdRouteImport } from './routes/_authenticated/os.blog.$id'
 import { Route as AuthenticatedOsCompaniesIndexRouteImport } from './routes/_authenticated/os.companies.index'
 import { Route as AuthenticatedOsCompaniesIdRouteImport } from './routes/_authenticated/os.companies.$id'
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
@@ -258,6 +259,11 @@ const AuthenticatedOsBlogIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOsBlogRoute,
   } as any)
+const AuthenticatedOsBlogIdRoute = AuthenticatedOsBlogIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AuthenticatedOsBlogRoute,
+} as any)
 const AuthenticatedOsCompaniesIndexRoute =
   AuthenticatedOsCompaniesIndexRouteImport.update({
     id: '/',
@@ -373,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
+  '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -415,6 +422,7 @@ export interface FileRoutesByTo {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
+  '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -469,6 +477,7 @@ export interface FileRoutesById {
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
+  '/_authenticated/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/_authenticated/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/_authenticated/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -523,6 +532,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os/'
+    | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
     | '/os/inventory/$id'
@@ -565,6 +575,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os'
+    | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
     | '/os/inventory/$id'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
+    | '/_authenticated/os/blog/$id'
     | '/_authenticated/os/companies/$id'
     | '/_authenticated/os/contacts/$id'
     | '/_authenticated/os/inventory/$id'
@@ -921,6 +933,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsBlogIndexRouteImport
       parentRoute: typeof AuthenticatedOsBlogRoute
     }
+    '/_authenticated/os/blog/$id': {
+      id: '/_authenticated/os/blog/$id'
+      path: '/$id'
+      fullPath: '/os/blog/$id'
+      preLoaderRoute: typeof AuthenticatedOsBlogIdRouteImport
+      parentRoute: typeof AuthenticatedOsBlogRoute
+    }
     '/_authenticated/os/companies/': {
       id: '/_authenticated/os/companies/'
       path: '/'
@@ -1016,10 +1035,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedOsBlogRouteChildren {
+  AuthenticatedOsBlogIdRoute: typeof AuthenticatedOsBlogIdRoute
   AuthenticatedOsBlogIndexRoute: typeof AuthenticatedOsBlogIndexRoute
 }
 
 const AuthenticatedOsBlogRouteChildren: AuthenticatedOsBlogRouteChildren = {
+  AuthenticatedOsBlogIdRoute: AuthenticatedOsBlogIdRoute,
   AuthenticatedOsBlogIndexRoute: AuthenticatedOsBlogIndexRoute,
 }
 
