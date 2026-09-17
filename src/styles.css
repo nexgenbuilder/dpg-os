@@ -204,3 +204,19 @@
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* DPG OS — internal operating system surfaces (near-black, orange accent). */
+.os-root {
+  --background: oklch(0.11 0 0);
+  --foreground: oklch(1 0 0);
+  --muted-foreground: oklch(0.78 0 0);
+  --card: oklch(0.21 0 0);
+  --card-foreground: oklch(1 0 0);
+  --popover: oklch(0.21 0 0);
+  --border: oklch(0.27 0 0);
+  --input: oklch(0.27 0 0);
+  --os-panel: oklch(0.155 0 0);
+  --os-surface: oklch(0.185 0 0);
+  --os-card: oklch(0.21 0 0);
+  --os-border: oklch(0.27 0 0);
+}

@@ -28,6 +28,7 @@ import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
+import { Route as AuthenticatedOsAdminRouteImport } from './routes/_authenticated/os.admin'
 import { Route as AuthenticatedOsAskRouteImport } from './routes/_authenticated/os.ask'
 import { Route as AuthenticatedOsAutomationsRouteImport } from './routes/_authenticated/os.automations'
 import { Route as AuthenticatedOsBlogRouteImport } from './routes/_authenticated/os.blog'
@@ -137,6 +138,11 @@ const AuthenticatedOsIndexRoute = AuthenticatedOsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsAdminRoute = AuthenticatedOsAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsAskRoute = AuthenticatedOsAskRouteImport.update({
   id: '/ask',
   path: '/ask',
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
   '/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/os/blog': typeof AuthenticatedOsBlogRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio': typeof PortfolioIndexRoute
+  '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
   '/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/os/blog': typeof AuthenticatedOsBlogRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
   '/_authenticated/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/_authenticated/os/blog': typeof AuthenticatedOsBlogRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/os/admin'
     | '/os/ask'
     | '/os/automations'
     | '/os/blog'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/portfolio/$slug'
     | '/portfolio'
+    | '/os/admin'
     | '/os/ask'
     | '/os/automations'
     | '/os/blog'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/_authenticated/os/admin'
     | '/_authenticated/os/ask'
     | '/_authenticated/os/automations'
     | '/_authenticated/os/blog'
@@ -574,6 +586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsIndexRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/admin': {
+      id: '/_authenticated/os/admin'
+      path: '/admin'
+      fullPath: '/os/admin'
+      preLoaderRoute: typeof AuthenticatedOsAdminRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/_authenticated/os/ask': {
       id: '/_authenticated/os/ask'
       path: '/ask'
@@ -676,6 +695,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedOsRouteChildren {
+  AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRoute
   AuthenticatedOsAutomationsRoute: typeof AuthenticatedOsAutomationsRoute
   AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRoute
@@ -694,6 +714,7 @@ interface AuthenticatedOsRouteChildren {
 }
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
+  AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRoute,
   AuthenticatedOsAutomationsRoute: AuthenticatedOsAutomationsRoute,
   AuthenticatedOsBlogRoute: AuthenticatedOsBlogRoute,
