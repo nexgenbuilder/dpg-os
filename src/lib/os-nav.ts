@@ -15,7 +15,6 @@ import {
   Settings,
   Target,
   Users,
-  Workflow,
 } from "lucide-react";
 
 export type AppRole =
