@@ -48,6 +48,7 @@ import { Route as AuthenticatedOsCompaniesIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
 import { Route as AuthenticatedOsContactsIdRouteImport } from './routes/_authenticated/os.contacts.$id'
 import { Route as AuthenticatedOsInventoryIndexRouteImport } from './routes/_authenticated/os.inventory.index'
+import { Route as AuthenticatedOsInventoryIdRouteImport } from './routes/_authenticated/os.inventory.$id'
 import { Route as AuthenticatedOsLeadsIndexRouteImport } from './routes/_authenticated/os.leads.index'
 import { Route as AuthenticatedOsLeadsIdRouteImport } from './routes/_authenticated/os.leads.$id'
 import { Route as AuthenticatedOsOpportunitiesIndexRouteImport } from './routes/_authenticated/os.opportunities.index'
@@ -261,6 +262,12 @@ const AuthenticatedOsInventoryIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOsInventoryRoute,
   } as any)
+const AuthenticatedOsInventoryIdRoute =
+  AuthenticatedOsInventoryIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedOsInventoryRoute,
+  } as any)
 const AuthenticatedOsLeadsIndexRoute =
   AuthenticatedOsLeadsIndexRouteImport.update({
     id: '/',
@@ -333,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/os/': typeof AuthenticatedOsIndexRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
@@ -371,6 +379,7 @@ export interface FileRoutesByTo {
   '/os': typeof AuthenticatedOsIndexRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
@@ -419,6 +428,7 @@ export interface FileRoutesById {
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
   '/_authenticated/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/_authenticated/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/_authenticated/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
@@ -467,6 +477,7 @@ export interface FileRouteTypes {
     | '/os/'
     | '/os/companies/$id'
     | '/os/contacts/$id'
+    | '/os/inventory/$id'
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/os'
     | '/os/companies/$id'
     | '/os/contacts/$id'
+    | '/os/inventory/$id'
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
@@ -552,6 +564,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/'
     | '/_authenticated/os/companies/$id'
     | '/_authenticated/os/contacts/$id'
+    | '/_authenticated/os/inventory/$id'
     | '/_authenticated/os/leads/$id'
     | '/_authenticated/os/opportunities/$id'
     | '/_authenticated/os/projects/$id'
@@ -856,6 +869,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsInventoryIndexRouteImport
       parentRoute: typeof AuthenticatedOsInventoryRoute
     }
+    '/_authenticated/os/inventory/$id': {
+      id: '/_authenticated/os/inventory/$id'
+      path: '/$id'
+      fullPath: '/os/inventory/$id'
+      preLoaderRoute: typeof AuthenticatedOsInventoryIdRouteImport
+      parentRoute: typeof AuthenticatedOsInventoryRoute
+    }
     '/_authenticated/os/leads/': {
       id: '/_authenticated/os/leads/'
       path: '/'
@@ -934,11 +954,13 @@ const AuthenticatedOsContactsRouteWithChildren =
   )
 
 interface AuthenticatedOsInventoryRouteChildren {
+  AuthenticatedOsInventoryIdRoute: typeof AuthenticatedOsInventoryIdRoute
   AuthenticatedOsInventoryIndexRoute: typeof AuthenticatedOsInventoryIndexRoute
 }
 
 const AuthenticatedOsInventoryRouteChildren: AuthenticatedOsInventoryRouteChildren =
   {
+    AuthenticatedOsInventoryIdRoute: AuthenticatedOsInventoryIdRoute,
     AuthenticatedOsInventoryIndexRoute: AuthenticatedOsInventoryIndexRoute,
   }
 
