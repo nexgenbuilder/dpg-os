@@ -10,7 +10,7 @@ Note: DPG University has been removed from scope at client request.
 
 # DPG OS 1.0 Roadmap
 
-- [ ] Sprint 1: Foundation — backend, roles, schema, seed data, OS design system and shell (in progress: shell + command center done)
+- [x] Sprint 1: Foundation — backend, roles, schema, seed data, OS design system and shell
 - [x] Sprint 2: CRM and relationships
 - [ ] Sprint 3: Pipeline to project
 - [ ] Sprint 4: Inventory, materials, financials
