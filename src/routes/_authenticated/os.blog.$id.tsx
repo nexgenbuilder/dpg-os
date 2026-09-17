@@ -171,7 +171,7 @@ function PostEditor() {
         title: draft.title,
         slug: draft.slug || slugify(draft.title),
         excerpt: draft.excerpt || null,
-        body: draft.body || null,
+        body: draft.body,
         featured_image_url: draft.featured_image_url || null,
         social_image_url: draft.social_image_url || null,
         seo_title: draft.seo_title || null,
