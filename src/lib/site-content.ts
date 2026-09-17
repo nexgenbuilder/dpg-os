@@ -30,6 +30,7 @@ export const navItems = [
   { label: "Process", to: "/process" },
   { label: "About", to: "/about" },
   { label: "Financing", to: "/financing" },
+  { label: "Journal", to: "/journal" },
 ] as const;
 
 export const metrics = [

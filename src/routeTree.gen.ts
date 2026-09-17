@@ -46,6 +46,7 @@ import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
+import { Route as AuthenticatedOsBlogIndexRouteImport } from './routes/_authenticated/os.blog.index'
 import { Route as AuthenticatedOsCompaniesIndexRouteImport } from './routes/_authenticated/os.companies.index'
 import { Route as AuthenticatedOsCompaniesIdRouteImport } from './routes/_authenticated/os.companies.$id'
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
@@ -251,6 +252,12 @@ const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsBlogIndexRoute =
+  AuthenticatedOsBlogIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedOsBlogRoute,
+  } as any)
 const AuthenticatedOsCompaniesIndexRoute =
   AuthenticatedOsCompaniesIndexRouteImport.update({
     id: '/',
@@ -352,7 +359,7 @@ export interface FileRoutesByFullPath {
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
-  '/os/blog': typeof AuthenticatedOsBlogRoute
+  '/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
   '/os/contacts': typeof AuthenticatedOsContactsRouteWithChildren
@@ -373,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/os/inventory/': typeof AuthenticatedOsInventoryIndexRoute
@@ -400,7 +408,6 @@ export interface FileRoutesByTo {
   '/portfolio': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
-  '/os/blog': typeof AuthenticatedOsBlogRoute
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
@@ -415,6 +422,7 @@ export interface FileRoutesByTo {
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/os/blog': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts': typeof AuthenticatedOsContactsIndexRoute
   '/os/inventory': typeof AuthenticatedOsInventoryIndexRoute
@@ -447,7 +455,7 @@ export interface FileRoutesById {
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
-  '/_authenticated/os/blog': typeof AuthenticatedOsBlogRoute
+  '/_authenticated/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
   '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRouteWithChildren
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/_authenticated/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/_authenticated/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/_authenticated/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/_authenticated/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/_authenticated/os/inventory/': typeof AuthenticatedOsInventoryIndexRoute
@@ -521,6 +530,7 @@ export interface FileRouteTypes {
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
+    | '/os/blog/'
     | '/os/companies/'
     | '/os/contacts/'
     | '/os/inventory/'
@@ -548,7 +558,6 @@ export interface FileRouteTypes {
     | '/portfolio'
     | '/os/admin'
     | '/os/ask'
-    | '/os/blog'
     | '/os/communications'
     | '/os/financials'
     | '/os/notifications'
@@ -563,6 +572,7 @@ export interface FileRouteTypes {
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
+    | '/os/blog'
     | '/os/companies'
     | '/os/contacts'
     | '/os/inventory'
@@ -615,6 +625,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/leads/$id'
     | '/_authenticated/os/opportunities/$id'
     | '/_authenticated/os/projects/$id'
+    | '/_authenticated/os/blog/'
     | '/_authenticated/os/companies/'
     | '/_authenticated/os/contacts/'
     | '/_authenticated/os/inventory/'
@@ -903,6 +914,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/blog/': {
+      id: '/_authenticated/os/blog/'
+      path: '/'
+      fullPath: '/os/blog/'
+      preLoaderRoute: typeof AuthenticatedOsBlogIndexRouteImport
+      parentRoute: typeof AuthenticatedOsBlogRoute
+    }
     '/_authenticated/os/companies/': {
       id: '/_authenticated/os/companies/'
       path: '/'
@@ -996,6 +1014,17 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AuthenticatedOsBlogRouteChildren {
+  AuthenticatedOsBlogIndexRoute: typeof AuthenticatedOsBlogIndexRoute
+}
+
+const AuthenticatedOsBlogRouteChildren: AuthenticatedOsBlogRouteChildren = {
+  AuthenticatedOsBlogIndexRoute: AuthenticatedOsBlogIndexRoute,
+}
+
+const AuthenticatedOsBlogRouteWithChildren =
+  AuthenticatedOsBlogRoute._addFileChildren(AuthenticatedOsBlogRouteChildren)
 
 interface AuthenticatedOsCompaniesRouteChildren {
   AuthenticatedOsCompaniesIdRoute: typeof AuthenticatedOsCompaniesIdRoute
@@ -1097,7 +1126,7 @@ const AuthenticatedOsProjectsRouteWithChildren =
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRoute
-  AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRoute
+  AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRouteWithChildren
   AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
   AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRouteWithChildren
   AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRouteWithChildren
@@ -1116,7 +1145,7 @@ interface AuthenticatedOsRouteChildren {
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRoute,
-  AuthenticatedOsBlogRoute: AuthenticatedOsBlogRoute,
+  AuthenticatedOsBlogRoute: AuthenticatedOsBlogRouteWithChildren,
   AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
   AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRouteWithChildren,
   AuthenticatedOsContactsRoute: AuthenticatedOsContactsRouteWithChildren,
