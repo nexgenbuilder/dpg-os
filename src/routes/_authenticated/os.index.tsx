@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { ROLE_LABELS } from "@/lib/os-nav";
 import { money, OsBar, OsCard, OsMetric, OsPageHeader, OsSectionTitle } from "@/components/os/os-ui";
+import { RoleWorkspace } from "@/components/os/role-workspaces";
 
 export const Route = createFileRoute("/_authenticated/os/")({
   head: () => ({
@@ -118,6 +119,14 @@ function useCommandCenter() {
 }
 
 function CommandCenter() {
+  const { data: session } = useOsSession();
+  const isOwner = session?.roles.includes("owner_admin") ?? false;
+
+  if (session && !isOwner) return <RoleWorkspace role={session.primaryRole} />;
+  return <OwnerCommandCenter />;
+}
+
+function OwnerCommandCenter() {
   const { data: session } = useOsSession();
   const { data, isLoading } = useCommandCenter();
 

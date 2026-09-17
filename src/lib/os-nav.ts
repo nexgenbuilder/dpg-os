@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Bell,
   Bot,
   Boxes,
   Building2,
@@ -58,7 +59,10 @@ const ALL_BUT_FIELD: AppRole[] = [
 export const navGroups: NavGroup[] = [
   {
     title: "Command Center",
-    items: [{ label: "Dashboard", to: "/os", icon: Gauge }],
+    items: [
+      { label: "Dashboard", to: "/os", icon: Gauge },
+      { label: "Notifications", to: "/os/notifications", icon: Bell },
+    ],
   },
   {
     title: "CRM",
