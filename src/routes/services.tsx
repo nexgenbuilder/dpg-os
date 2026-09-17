@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import heroImage from "@/assets/service-pool.jpg";
 import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
+import { servicePages } from "@/lib/service-pages";
 import { processSteps, services } from "@/lib/site-content";
 
 export const Route = createFileRoute("/services")({
