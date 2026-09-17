@@ -43,6 +43,7 @@ import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
+import { Route as AuthenticatedOsLeadsIndexRouteImport } from './routes/_authenticated/os.leads.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -220,6 +221,12 @@ const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsLeadsIndexRoute =
+  AuthenticatedOsLeadsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedOsLeadsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -248,13 +255,14 @@ export interface FileRoutesByFullPath {
   '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/inventory': typeof AuthenticatedOsInventoryRoute
-  '/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/projects': typeof AuthenticatedOsProjectsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
+  '/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -281,13 +289,13 @@ export interface FileRoutesByTo {
   '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/inventory': typeof AuthenticatedOsInventoryRoute
-  '/os/leads': typeof AuthenticatedOsLeadsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/projects': typeof AuthenticatedOsProjectsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
+  '/os/leads': typeof AuthenticatedOsLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -318,13 +326,14 @@ export interface FileRoutesById {
   '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRoute
   '/_authenticated/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/_authenticated/os/inventory': typeof AuthenticatedOsInventoryRoute
-  '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/_authenticated/os/projects': typeof AuthenticatedOsProjectsRoute
   '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
+  '/_authenticated/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -362,6 +371,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os/'
+    | '/os/leads/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -388,13 +398,13 @@ export interface FileRouteTypes {
     | '/os/contacts'
     | '/os/financials'
     | '/os/inventory'
-    | '/os/leads'
     | '/os/opportunities'
     | '/os/projects'
     | '/os/relationships'
     | '/os/reports'
     | '/os/tasks'
     | '/os'
+    | '/os/leads'
   id:
     | '__root__'
     | '/'
@@ -431,6 +441,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
+    | '/_authenticated/os/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -691,8 +702,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/leads/': {
+      id: '/_authenticated/os/leads/'
+      path: '/'
+      fullPath: '/os/leads/'
+      preLoaderRoute: typeof AuthenticatedOsLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedOsLeadsRoute
+    }
   }
 }
+
+interface AuthenticatedOsLeadsRouteChildren {
+  AuthenticatedOsLeadsIndexRoute: typeof AuthenticatedOsLeadsIndexRoute
+}
+
+const AuthenticatedOsLeadsRouteChildren: AuthenticatedOsLeadsRouteChildren = {
+  AuthenticatedOsLeadsIndexRoute: AuthenticatedOsLeadsIndexRoute,
+}
+
+const AuthenticatedOsLeadsRouteWithChildren =
+  AuthenticatedOsLeadsRoute._addFileChildren(AuthenticatedOsLeadsRouteChildren)
 
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
@@ -704,7 +733,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRoute
   AuthenticatedOsFinancialsRoute: typeof AuthenticatedOsFinancialsRoute
   AuthenticatedOsInventoryRoute: typeof AuthenticatedOsInventoryRoute
-  AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRoute
+  AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRouteWithChildren
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
   AuthenticatedOsProjectsRoute: typeof AuthenticatedOsProjectsRoute
   AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
@@ -723,7 +752,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsContactsRoute: AuthenticatedOsContactsRoute,
   AuthenticatedOsFinancialsRoute: AuthenticatedOsFinancialsRoute,
   AuthenticatedOsInventoryRoute: AuthenticatedOsInventoryRoute,
-  AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRoute,
+  AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRouteWithChildren,
   AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
   AuthenticatedOsProjectsRoute: AuthenticatedOsProjectsRoute,
   AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
