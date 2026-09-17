@@ -31,6 +31,11 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem("dpg-active-theme", next);
   }, [data]);
 
+  useEffect(() => {
+    const initial = document.documentElement.dataset["siteTheme"];
+    if (initial === "white" || initial === "dark") setTheme(initial);
+  }, []);
+
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 

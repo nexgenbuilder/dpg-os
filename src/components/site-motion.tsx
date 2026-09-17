@@ -45,10 +45,13 @@ export function SiteMotion() {
 }
 
 function formatMetric(value: number, template: string) {
-  if (template.includes(",")) return Math.round(value).toLocaleString("en-US") + (template.endsWith("+") ? "+" : "");
-  if (template.endsWith("+")) return `${Math.round(value)}+`;
-  if (template.endsWith("%")) return `${Math.round(value)}%`;
-  return Math.round(value).toString();
+  const match = template.match(/^([^0-9]*)([0-9][0-9,.]*)(.*)$/);
+  if (!match) return template;
+  const [, prefix, , suffix] = match;
+  const number = template.includes(",")
+    ? Math.round(value).toLocaleString("en-US")
+    : Math.round(value).toString();
+  return `${prefix}${number}${suffix}`;
 }
 
 export function AnimatedMetric({ value }: { value: string }) {
