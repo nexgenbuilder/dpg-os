@@ -29,6 +29,7 @@ import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
 import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
+import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -129,6 +130,12 @@ const AuthenticatedOsLeadsRoute = AuthenticatedOsLeadsRouteImport.update({
   path: '/leads',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsOpportunitiesRoute =
+  AuthenticatedOsOpportunitiesRouteImport.update({
+    id: '/opportunities',
+    path: '/opportunities',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -168,6 +176,7 @@ export interface FileRoutesByTo {
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio': typeof PortfolioIndexRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/os': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesById {
@@ -191,6 +200,7 @@ export interface FileRoutesById {
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRouteTypes {
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/portfolio/$slug'
     | '/portfolio/'
     | '/os/leads'
+    | '/os/opportunities'
     | '/os/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/portfolio/$slug'
     | '/portfolio'
     | '/os/leads'
+    | '/os/opportunities'
     | '/os'
   id:
     | '__root__'
@@ -255,6 +267,7 @@ export interface FileRouteTypes {
     | '/portfolio/$slug'
     | '/portfolio/'
     | '/_authenticated/os/leads'
+    | '/_authenticated/os/opportunities'
     | '/_authenticated/os/'
   fileRoutesById: FileRoutesById
 }
@@ -418,16 +431,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsLeadsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/opportunities': {
+      id: '/_authenticated/os/opportunities'
+      path: '/opportunities'
+      fullPath: '/os/opportunities'
+      preLoaderRoute: typeof AuthenticatedOsOpportunitiesRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
   }
 }
 
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRoute
+  AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
 }
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRoute,
+  AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
 }
 
