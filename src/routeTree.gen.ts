@@ -32,6 +32,7 @@ import { Route as AuthenticatedOsCompaniesRouteImport } from './routes/_authenti
 import { Route as AuthenticatedOsContactsRouteImport } from './routes/_authenticated/os.contacts'
 import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
+import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -149,6 +150,12 @@ const AuthenticatedOsOpportunitiesRoute =
     path: '/opportunities',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsRelationshipsRoute =
+  AuthenticatedOsRelationshipsRouteImport.update({
+    id: '/relationships',
+    path: '/relationships',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -194,6 +202,7 @@ export interface FileRoutesByTo {
   '/os/contacts': typeof AuthenticatedOsContactsRoute
   '/os/leads': typeof AuthenticatedOsLeadsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesById {
@@ -220,6 +229,7 @@ export interface FileRoutesById {
   '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRoute
   '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRoute
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRouteTypes {
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/os/contacts'
     | '/os/leads'
     | '/os/opportunities'
+    | '/os/relationships'
     | '/os/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/os/contacts'
     | '/os/leads'
     | '/os/opportunities'
+    | '/os/relationships'
     | '/os'
   id:
     | '__root__'
@@ -293,6 +305,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/contacts'
     | '/_authenticated/os/leads'
     | '/_authenticated/os/opportunities'
+    | '/_authenticated/os/relationships'
     | '/_authenticated/os/'
   fileRoutesById: FileRoutesById
 }
@@ -477,6 +490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsOpportunitiesRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/relationships': {
+      id: '/_authenticated/os/relationships'
+      path: '/relationships'
+      fullPath: '/os/relationships'
+      preLoaderRoute: typeof AuthenticatedOsRelationshipsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
   }
 }
 
@@ -485,6 +505,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRoute
   AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRoute
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
+  AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
 }
 
@@ -493,6 +514,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsContactsRoute: AuthenticatedOsContactsRoute,
   AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRoute,
   AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
+  AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
 }
 
