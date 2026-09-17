@@ -232,6 +232,11 @@ html[data-site-theme="white"] {
 @keyframes handle-invite { 0%, 100% { transform: translate(-50%, -50%); } 35% { transform: translate(-62%, -50%); } 70% { transform: translate(-38%, -50%); } }
 
 .site-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 2rem; background: var(--background); color: var(--foreground); text-align: center; animation: intro-out 2.4s cubic-bezier(.65,0,.35,1) forwards; }
+.theme-logo { position: relative; display: inline-block; aspect-ratio: 3 / 1; }
+.theme-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.theme-logo-white { display: none; }
+html[data-site-theme="white"] .theme-logo-dark { display: none; }
+html[data-site-theme="white"] .theme-logo-white { display: block; }
 .site-intro-mark { position: relative; padding-left: 1.25rem; }
 .site-intro-mark::before { content: ""; position: absolute; inset-block: -.4rem; left: 0; width: 3px; background: var(--accent); transform: scaleY(0); transform-origin: top; animation: intro-line .75s .15s cubic-bezier(.65,0,.35,1) forwards; }
 .site-intro-logo { animation: intro-logo .9s .38s cubic-bezier(.16,1,.3,1) both; }

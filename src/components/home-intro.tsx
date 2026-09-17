@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 
 import logoAsset from "@/assets/dpg-logo.png.asset.json";
 import blackLogoAsset from "@/assets/dpg-logo-black.png.asset.json";
-import { useSiteTheme } from "@/components/site-theme";
-
 export function ThemeLogo({ className = "" }: { className?: string }) {
-  const theme = useSiteTheme();
-  return <img src={theme === "white" ? blackLogoAsset.url : logoAsset.url} alt="DPG Outdoor Living" className={className} />;
+  return (
+    <span className={`theme-logo ${className}`} role="img" aria-label="DPG Outdoor Living">
+      <img src={logoAsset.url} alt="" className="theme-logo-dark" />
+      <img src={blackLogoAsset.url} alt="" className="theme-logo-white" />
+    </span>
+  );
 }
 
 export function HomeIntro() {
