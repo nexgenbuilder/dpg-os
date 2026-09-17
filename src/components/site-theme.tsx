@@ -7,7 +7,10 @@ export type SiteTheme = "dark" | "white";
 const ThemeContext = createContext<SiteTheme>("dark");
 
 export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<SiteTheme>("dark");
+  const [theme, setTheme] = useState<SiteTheme>(() => {
+    if (typeof document === "undefined") return "dark";
+    return document.documentElement.dataset["siteTheme"] === "white" ? "white" : "dark";
+  });
   const { data } = useQuery({
     queryKey: ["site-appearance"],
     staleTime: 60_000,
@@ -30,11 +33,6 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset["siteTheme"] = next;
     window.localStorage.setItem("dpg-active-theme", next);
   }, [data]);
-
-  useEffect(() => {
-    const initial = document.documentElement.dataset["siteTheme"];
-    if (initial === "white" || initial === "dark") setTheme(initial);
-  }, []);
 
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
