@@ -55,7 +55,8 @@ function LeadsPage() {
   const [layout, setLayout] = useState<"table" | "board">("table");
 
   const now = Date.now();
-  const filters: Record<string, (l: (typeof leads)[number]) => boolean> = {
+  type Lead = (typeof leads)[number];
+  const filters: Record<"all" | "mine" | "unassigned" | "new" | "followup", (l: Lead) => boolean> = {
     all: () => true,
     mine: (l) => l.assigned_to === session?.userId,
     unassigned: (l) => !l.assigned_to,
@@ -63,7 +64,7 @@ function LeadsPage() {
     followup: (l) => !!l.next_action_at && new Date(l.next_action_at).getTime() <= now,
   };
 
-  const visible = leads.filter(filters[view] ?? filters.all!);
+  const visible = leads.filter(filters[view as keyof typeof filters] ?? filters.all);
   const openLeads = leads.filter((l) => !["CONVERTED", "LOST", "UNQUALIFIED"].includes(l.status));
   const pipelineValue = openLeads.reduce((s, l) => s + Number(l.estimated_budget ?? 0), 0);
 
@@ -81,7 +82,7 @@ function LeadsPage() {
         <OsMetric label="Unassigned" value={String(leads.filter((l) => !l.assigned_to).length)} hint="Needs an owner" />
         <OsMetric
           label="Follow-up due"
-          value={String(leads.filter(filters.followup!).length)}
+          value={String(leads.filter(filters.followup).length)}
           hint="Next action date has passed"
         />
       </div>
@@ -92,10 +93,10 @@ function LeadsPage() {
           onChange={setView}
           options={[
             { id: "all", label: "All", count: leads.length },
-            { id: "mine", label: "My leads", count: leads.filter(filters.mine!).length },
-            { id: "unassigned", label: "Unassigned", count: leads.filter(filters.unassigned!).length },
-            { id: "new", label: "New", count: leads.filter(filters.new!).length },
-            { id: "followup", label: "Follow-up due", count: leads.filter(filters.followup!).length },
+            { id: "mine", label: "My leads", count: leads.filter(filters.mine).length },
+            { id: "unassigned", label: "Unassigned", count: leads.filter(filters.unassigned).length },
+            { id: "new", label: "New", count: leads.filter(filters.new).length },
+            { id: "followup", label: "Follow-up due", count: leads.filter(filters.followup).length },
           ]}
         />
         <OsFilterBar
