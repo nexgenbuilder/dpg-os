@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DrivewaysRouteImport } from './routes/driveways'
 import { Route as FinancingRouteImport } from './routes/financing'
+import { Route as JournalRouteImport } from './routes/journal'
 import { Route as LandscapeDesignRouteImport } from './routes/landscape-design'
 import { Route as OutdoorKitchensRouteImport } from './routes/outdoor-kitchens'
 import { Route as PatiosPoolDecksRouteImport } from './routes/patios-pool-decks'
@@ -25,6 +26,8 @@ import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
+import { Route as JournalIndexRouteImport } from './routes/journal.index'
+import { Route as JournalSlugRouteImport } from './routes/journal.$slug'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
@@ -91,6 +94,11 @@ const FinancingRoute = FinancingRouteImport.update({
   path: '/financing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JournalRoute = JournalRouteImport.update({
+  id: '/journal',
+  path: '/journal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LandscapeDesignRoute = LandscapeDesignRouteImport.update({
   id: '/landscape-design',
   path: '/landscape-design',
@@ -135,6 +143,16 @@ const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
   id: '/os',
   path: '/os',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const JournalIndexRoute = JournalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => JournalRoute,
+} as any)
+const JournalSlugRoute = JournalSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => JournalRoute,
 } as any)
 const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
   id: '/',
@@ -318,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/journal': typeof JournalRouteWithChildren
   '/landscape-design': typeof LandscapeDesignRoute
   '/outdoor-kitchens': typeof OutdoorKitchensRoute
   '/patios-pool-decks': typeof PatiosPoolDecksRoute
@@ -327,7 +346,9 @@ export interface FileRoutesByFullPath {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
@@ -373,7 +394,9 @@ export interface FileRoutesByTo {
   '/pools': typeof PoolsRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal': typeof JournalIndexRoute
   '/portfolio': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
@@ -408,6 +431,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/journal': typeof JournalRouteWithChildren
   '/landscape-design': typeof LandscapeDesignRoute
   '/outdoor-kitchens': typeof OutdoorKitchensRoute
   '/patios-pool-decks': typeof PatiosPoolDecksRoute
@@ -417,7 +441,9 @@ export interface FileRoutesById {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
@@ -458,6 +484,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/driveways'
     | '/financing'
+    | '/journal'
     | '/landscape-design'
     | '/outdoor-kitchens'
     | '/patios-pool-decks'
@@ -467,7 +494,9 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/os'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal/'
     | '/portfolio/'
     | '/os/admin'
     | '/os/ask'
@@ -513,7 +542,9 @@ export interface FileRouteTypes {
     | '/pools'
     | '/process'
     | '/services'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal'
     | '/portfolio'
     | '/os/admin'
     | '/os/ask'
@@ -547,6 +578,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/driveways'
     | '/financing'
+    | '/journal'
     | '/landscape-design'
     | '/outdoor-kitchens'
     | '/patios-pool-decks'
@@ -556,7 +588,9 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/_authenticated/os'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal/'
     | '/portfolio/'
     | '/_authenticated/os/admin'
     | '/_authenticated/os/ask'
@@ -597,6 +631,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DrivewaysRoute: typeof DrivewaysRoute
   FinancingRoute: typeof FinancingRoute
+  JournalRoute: typeof JournalRouteWithChildren
   LandscapeDesignRoute: typeof LandscapeDesignRoute
   OutdoorKitchensRoute: typeof OutdoorKitchensRoute
   PatiosPoolDecksRoute: typeof PatiosPoolDecksRoute
@@ -656,6 +691,13 @@ declare module '@tanstack/react-router' {
       path: '/financing'
       fullPath: '/financing'
       preLoaderRoute: typeof FinancingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journal': {
+      id: '/journal'
+      path: '/journal'
+      fullPath: '/journal'
+      preLoaderRoute: typeof JournalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/landscape-design': {
@@ -720,6 +762,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/os'
       preLoaderRoute: typeof AuthenticatedOsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/journal/': {
+      id: '/journal/'
+      path: '/'
+      fullPath: '/journal/'
+      preLoaderRoute: typeof JournalIndexRouteImport
+      parentRoute: typeof JournalRoute
+    }
+    '/journal/$slug': {
+      id: '/journal/$slug'
+      path: '/$slug'
+      fullPath: '/journal/$slug'
+      preLoaderRoute: typeof JournalSlugRouteImport
+      parentRoute: typeof JournalRoute
     }
     '/portfolio/': {
       id: '/portfolio/'
@@ -1092,6 +1148,19 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface JournalRouteChildren {
+  JournalSlugRoute: typeof JournalSlugRoute
+  JournalIndexRoute: typeof JournalIndexRoute
+}
+
+const JournalRouteChildren: JournalRouteChildren = {
+  JournalSlugRoute: JournalSlugRoute,
+  JournalIndexRoute: JournalIndexRoute,
+}
+
+const JournalRouteWithChildren =
+  JournalRoute._addFileChildren(JournalRouteChildren)
+
 interface PortfolioRouteChildren {
   PortfolioSlugRoute: typeof PortfolioSlugRoute
   PortfolioIndexRoute: typeof PortfolioIndexRoute
@@ -1114,6 +1183,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DrivewaysRoute: DrivewaysRoute,
   FinancingRoute: FinancingRoute,
+  JournalRoute: JournalRouteWithChildren,
   LandscapeDesignRoute: LandscapeDesignRoute,
   OutdoorKitchensRoute: OutdoorKitchensRoute,
   PatiosPoolDecksRoute: PatiosPoolDecksRoute,
