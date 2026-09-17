@@ -126,7 +126,12 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
           <SectionHeading eyebrow="Featured projects" title={<>SELECTED WORK.</>} />
           <div className="mt-10 grid gap-2 lg:grid-cols-2">
             {featured.map((project) => (
-              <article key={project.title} className="group overflow-hidden border border-border bg-card">
+              <Link
+                key={project.title}
+                to="/portfolio/$slug"
+                params={{ slug: project.slug }}
+                className="group overflow-hidden border border-border bg-card"
+              >
                 <div className="overflow-hidden">
                   <img src={project.image} alt={project.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
@@ -134,8 +139,11 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
                   <h3 className="display text-3xl">{project.title}</h3>
                   <p className="mt-2 text-xs uppercase tracking-[.14em] text-muted-foreground">{project.location}</p>
                   <p className="mt-4 text-sm leading-6 text-muted-foreground">{project.summary}</p>
+                  <span className="mt-5 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent">
+                    View case study <ArrowRight className="size-4" aria-hidden="true" />
+                  </span>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
           <Button asChild variant="outline" className="mt-8 h-12 rounded-none bg-transparent px-6 text-xs font-bold uppercase">
