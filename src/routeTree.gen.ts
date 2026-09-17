@@ -44,6 +44,7 @@ import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_auth
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
+import { Route as AuthenticatedOsContactsIdRouteImport } from './routes/_authenticated/os.contacts.$id'
 import { Route as AuthenticatedOsLeadsIndexRouteImport } from './routes/_authenticated/os.leads.index'
 import { Route as AuthenticatedOsLeadsIdRouteImport } from './routes/_authenticated/os.leads.$id'
 
@@ -229,6 +230,12 @@ const AuthenticatedOsContactsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOsContactsRoute,
   } as any)
+const AuthenticatedOsContactsIdRoute =
+  AuthenticatedOsContactsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedOsContactsRoute,
+  } as any)
 const AuthenticatedOsLeadsIndexRoute =
   AuthenticatedOsLeadsIndexRouteImport.update({
     id: '/',
@@ -275,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
+  '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
@@ -309,6 +317,7 @@ export interface FileRoutesByTo {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
+  '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/contacts': typeof AuthenticatedOsContactsIndexRoute
   '/os/leads': typeof AuthenticatedOsLeadsIndexRoute
@@ -349,6 +358,7 @@ export interface FileRoutesById {
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
+  '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/_authenticated/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/_authenticated/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os/'
+    | '/os/contacts/$id'
     | '/os/leads/$id'
     | '/os/contacts/'
     | '/os/leads/'
@@ -423,6 +434,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os'
+    | '/os/contacts/$id'
     | '/os/leads/$id'
     | '/os/contacts'
     | '/os/leads'
@@ -462,6 +474,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
+    | '/_authenticated/os/contacts/$id'
     | '/_authenticated/os/leads/$id'
     | '/_authenticated/os/contacts/'
     | '/_authenticated/os/leads/'
@@ -732,6 +745,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsContactsIndexRouteImport
       parentRoute: typeof AuthenticatedOsContactsRoute
     }
+    '/_authenticated/os/contacts/$id': {
+      id: '/_authenticated/os/contacts/$id'
+      path: '/$id'
+      fullPath: '/os/contacts/$id'
+      preLoaderRoute: typeof AuthenticatedOsContactsIdRouteImport
+      parentRoute: typeof AuthenticatedOsContactsRoute
+    }
     '/_authenticated/os/leads/': {
       id: '/_authenticated/os/leads/'
       path: '/'
@@ -750,11 +770,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedOsContactsRouteChildren {
+  AuthenticatedOsContactsIdRoute: typeof AuthenticatedOsContactsIdRoute
   AuthenticatedOsContactsIndexRoute: typeof AuthenticatedOsContactsIndexRoute
 }
 
 const AuthenticatedOsContactsRouteChildren: AuthenticatedOsContactsRouteChildren =
   {
+    AuthenticatedOsContactsIdRoute: AuthenticatedOsContactsIdRoute,
     AuthenticatedOsContactsIndexRoute: AuthenticatedOsContactsIndexRoute,
   }
 
