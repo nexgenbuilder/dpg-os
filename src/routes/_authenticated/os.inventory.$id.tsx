@@ -74,7 +74,7 @@ function ItemDetail() {
       <OsPageHeader
         eyebrow={`${item.sku} · ${item.category}`}
         title={item.name}
-        subtitle={item.description ?? undefined}
+        subtitle={item.description ?? ""}
         actions={<OsPill label={low ? "Reorder" : "In stock"} tone={low ? "warn" : "good"} />}
       />
 
