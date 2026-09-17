@@ -54,7 +54,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
           <SectionHeading eyebrow="Why DPG" title={<>WHAT YOU GET.</>} />
           <div className="mt-10 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {page.benefits.map((benefit) => (
-              <div key={benefit.title} className="border border-border bg-card p-6">
+              <div key={benefit.title} data-motion data-motion-item className="kinetic-card border border-border bg-card p-6">
                 <Check className="size-5 text-accent" strokeWidth={2} />
                 <h3 className="display mt-5 text-2xl">{benefit.title}</h3>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">{benefit.body}</p>
@@ -69,7 +69,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
         <SectionHeading eyebrow="Gallery" title={<>{page.name.toUpperCase()} IN PLACE.</>} copy="Presentation imagery pending final DPG photography." />
         <div className="mt-10 grid gap-2 lg:grid-cols-3">
           {page.gallery.map((item) => (
-            <div key={item.alt} className="group overflow-hidden border border-border bg-card">
+            <div key={item.alt} data-motion data-motion-item className="kinetic-card group overflow-hidden border border-border bg-card">
               <ManagedImage
                 placementKey={`service.${page.slug.slice(1)}.gallery.${page.gallery.indexOf(item) + 1}`}
                 fallback={item.image}
@@ -88,7 +88,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
           <SectionHeading eyebrow="Selections" title={<>{page.materialsTitle}</>} />
           <div className="mt-10 grid gap-2 sm:grid-cols-2">
             {page.materials.map((material, index) => (
-              <div key={material.name} className="flex gap-5 border border-border bg-card p-6">
+              <div key={material.name} data-motion data-motion-item className="kinetic-card flex gap-5 border border-border bg-card p-6">
                 <span className="display text-3xl text-accent/70">0{index + 1}</span>
                 <div>
                   <h3 className="display text-2xl">{material.name}</h3>
@@ -114,7 +114,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
         />
         <div className="mt-10 grid gap-2 md:grid-cols-3 lg:grid-cols-5">
           {processSteps.map((step) => (
-            <div key={step.number} className="border border-border bg-card p-6">
+            <div key={step.number} data-motion data-motion-item className="kinetic-card border border-border bg-card p-6">
               <span className="grid size-8 place-items-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">{step.number}</span>
               <h3 className="display mt-6 text-2xl">{step.title}</h3>
               <p className="mt-3 text-xs leading-5 text-muted-foreground">{step.body}</p>
@@ -133,7 +133,9 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
                 key={project.title}
                 to="/portfolio/$slug"
                 params={{ slug: project.slug }}
-                className="group overflow-hidden border border-border bg-card"
+                data-motion
+                data-motion-item
+                className="kinetic-card group overflow-hidden border border-border bg-card"
               >
                 <div className="overflow-hidden">
                   <ManagedImage placementKey={`project.${project.slug}.hero`} fallback={project.image} fallbackAlt={project.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-105" />

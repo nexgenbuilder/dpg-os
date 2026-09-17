@@ -76,7 +76,9 @@ function JournalIndex() {
                 key={post.id}
                 to="/journal/$slug"
                 params={{ slug: post.slug }}
-                className="group flex flex-col bg-background p-7 transition-colors hover:bg-secondary"
+                data-motion
+                data-motion-item
+                className="kinetic-card group flex flex-col bg-background p-7 transition-colors hover:bg-secondary"
               >
                 {post.featuredImage ? (
                   <img

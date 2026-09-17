@@ -71,7 +71,9 @@ function PortfolioPage() {
             filtered.map((study, index) => (
               <article
                 key={study.slug}
-                className="group grid overflow-hidden border border-border bg-card lg:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)]"
+                data-motion
+                data-motion-item
+                className="kinetic-card group grid overflow-hidden border border-border bg-card lg:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)]"
               >
                 <div className="relative min-h-[320px] overflow-hidden lg:min-h-[520px]">
                   <ManagedImage
