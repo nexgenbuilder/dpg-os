@@ -35,7 +35,7 @@ function useMyWork(userId: string | undefined) {
         supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }),
         supabase.from("leads").select("id, lead_code, first_name, last_name, city, status, assigned_to, created_at, next_action, next_action_at"),
         supabase.from("opportunities").select("id, name, stage, estimated_value, assigned_to, proposal_sent_at, next_action"),
-        supabase.from("projects").select("id, name, project_code, status, progress, contract_value, project_manager_id, sales_rep_id, current_phase, target_completion_date"),
+        supabase.from("projects").select("id, name, project_code, status, progress, contract_value, project_manager_id, sales_rep_id, current_phase, target_completion"),
         supabase.from("activities").select("title, body, created_at").order("created_at", { ascending: false }).limit(6),
       ]);
       return {
@@ -153,7 +153,7 @@ export function RoleWorkspace({ role }: { role: string }) {
                     <OsBar value={Number(p.progress)} max={100} />
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {p.current_phase ?? "Phase not set"} · target {shortDate(p.target_completion_date)}
+                    {p.current_phase ?? "Phase not set"} · target {shortDate(p.target_completion)}
                   </p>
                 </li>
               ))}

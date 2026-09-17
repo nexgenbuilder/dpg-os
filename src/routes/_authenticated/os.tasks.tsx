@@ -81,14 +81,14 @@ function TasksPage() {
   const tomorrow = new Date(today.getTime() + 86_400_000);
   const open = tasks.filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS");
 
-  const buckets: Record<string, typeof tasks> = {
+  const buckets = {
     mine: open.filter((t) => t.assigned_to === session?.userId),
     today: open.filter((t) => t.due_at && new Date(t.due_at) >= today && new Date(t.due_at) < tomorrow),
     upcoming: open.filter((t) => t.due_at && new Date(t.due_at) >= tomorrow),
     overdue: open.filter((t) => t.due_at && new Date(t.due_at) < today),
     completed: tasks.filter((t) => t.status === "COMPLETED"),
     team: open,
-  };
+  } satisfies Record<string, typeof tasks>;
 
   const complete = useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
@@ -124,7 +124,7 @@ function TasksPage() {
     },
   });
 
-  const list = buckets[view] ?? [];
+  const list = (buckets as Record<string, typeof tasks>)[view] ?? [];
   const input =
     "h-9 w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent";
 
