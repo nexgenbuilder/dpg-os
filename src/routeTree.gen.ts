@@ -12,7 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DrivewaysRouteImport } from './routes/driveways'
 import { Route as FinancingRouteImport } from './routes/financing'
+import { Route as LandscapeDesignRouteImport } from './routes/landscape-design'
+import { Route as OutdoorKitchensRouteImport } from './routes/outdoor-kitchens'
+import { Route as PatiosPoolDecksRouteImport } from './routes/patios-pool-decks'
+import { Route as PergolasRouteImport } from './routes/pergolas'
+import { Route as PoolsRouteImport } from './routes/pools'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
@@ -32,9 +38,39 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DrivewaysRoute = DrivewaysRouteImport.update({
+  id: '/driveways',
+  path: '/driveways',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FinancingRoute = FinancingRouteImport.update({
   id: '/financing',
   path: '/financing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LandscapeDesignRoute = LandscapeDesignRouteImport.update({
+  id: '/landscape-design',
+  path: '/landscape-design',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OutdoorKitchensRoute = OutdoorKitchensRouteImport.update({
+  id: '/outdoor-kitchens',
+  path: '/outdoor-kitchens',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatiosPoolDecksRoute = PatiosPoolDecksRouteImport.update({
+  id: '/patios-pool-decks',
+  path: '/patios-pool-decks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PergolasRoute = PergolasRouteImport.update({
+  id: '/pergolas',
+  path: '/pergolas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoolsRoute = PoolsRouteImport.update({
+  id: '/pools',
+  path: '/pools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -57,7 +93,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
+  '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/landscape-design': typeof LandscapeDesignRoute
+  '/outdoor-kitchens': typeof OutdoorKitchensRoute
+  '/patios-pool-decks': typeof PatiosPoolDecksRoute
+  '/pergolas': typeof PergolasRoute
+  '/pools': typeof PoolsRoute
   '/portfolio': typeof PortfolioRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
@@ -66,7 +108,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
+  '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/landscape-design': typeof LandscapeDesignRoute
+  '/outdoor-kitchens': typeof OutdoorKitchensRoute
+  '/patios-pool-decks': typeof PatiosPoolDecksRoute
+  '/pergolas': typeof PergolasRoute
+  '/pools': typeof PoolsRoute
   '/portfolio': typeof PortfolioRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
@@ -76,7 +124,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
+  '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/landscape-design': typeof LandscapeDesignRoute
+  '/outdoor-kitchens': typeof OutdoorKitchensRoute
+  '/patios-pool-decks': typeof PatiosPoolDecksRoute
+  '/pergolas': typeof PergolasRoute
+  '/pools': typeof PoolsRoute
   '/portfolio': typeof PortfolioRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
@@ -87,7 +141,13 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/contact'
+    | '/driveways'
     | '/financing'
+    | '/landscape-design'
+    | '/outdoor-kitchens'
+    | '/patios-pool-decks'
+    | '/pergolas'
+    | '/pools'
     | '/portfolio'
     | '/process'
     | '/services'
@@ -96,7 +156,13 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/contact'
+    | '/driveways'
     | '/financing'
+    | '/landscape-design'
+    | '/outdoor-kitchens'
+    | '/patios-pool-decks'
+    | '/pergolas'
+    | '/pools'
     | '/portfolio'
     | '/process'
     | '/services'
@@ -105,7 +171,13 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/contact'
+    | '/driveways'
     | '/financing'
+    | '/landscape-design'
+    | '/outdoor-kitchens'
+    | '/patios-pool-decks'
+    | '/pergolas'
+    | '/pools'
     | '/portfolio'
     | '/process'
     | '/services'
@@ -115,7 +187,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
+  DrivewaysRoute: typeof DrivewaysRoute
   FinancingRoute: typeof FinancingRoute
+  LandscapeDesignRoute: typeof LandscapeDesignRoute
+  OutdoorKitchensRoute: typeof OutdoorKitchensRoute
+  PatiosPoolDecksRoute: typeof PatiosPoolDecksRoute
+  PergolasRoute: typeof PergolasRoute
+  PoolsRoute: typeof PoolsRoute
   PortfolioRoute: typeof PortfolioRoute
   ProcessRoute: typeof ProcessRoute
   ServicesRoute: typeof ServicesRoute
@@ -144,11 +222,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/driveways': {
+      id: '/driveways'
+      path: '/driveways'
+      fullPath: '/driveways'
+      preLoaderRoute: typeof DrivewaysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/financing': {
       id: '/financing'
       path: '/financing'
       fullPath: '/financing'
       preLoaderRoute: typeof FinancingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/landscape-design': {
+      id: '/landscape-design'
+      path: '/landscape-design'
+      fullPath: '/landscape-design'
+      preLoaderRoute: typeof LandscapeDesignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/outdoor-kitchens': {
+      id: '/outdoor-kitchens'
+      path: '/outdoor-kitchens'
+      fullPath: '/outdoor-kitchens'
+      preLoaderRoute: typeof OutdoorKitchensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patios-pool-decks': {
+      id: '/patios-pool-decks'
+      path: '/patios-pool-decks'
+      fullPath: '/patios-pool-decks'
+      preLoaderRoute: typeof PatiosPoolDecksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pergolas': {
+      id: '/pergolas'
+      path: '/pergolas'
+      fullPath: '/pergolas'
+      preLoaderRoute: typeof PergolasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pools': {
+      id: '/pools'
+      path: '/pools'
+      fullPath: '/pools'
+      preLoaderRoute: typeof PoolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -179,7 +299,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
+  DrivewaysRoute: DrivewaysRoute,
   FinancingRoute: FinancingRoute,
+  LandscapeDesignRoute: LandscapeDesignRoute,
+  OutdoorKitchensRoute: OutdoorKitchensRoute,
+  PatiosPoolDecksRoute: PatiosPoolDecksRoute,
+  PergolasRoute: PergolasRoute,
+  PoolsRoute: PoolsRoute,
   PortfolioRoute: PortfolioRoute,
   ProcessRoute: ProcessRoute,
   ServicesRoute: ServicesRoute,

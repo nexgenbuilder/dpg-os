@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import heroImage from "@/assets/service-pool.jpg";
 import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
+import { servicePages } from "@/lib/service-pages";
 import { processSteps, services } from "@/lib/site-content";
 
 export const Route = createFileRoute("/services")({
@@ -59,19 +60,30 @@ function ServicesPage() {
           copy="Every service below can stand alone or combine into a complete outdoor living environment."
         />
         <div className="mt-12 grid gap-2 lg:grid-cols-2">
-          {services.map(({ name, detail, image, icon: Icon }) => (
-            <article key={name} className="group grid overflow-hidden border border-border bg-card sm:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
-              <div className="aspect-[4/3] overflow-hidden sm:aspect-auto sm:min-h-64">
-                <img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
-              </div>
-              <div className="flex flex-col justify-center p-6 sm:p-8">
-                <Icon className="size-6 text-accent" strokeWidth={1.5} />
-                <h3 className="display mt-5 text-3xl">{name}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{detail}</p>
-                <p className="mt-5 text-[10px] uppercase tracking-[.16em] text-muted-foreground">Dedicated service page coming in the next release</p>
-              </div>
-            </article>
-          ))}
+          {services.map(({ name, detail, image, icon: Icon }) => {
+            const servicePage = servicePages.find((item) => item.name === name);
+            return (
+              <article key={name} className="group grid overflow-hidden border border-border bg-card sm:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
+                <div className="aspect-[4/3] overflow-hidden sm:aspect-auto sm:min-h-64">
+                  <img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
+                </div>
+                <div className="flex flex-col justify-center p-6 sm:p-8">
+                  <Icon className="size-6 text-accent" strokeWidth={1.5} />
+                  <h3 className="display mt-5 text-3xl">{name}</h3>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{detail}</p>
+                  {servicePage ? (
+                    <Link
+                      to={servicePage.slug}
+                      className="mt-6 inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.16em] text-accent"
+                    >
+                      Explore {name}
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
