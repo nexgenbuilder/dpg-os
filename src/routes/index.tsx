@@ -7,6 +7,7 @@ import drivewayImage from "@/assets/service-driveway.jpg";
 import blackhawkImage from "@/assets/project-blackhawk.jpg";
 import visualizerImage from "@/assets/dpg-visualizer.jpg";
 import { BeforeAfter } from "@/components/before-after";
+import { servicePages } from "@/lib/service-pages";
 import { ProjectForm } from "@/components/project-form";
 import { ArrowLink, SectionHeading, SiteShell } from "@/components/site-shell";
 import { Button } from "@/components/ui/button";
