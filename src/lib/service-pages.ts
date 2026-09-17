@@ -13,8 +13,16 @@ import afterImage from "@/assets/transformation-after.jpg";
 import blackhawkImage from "@/assets/project-blackhawk.jpg";
 import lafayetteImage from "@/assets/project-lafayette.jpg";
 
+export type ServiceSlug =
+  | "/driveways"
+  | "/landscape-design"
+  | "/pools"
+  | "/patios-pool-decks"
+  | "/outdoor-kitchens"
+  | "/pergolas";
+
 export type ServicePage = {
-  slug: string;
+  slug: ServiceSlug;
   name: string;
   eyebrow: string;
   titleLines: [string, string, string];
