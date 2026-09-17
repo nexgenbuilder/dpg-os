@@ -14,6 +14,118 @@ export type Database = {
   }
   public: {
     Tables: {
+      activities: {
+        Row: {
+          activity_type: string
+          actor_id: string | null
+          body: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          related_id: string
+          related_type: string
+          title: string
+        }
+        Insert: {
+          activity_type: string
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          related_id: string
+          related_type: string
+          title: string
+        }
+        Update: {
+          activity_type?: string
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          related_id?: string
+          related_type?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_actions: {
+        Row: {
+          action_type: string
+          created_at: string
+          id: string
+          payload: Json
+          prompt: string
+          requested_by: string | null
+          result: string | null
+          status: string
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          id?: string
+          payload?: Json
+          prompt: string
+          requested_by?: string | null
+          result?: string | null
+          status?: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          id?: string
+          payload?: Json
+          prompt?: string
+          requested_by?: string | null
+          result?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_actions_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_summaries: {
+        Row: {
+          created_at: string
+          generated_by: string
+          id: string
+          related_id: string
+          related_type: string
+          summary: string
+        }
+        Insert: {
+          created_at?: string
+          generated_by?: string
+          id?: string
+          related_id: string
+          related_type: string
+          summary: string
+        }
+        Update: {
+          created_at?: string
+          generated_by?: string
+          id?: string
+          related_id?: string
+          related_type?: string
+          summary?: string
+        }
+        Relationships: []
+      }
       assemblies: {
         Row: {
           created_at: string
@@ -89,6 +201,374 @@ export type Database = {
           },
         ]
       }
+      audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          created_at: string
+          id: string
+          new_value: string | null
+          previous_value: string | null
+          record_id: string | null
+          record_label: string | null
+          record_type: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          created_at?: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+          record_id?: string | null
+          record_label?: string | null
+          record_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          created_at?: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+          record_id?: string | null
+          record_label?: string | null
+          record_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_runs: {
+        Row: {
+          automation_id: string
+          created_at: string
+          detail: string | null
+          id: string
+          status: string
+          trigger_record_id: string | null
+          trigger_record_type: string | null
+        }
+        Insert: {
+          automation_id: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          status?: string
+          trigger_record_id?: string | null
+          trigger_record_type?: string | null
+        }
+        Update: {
+          automation_id?: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          status?: string
+          trigger_record_id?: string | null
+          trigger_record_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_runs_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automations: {
+        Row: {
+          actions: Json
+          conditions: Json
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          last_run_at: string | null
+          name: string
+          run_count: number
+          status: string
+          trigger_event: string
+          updated_at: string
+          wait_days: number
+        }
+        Insert: {
+          actions?: Json
+          conditions?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          last_run_at?: string | null
+          name: string
+          run_count?: number
+          status?: string
+          trigger_event: string
+          updated_at?: string
+          wait_days?: number
+        }
+        Update: {
+          actions?: Json
+          conditions?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          last_run_at?: string | null
+          name?: string
+          run_count?: number
+          status?: string
+          trigger_event?: string
+          updated_at?: string
+          wait_days?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_authors: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          id: string
+          name: string
+          profile_id: string | null
+          title: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          profile_id?: string | null
+          title?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          profile_id?: string | null
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blog_authors_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_categories: {
+        Row: {
+          description: string | null
+          id: string
+          name: string
+          slug: string
+        }
+        Insert: {
+          description?: string | null
+          id?: string
+          name: string
+          slug: string
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      blog_post_tags: {
+        Row: {
+          post_id: string
+          tag_id: string
+        }
+        Insert: {
+          post_id: string
+          tag_id: string
+        }
+        Update: {
+          post_id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blog_post_tags_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "blog_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blog_post_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "blog_tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_posts: {
+        Row: {
+          author_id: string | null
+          body: string
+          canonical_url: string | null
+          category_id: string | null
+          created_at: string
+          excerpt: string | null
+          featured_image_url: string | null
+          id: string
+          is_featured: boolean
+          meta_description: string | null
+          publish_at: string | null
+          published_at: string | null
+          seo_title: string | null
+          slug: string
+          social_image_url: string | null
+          status: Database["public"]["Enums"]["blog_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          body?: string
+          canonical_url?: string | null
+          category_id?: string | null
+          created_at?: string
+          excerpt?: string | null
+          featured_image_url?: string | null
+          id?: string
+          is_featured?: boolean
+          meta_description?: string | null
+          publish_at?: string | null
+          published_at?: string | null
+          seo_title?: string | null
+          slug: string
+          social_image_url?: string | null
+          status?: Database["public"]["Enums"]["blog_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          canonical_url?: string | null
+          category_id?: string | null
+          created_at?: string
+          excerpt?: string | null
+          featured_image_url?: string | null
+          id?: string
+          is_featured?: boolean
+          meta_description?: string | null
+          publish_at?: string | null
+          published_at?: string | null
+          seo_title?: string | null
+          slug?: string
+          social_image_url?: string | null
+          status?: Database["public"]["Enums"]["blog_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blog_posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "blog_authors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blog_posts_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "blog_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_revisions: {
+        Row: {
+          body: string
+          created_at: string
+          edited_by: string | null
+          id: string
+          post_id: string
+          title: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          edited_by?: string | null
+          id?: string
+          post_id: string
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          edited_by?: string | null
+          id?: string
+          post_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blog_revisions_edited_by_fkey"
+            columns: ["edited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blog_revisions_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "blog_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_tags: {
+        Row: {
+          id: string
+          name: string
+          slug: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          slug: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
       change_orders: {
         Row: {
           amount: number
@@ -136,6 +616,69 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      communications: {
+        Row: {
+          actor_id: string | null
+          body: string | null
+          comm_type: string
+          contact_id: string | null
+          created_at: string
+          direction: string
+          id: string
+          occurred_at: string
+          related_id: string | null
+          related_label: string | null
+          related_type: string | null
+          status: string
+          subject: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          body?: string | null
+          comm_type?: string
+          contact_id?: string | null
+          created_at?: string
+          direction?: string
+          id?: string
+          occurred_at?: string
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          status?: string
+          subject?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string | null
+          comm_type?: string
+          contact_id?: string | null
+          created_at?: string
+          direction?: string
+          id?: string
+          occurred_at?: string
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          status?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "communications_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
         ]
@@ -351,6 +894,59 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      files: {
+        Row: {
+          category: string
+          created_at: string
+          external_url: string | null
+          filename: string
+          id: string
+          mime_type: string | null
+          related_id: string | null
+          related_label: string | null
+          related_type: string | null
+          size_bytes: number | null
+          storage_path: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          external_url?: string | null
+          filename: string
+          id?: string
+          mime_type?: string | null
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          external_url?: string | null
+          filename?: string
+          id?: string
+          mime_type?: string | null
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -809,6 +1405,80 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      media: {
+        Row: {
+          alt_text: string | null
+          created_at: string
+          filename: string
+          id: string
+          mime_type: string | null
+          size_bytes: number | null
+          uploaded_by: string | null
+          url: string
+        }
+        Insert: {
+          alt_text?: string | null
+          created_at?: string
+          filename: string
+          id?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          uploaded_by?: string | null
+          url: string
+        }
+        Update: {
+          alt_text?: string | null
+          created_at?: string
+          filename?: string
+          id?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          uploaded_by?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          event_type: string
+          id: string
+          is_read: boolean
+          link_path: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          is_read?: boolean
+          link_path?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          is_read?: boolean
+          link_path?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       opportunities: {
         Row: {
@@ -1473,6 +2143,33 @@ export type Database = {
           },
         ]
       }
+      settings_options: {
+        Row: {
+          group_key: string
+          id: string
+          is_active: boolean
+          label: string
+          sort_order: number
+          value: string
+        }
+        Insert: {
+          group_key: string
+          id?: string
+          is_active?: boolean
+          label: string
+          sort_order?: number
+          value: string
+        }
+        Update: {
+          group_key?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          sort_order?: number
+          value?: string
+        }
+        Relationships: []
+      }
       suppliers: {
         Row: {
           created_at: string
@@ -1502,6 +2199,75 @@ export type Database = {
           website?: string | null
         }
         Relationships: []
+      }
+      tasks: {
+        Row: {
+          assigned_to: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_at: string | null
+          id: string
+          priority: Database["public"]["Enums"]["priority_level"]
+          related_id: string | null
+          related_label: string | null
+          related_type: string | null
+          status: Database["public"]["Enums"]["task_status"]
+          task_type: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          task_type?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          task_type?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -1612,6 +2378,12 @@ export type Database = {
         | "project_manager"
         | "accounting"
         | "field"
+      blog_status:
+        | "DRAFT"
+        | "IN_REVIEW"
+        | "SCHEDULED"
+        | "PUBLISHED"
+        | "ARCHIVED"
       company_type:
         | "GENERAL_CONTRACTOR"
         | "BUILDER"
@@ -1683,6 +2455,7 @@ export type Database = {
         | "DEVELOPING"
         | "NEW"
         | "DORMANT"
+      task_status: "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1818,6 +2591,7 @@ export const Constants = {
         "accounting",
         "field",
       ],
+      blog_status: ["DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"],
       company_type: [
         "GENERAL_CONTRACTOR",
         "BUILDER",
@@ -1897,6 +2671,7 @@ export const Constants = {
         "NEW",
         "DORMANT",
       ],
+      task_status: ["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
     },
   },
 } as const
