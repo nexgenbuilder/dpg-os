@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, Hammer, HardHat, Home, Menu, Phone, X } from "lucide-react";
 
-import logoAsset from "@/assets/dpg-logo.png.asset.json";
+import { ThemeLogo } from "@/components/home-intro";
+import { ManagedImage } from "@/components/managed-image";
 import { Button } from "@/components/ui/button";
 import { PHONE_DISPLAY, PHONE_HREF, navItems } from "@/lib/site-content";
 
@@ -41,18 +42,21 @@ export function PageHero({
   copy,
   image,
   imageAlt,
+  placementKey,
 }: {
   eyebrow: string;
   title: React.ReactNode;
   copy: string;
   image: string;
   imageAlt: string;
+  placementKey?: string;
 }) {
   return (
     <section className="relative min-h-[520px] overflow-hidden border-b border-border pt-20">
-      <img
-        src={image}
-        alt={imageAlt}
+      <ManagedImage
+        placementKey={placementKey ?? "unmanaged"}
+        fallback={image}
+        fallbackAlt={imageAlt}
         className="absolute inset-0 h-full w-full object-cover"
         loading="eager"
       />
@@ -84,7 +88,7 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
     >
       <div className="mx-auto grid h-full max-w-[1500px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-10">
         <Link to="/" aria-label="DPG Outdoor Living home" className="min-w-0">
-          <img src={logoAsset.url} alt="DPG Outdoor Living" className={`w-auto transition-all ${scrolled ? "h-9" : "h-11"}`} />
+          <ThemeLogo className={`w-auto transition-all ${scrolled ? "h-9 text-4xl" : "h-11 text-5xl"}`} />
         </Link>
         <nav aria-label="Primary navigation" className="hidden items-center justify-center gap-5 xl:flex">
           {navItems.map((item) => (
@@ -154,7 +158,7 @@ function Footer() {
       <div className="mx-auto max-w-[1500px] px-5 sm:px-8 lg:px-10">
         <div className="grid gap-12 border-b border-border pb-14 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div>
-            <img src={logoAsset.url} alt="DPG Outdoor Living" className="h-auto w-72 max-w-full" />
+            <ThemeLogo className="h-auto w-72 max-w-full text-7xl" />
             <p className="mt-6 max-w-sm text-sm leading-6 text-muted-foreground">
               Award-winning landscape design and construction for complete outdoor living.
             </p>

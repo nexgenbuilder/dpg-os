@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 import { portfolioFilters } from "@/lib/site-content";
 import { caseStudies } from "@/lib/case-studies";
+import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/portfolio/")({
   head: () => ({
@@ -48,6 +49,7 @@ function PortfolioPage() {
         copy="A curated selection of outdoor environments shaped around how our clients want to live — from the first site plan to the finished space."
         image={heroImage}
         imageAlt="Completed Blackhawk outdoor living project"
+        placementKey="portfolio.hero"
       />
 
       <section className="section-shell">
@@ -72,9 +74,10 @@ function PortfolioPage() {
                 className="group grid overflow-hidden border border-border bg-card lg:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)]"
               >
                 <div className="relative min-h-[320px] overflow-hidden lg:min-h-[520px]">
-                  <img
-                    src={study.heroImage}
-                    alt={study.heroAlt}
+                  <ManagedImage
+                    placementKey={`project.${study.slug}.hero`}
+                    fallback={study.heroImage}
+                    fallbackAlt={study.heroAlt}
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                     loading="lazy"
                   />

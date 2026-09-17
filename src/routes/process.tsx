@@ -41,6 +41,7 @@ function ProcessPage() {
         copy="Design and construction under one roof means fewer handoffs, clearer accountability and a result that matches the plan."
         image={heroImage}
         imageAlt="Landscape blueprint transitioning into a finished outdoor environment"
+        placementKey="process.hero"
       />
 
       <section className="section-shell">

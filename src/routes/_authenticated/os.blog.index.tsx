@@ -66,7 +66,7 @@ function BlogDashboard() {
       <OsPageHeader
         eyebrow="Content"
         title="BLOG CMS"
-        subtitle="Publishes straight to the DPG Outdoor Living journal. Only published posts appear publicly."
+        subtitle="Publishes straight to DPG Journal. Only published posts appear publicly."
         actions={
           <Link
             to="/os/blog/$id"

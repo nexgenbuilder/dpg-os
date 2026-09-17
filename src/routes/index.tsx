@@ -22,6 +22,8 @@ import {
   services,
 } from "@/lib/site-content";
 import { DraftingCompass, Phone } from "lucide-react";
+import { HomeIntro } from "@/components/home-intro";
+import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -50,8 +52,9 @@ function Index() {
 
   return (
     <SiteShell>
+      <HomeIntro />
       <section id="home" className="relative min-h-[760px] overflow-hidden pt-20 lg:min-h-[860px]">
-        <img src={heroImage} alt="Modern Bay Area pool and outdoor kitchen at dusk" className="absolute inset-0 h-full w-full object-cover object-[66%_center] motion-safe:animate-[hero-drift_18s_ease-in-out_infinite_alternate]" width={1920} height={1088} fetchPriority="high" />
+        <ManagedImage placementKey="home.hero" fallback={heroImage} fallbackAlt="Modern Bay Area pool and outdoor kitchen at dusk" className="absolute inset-0 h-full w-full object-cover object-[66%_center] motion-safe:animate-[hero-drift_18s_ease-in-out_infinite_alternate]" width={1920} height={1088} fetchPriority="high" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--hero-overlay)_0%,var(--hero-overlay)_26%,var(--hero-clear)_72%),linear-gradient(0deg,var(--background)_0%,transparent_32%)]" />
         <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 pb-16 sm:px-8 lg:min-h-[780px] lg:items-center lg:px-10 lg:pb-0">
           <div className="max-w-3xl animate-fade-in">
@@ -82,12 +85,12 @@ function Index() {
 
       <section id="services" className="section-shell">
         <SectionHeading eyebrow="Complete outdoor living solutions" title={<>WE DON'T JUST BUILD LANDSCAPES.<br /><span className="text-muted-foreground">WE BUILD OUTDOOR LIVING.</span></>} copy="From driveways and landscaping to pools, patios, outdoor kitchens and more—we design and build outdoor spaces that add value, beauty and a better way of living." />
-        <div className="mt-12 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-12 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-7">
           {services.map(({ name, description, image, icon: Icon }) => {
             const servicePage = servicePages.find((item) => item.name === name);
             return (
               <Link key={name} to={servicePage ? servicePage.slug : "/services"} className="group overflow-hidden border border-border bg-card">
-                <div className="aspect-[4/3] overflow-hidden"><img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" width={1200} height={912} loading="lazy" /></div>
+                <div className="aspect-[4/3] overflow-hidden"><ManagedImage placementKey={`service.${servicePage?.slug.slice(1) ?? name.toLowerCase().replaceAll(" ", "-")}.card`} fallback={image} fallbackAlt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" width={1200} height={912} loading="lazy" /></div>
                 <div className="min-h-44 p-4"><Icon className="size-6 text-accent" strokeWidth={1.5} /><h3 className="display mt-6 text-xl">{name}</h3><p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p><span className="mt-5 grid size-7 place-items-center rounded-full border border-accent text-accent transition-transform group-hover:translate-x-1"><ArrowRight className="size-3" /></span></div>
               </Link>
             );
@@ -122,7 +125,7 @@ function Index() {
           <div className="mt-5 grid gap-4 lg:grid-cols-12">
             {filteredProjects.length ? filteredProjects.map((project, index) => (
               <article key={project.title} className={`group relative min-h-[420px] overflow-hidden border border-border ${index === 0 ? "lg:col-span-7" : "lg:col-span-5"}`}>
-                <img src={project.image} alt={project.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" width={1600} height={1008} loading="lazy" />
+                <ManagedImage placementKey={`project.${project.slug}.hero`} fallback={project.image} fallbackAlt={project.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" width={1600} height={1008} loading="lazy" />
                 <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" />
                 <div className="absolute inset-x-0 bottom-0 p-6"><span className="display text-4xl text-accent/70">0{index + 1}</span><h3 className="display mt-2 text-3xl">{project.title}</h3><p className="mt-2 text-xs uppercase text-muted-foreground">{project.tags}</p><div className="mt-5"><Link to="/portfolio/$slug" params={{ slug: project.slug }} className="group/link inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Explore project<ArrowRight className="size-4 transition-transform group-hover/link:translate-x-1" aria-hidden="true" /></Link></div></div>
               </article>
@@ -142,7 +145,7 @@ function Index() {
       </section>
 
       <section className="relative min-h-[680px] overflow-hidden border-y border-border">
-        <img src={visualizerImage} alt="Landscape blueprint transitioning into a finished outdoor environment" className="absolute inset-0 h-full w-full object-cover" width={1600} height={912} loading="lazy" />
+        <ManagedImage placementKey="home.visualizer" fallback={visualizerImage} fallbackAlt="Landscape blueprint transitioning into a finished outdoor environment" className="absolute inset-0 h-full w-full object-cover" width={1600} height={912} loading="lazy" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,var(--hero-overlay)_38%,transparent_78%)]" />
         <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 py-16 sm:px-8 lg:items-center lg:px-10">
           <div className="max-w-xl">
@@ -156,13 +159,13 @@ function Index() {
 
       <section className="border-y border-border bg-secondary">
         <div className="mx-auto grid max-w-[1500px] lg:grid-cols-2">
-          <div className="relative min-h-[520px] overflow-hidden"><img src={drivewayImage} alt="Established DPG craftsmanship at a finished Bay Area residence" className="absolute inset-0 h-full w-full object-cover grayscale-[30%]" width={1200} height={912} loading="lazy" /><div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" /><div className="absolute bottom-8 left-6 border-l-2 border-accent pl-5"><p className="display text-3xl">THREE DECADES<br />OF BUILDING DIFFERENTLY.</p></div></div>
+          <div className="relative min-h-[520px] overflow-hidden"><ManagedImage placementKey="home.story" fallback={drivewayImage} fallbackAlt="Established DPG craftsmanship at a finished Bay Area residence" className="absolute inset-0 h-full w-full object-cover grayscale-[30%]" width={1200} height={912} loading="lazy" /><div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" /><div className="absolute bottom-8 left-6 border-l-2 border-accent pl-5"><p className="display text-3xl">THREE DECADES<br />OF BUILDING DIFFERENTLY.</p></div></div>
           <div className="flex flex-col justify-center p-7 sm:p-12 lg:p-16"><p className="eyebrow">Built on experience</p><h2 className="display mt-4 text-5xl leading-[.9] sm:text-7xl">ROOTED IN THE BAY AREA.<br /><span className="text-muted-foreground">BUILT FOR WHAT'S NEXT.</span></h2><p className="mt-7 max-w-xl text-sm leading-7 text-muted-foreground">DPG Outdoor Living brings design, planning and construction together under one roof. The result is a more thoughtful process and an outdoor environment built around how you want to live.</p><div className="mt-8"><ArrowLink to="/about">The DPG story</ArrowLink></div><p className="mt-8 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Presentation portrait to be replaced with approved founder photography.</p></div>
         </div>
       </section>
 
       <section className="relative min-h-[650px] overflow-hidden">
-        <img src={blackhawkImage} alt="Completed Blackhawk outdoor living project" className="absolute inset-0 h-full w-full object-cover" width={1600} height={1008} loading="lazy" />
+        <ManagedImage placementKey="home.testimonial" fallback={blackhawkImage} fallbackAlt="Completed Blackhawk outdoor living project" className="absolute inset-0 h-full w-full object-cover" width={1600} height={1008} loading="lazy" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,var(--hero-overlay)_55%,transparent_100%)]" />
         <div className="relative mx-auto flex min-h-[650px] max-w-[1500px] items-center px-5 sm:px-8 lg:px-10"><div className="max-w-2xl"><p className="eyebrow">Built for people. Remembered for the experience.</p><div className="mt-7 flex gap-1 text-accent">{[1,2,3,4,5].map((item) => <Star key={item} className="size-4 fill-current" />)}</div><blockquote className="display mt-7 text-4xl leading-[1.03] sm:text-6xl">“EXCEPTIONAL WORK, FROM THE FIRST CONVERSATION TO THE FINAL WALKTHROUGH.”</blockquote><p className="mt-8 text-xs uppercase text-muted-foreground">Homeowner · Danville, California · Complete Outdoor Living</p></div></div>
       </section>

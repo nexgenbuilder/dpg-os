@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 import { ProjectForm } from "@/components/project-form";
 import { caseStudies, caseStudyBySlug } from "@/lib/case-studies";
+import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/portfolio/$slug")({
   head: ({ params }) => {
@@ -75,6 +76,7 @@ function CaseStudyPage() {
         copy={study.summary}
         image={study.heroImage}
         imageAlt={study.heroAlt}
+        placementKey={`project.${study.slug}.hero`}
       />
 
       <section className="border-b border-border bg-secondary">
@@ -154,9 +156,10 @@ function CaseStudyPage() {
             ))}
           </div>
           <figure className="mt-5 border border-border bg-card">
-            <img
-              src={active.image}
-              alt={`${study.title} — ${active.label}`}
+            <ManagedImage
+              placementKey={`project.${study.slug}.stage.${stage + 1}`}
+              fallback={active.image}
+              fallbackAlt={`${study.title} — ${active.label}`}
               className="aspect-[16/10] w-full object-cover"
               loading="lazy"
             />
@@ -174,11 +177,12 @@ function CaseStudyPage() {
       <section className="section-shell">
         <p className="eyebrow">Finished details</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {study.gallery.map((item) => (
-            <img
+          {study.gallery.map((item, index) => (
+            <ManagedImage
               key={item.alt}
-              src={item.image}
-              alt={item.alt}
+              placementKey={`project.${study.slug}.gallery.${index + 1}`}
+              fallback={item.image}
+              fallbackAlt={item.alt}
               className="aspect-[4/3] w-full border border-border object-cover"
               loading="lazy"
             />
@@ -211,9 +215,10 @@ function CaseStudyPage() {
               className="group grid overflow-hidden border border-border bg-card"
             >
               <div className="relative h-64 overflow-hidden">
-                <img
-                  src={item.heroImage}
-                  alt={item.heroAlt}
+                <ManagedImage
+                  placementKey={`project.${item.slug}.hero`}
+                  fallback={item.heroImage}
+                  fallbackAlt={item.heroAlt}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                   loading="lazy"
                 />

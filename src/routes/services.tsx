@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 import { servicePages } from "@/lib/service-pages";
 import { processSteps, services } from "@/lib/site-content";
+import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/services")({
   head: () => ({
@@ -45,6 +46,7 @@ function ServicesPage() {
         copy="From driveways and landscaping to pools, patios, outdoor kitchens and structures—designed, engineered and built under one roof."
         image={heroImage}
         imageAlt="Custom pool and patio built by DPG Outdoor Living"
+        placementKey="services.hero"
       />
 
       <section className="section-shell">
@@ -52,7 +54,7 @@ function ServicesPage() {
           eyebrow="Services"
           title={
             <>
-              SIX DISCIPLINES.
+              SEVEN DISCIPLINES.
               <br />
               <span className="text-muted-foreground">ONE ACCOUNTABLE TEAM.</span>
             </>
@@ -65,12 +67,13 @@ function ServicesPage() {
             return (
               <article key={name} className="group grid overflow-hidden border border-border bg-card sm:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
                 <div className="aspect-[4/3] overflow-hidden sm:aspect-auto sm:min-h-64">
-                  <img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
+                  <ManagedImage placementKey={`service.${servicePage?.slug.slice(1) ?? "synthetic-lawns"}.card`} fallback={image} fallbackAlt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-8">
                   <Icon className="size-6 text-accent" strokeWidth={1.5} />
                   <h3 className="display mt-5 text-3xl">{name}</h3>
                   <p className="mt-3 text-sm leading-6 text-muted-foreground">{detail}</p>
+                  {name === "Synthetic Lawns" ? <ul className="mt-4 space-y-1 text-xs uppercase text-muted-foreground"><li>Durability & versatile applications</li><li>Water conservation</li><li>Allergy-friendly</li></ul> : null}
                   {servicePage ? (
                     <Link
                       to={servicePage.slug}

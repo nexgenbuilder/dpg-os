@@ -44,6 +44,7 @@ function FinancingPage() {
         copy="Flexible financing options can help bring the complete vision within reach instead of splitting it into years of partial phases."
         image={heroImage}
         imageAlt="Outdoor kitchen and entertaining space built by DPG Outdoor Living"
+        placementKey="financing.hero"
       />
 
       <section className="section-shell">

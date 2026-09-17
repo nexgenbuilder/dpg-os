@@ -43,6 +43,24 @@ export function PostBody({ body }: { body: string | null }) {
             );
           }
         }
+        if (block.startsWith("@[video](")) {
+          const match = /@\[video\]\((.*?)\)(?:\s+"(.*?)")?/.exec(block);
+          if (match) return <figure key={key}><video src={match[1]} controls preload="metadata" className="aspect-video w-full border border-border bg-card" />{match[2] ? <figcaption className="mt-2 text-xs text-muted-foreground">{match[2]}</figcaption> : null}</figure>;
+        }
+        if (block.startsWith("@[embed](")) {
+          const match = /@\[embed\]\((.*?)\)/.exec(block);
+          const raw = match?.[1];
+          if (raw) {
+            let embed = "";
+            try {
+              const url = new URL(raw);
+              if (url.hostname === "youtu.be") embed = `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1)}`;
+              if (["youtube.com", "www.youtube.com"].includes(url.hostname)) embed = `https://www.youtube-nocookie.com/embed/${url.searchParams.get("v") ?? ""}`;
+              if (["vimeo.com", "www.vimeo.com"].includes(url.hostname)) embed = `https://player.vimeo.com/video/${url.pathname.split("/").filter(Boolean)[0] ?? ""}`;
+            } catch { embed = ""; }
+            if (embed) return <iframe key={key} src={embed} title="Article video" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen className="aspect-video w-full border border-border" />;
+          }
+        }
         if (/^[-*] /m.test(block)) {
           const items = block.split("\n").filter((l) => /^[-*] /.test(l));
           return (

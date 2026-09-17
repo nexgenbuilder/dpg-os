@@ -6,6 +6,7 @@ import drivewayImage from "@/assets/service-driveway.jpg";
 import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 import { metrics, principles } from "@/lib/site-content";
+import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -42,6 +43,7 @@ function AboutPage() {
         copy="DPG Outdoor Living brings design, planning and construction together so clients work with one team from first sketch to final walkthrough."
         image={heroImage}
         imageAlt="Mature Bay Area landscape designed and built by DPG Outdoor Living"
+        placementKey="about.hero"
       />
 
       <section aria-label="Company achievements" className="border-b border-border bg-secondary">
@@ -61,7 +63,7 @@ function AboutPage() {
       <section className="section-shell">
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <div className="relative min-h-[420px] overflow-hidden border border-border">
-            <img src={drivewayImage} alt="Established DPG craftsmanship at a finished Bay Area residence" className="absolute inset-0 h-full w-full object-cover grayscale-[30%]" loading="lazy" />
+            <ManagedImage placementKey="about.story" fallback={drivewayImage} fallbackAlt="Established DPG craftsmanship at a finished Bay Area residence" className="absolute inset-0 h-full w-full object-cover grayscale-[30%]" loading="lazy" />
           </div>
           <div className="flex flex-col justify-center">
             <p className="eyebrow">The DPG story</p>

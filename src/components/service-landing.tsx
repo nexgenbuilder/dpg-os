@@ -6,6 +6,7 @@ import { ProjectForm } from "@/components/project-form";
 import { Button } from "@/components/ui/button";
 import { processSteps, projects } from "@/lib/site-content";
 import type { ServicePage } from "@/lib/service-pages";
+import { ManagedImage } from "@/components/managed-image";
 
 export function ServiceLanding({ page }: { page: ServicePage }) {
   const featured = projects.slice(0, 2);
@@ -26,6 +27,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
         copy={page.heroCopy}
         image={page.heroImage}
         imageAlt={page.heroAlt}
+        placementKey={`${page.slug.slice(1)}.hero`}
       />
 
       {/* Overview */}
@@ -68,9 +70,10 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
         <div className="mt-10 grid gap-2 lg:grid-cols-3">
           {page.gallery.map((item) => (
             <div key={item.alt} className="group overflow-hidden border border-border bg-card">
-              <img
-                src={item.image}
-                alt={item.alt}
+              <ManagedImage
+                placementKey={`service.${page.slug.slice(1)}.gallery.${page.gallery.indexOf(item) + 1}`}
+                fallback={item.image}
+                fallbackAlt={item.alt}
                 loading="lazy"
                 className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
@@ -133,7 +136,7 @@ export function ServiceLanding({ page }: { page: ServicePage }) {
                 className="group overflow-hidden border border-border bg-card"
               >
                 <div className="overflow-hidden">
-                  <img src={project.image} alt={project.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  <ManagedImage placementKey={`project.${project.slug}.hero`} fallback={project.image} fallbackAlt={project.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
                 <div className="p-7">
                   <h3 className="display text-3xl">{project.title}</h3>

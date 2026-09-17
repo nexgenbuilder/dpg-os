@@ -101,6 +101,25 @@
   --sidebar-ring: oklch(0.704 0.04 256.788);
 }
 
+html[data-site-theme="white"] {
+  --background: oklch(0.985 0.002 80);
+  --foreground: oklch(0.12 0.004 70);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.12 0.004 70);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.12 0.004 70);
+  --primary: oklch(0.12 0.004 70);
+  --primary-foreground: oklch(0.99 0.002 80);
+  --secondary: oklch(0.955 0.004 80);
+  --secondary-foreground: oklch(0.12 0.004 70);
+  --muted: oklch(0.93 0.004 80);
+  --muted-foreground: oklch(0.43 0.008 70);
+  --border: oklch(0.82 0.006 70);
+  --input: oklch(0.78 0.007 70);
+  --hero-overlay: oklch(0.99 0.002 80 / 94%);
+  --hero-clear: oklch(0.99 0.002 80 / 8%);
+}
+
 .dark {
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
@@ -199,6 +218,16 @@
   from { transform: scale(1.01); }
   to { transform: scale(1.055); }
 }
+
+@keyframes intro-out { 0%, 72% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes intro-logo { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes intro-tag { from { opacity: 0; letter-spacing: .32em; } to { opacity: 1; letter-spacing: .16em; } }
+@keyframes reveal-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.site-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 2rem; background: var(--background); color: var(--foreground); text-align: center; animation: intro-out 2.2s ease forwards; }
+.site-intro-logo { animation: intro-logo .7s cubic-bezier(.22,1,.36,1) both; }
+.site-intro-tagline { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .16em; animation: intro-tag .8s .35s ease both; }
+.section-shell > *, main section > div { animation: reveal-up .7s ease both; animation-timeline: view(); animation-range: entry 5% cover 25%; }
+.group img { transition-duration: 900ms; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

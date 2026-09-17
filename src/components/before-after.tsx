@@ -3,14 +3,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import beforeImage from "@/assets/transformation-before.jpg";
 import afterImage from "@/assets/transformation-after.jpg";
+import { ManagedImage } from "@/components/managed-image";
 
 export function BeforeAfter() {
   const [position, setPosition] = useState(50);
   return (
     <div className="relative aspect-[16/10] overflow-hidden border border-border bg-card lg:aspect-[16/8]">
-      <img src={beforeImage} alt="Backyard before the DPG transformation" className="absolute inset-0 h-full w-full object-cover" width={1408} height={912} loading="lazy" />
+      <ManagedImage placementKey="before-after.before" fallback={beforeImage} fallbackAlt="Backyard before the DPG transformation" className="absolute inset-0 h-full w-full object-cover" width={1408} height={912} loading="lazy" />
       <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
-        <img src={afterImage} alt="Completed backyard transformation with pool and outdoor kitchen" className="absolute inset-0 h-full w-full object-cover" width={1408} height={912} loading="lazy" />
+        <ManagedImage placementKey="before-after.after" fallback={afterImage} fallbackAlt="Completed backyard transformation with pool and outdoor kitchen" className="absolute inset-0 h-full w-full object-cover" width={1408} height={912} loading="lazy" />
       </div>
       <div className="absolute inset-y-0 w-px bg-foreground" style={{ left: `${position}%` }}>
         <div className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 grid-cols-2 place-items-center rounded-full border border-foreground/60 bg-background text-foreground shadow-2xl">
