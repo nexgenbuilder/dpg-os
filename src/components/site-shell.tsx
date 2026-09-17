@@ -6,6 +6,7 @@ import { ThemeLogo } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
 import { Button } from "@/components/ui/button";
 import { PHONE_DISPLAY, PHONE_HREF, navItems } from "@/lib/site-content";
+import { SiteMotion } from "@/components/site-motion";
 
 export function ArrowLink({ children, to = "/contact" }: { children: React.ReactNode; to?: string }) {
   return (
@@ -26,10 +27,10 @@ export function SectionHeading({
   copy?: string;
 }) {
   return (
-    <div className="grid gap-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,.6fr)] lg:items-end">
+    <div className="kinetic-heading grid gap-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,.6fr)] lg:items-end" data-motion>
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h2 className="display mt-3 max-w-4xl text-4xl leading-[.9] sm:text-6xl lg:text-7xl">{title}</h2>
+        <p className="eyebrow kinetic-eyebrow">{eyebrow}</p>
+        <div className="kinetic-title-mask"><h2 className="display mt-3 max-w-4xl text-4xl leading-[.9] sm:text-6xl lg:text-7xl">{title}</h2></div>
       </div>
       {copy ? <p className="max-w-lg text-sm leading-7 text-muted-foreground lg:pb-1">{copy}</p> : null}
     </div>
@@ -52,20 +53,20 @@ export function PageHero({
   placementKey?: string;
 }) {
   return (
-    <section className="relative min-h-[520px] overflow-hidden border-b border-border pt-20">
+    <section className="page-hero relative min-h-[520px] overflow-hidden border-b border-border pt-20">
       <ManagedImage
         placementKey={placementKey ?? "unmanaged"}
         fallback={image}
         fallbackAlt={imageAlt}
-        className="absolute inset-0 h-full w-full object-cover"
+        className="page-hero-image absolute inset-0 h-full w-full object-cover"
         loading="eager"
       />
       <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_6%,var(--hero-overlay)_58%,transparent_100%)]" />
       <div className="relative mx-auto flex min-h-[440px] max-w-[1500px] items-end px-5 pb-14 sm:px-8 lg:items-center lg:px-10 lg:pb-0">
-        <div className="max-w-2xl animate-fade-in">
-          <p className="eyebrow">{eyebrow}</p>
-          <h1 className="display mt-4 text-[clamp(2.75rem,6vw,6rem)] leading-[.84]">{title}</h1>
-          <p className="mt-6 max-w-xl text-sm leading-7 text-foreground/85">{copy}</p>
+        <div className="page-hero-content max-w-2xl">
+          <p className="eyebrow kinetic-eyebrow">{eyebrow}</p>
+          <div className="kinetic-title-mask"><h1 className="display mt-4 text-[clamp(2.75rem,6vw,6rem)] leading-[.84]">{title}</h1></div>
+          <p className="kinetic-copy mt-6 max-w-xl text-sm leading-7 text-foreground/85">{copy}</p>
         </div>
       </div>
     </section>
@@ -122,14 +123,15 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
         </Button>
       </div>
       {menuOpen ? (
-        <nav className="absolute inset-x-0 top-full border-b border-border bg-background p-5 lg:hidden">
+        <nav className="mobile-menu absolute inset-x-0 top-full border-b border-border bg-background p-5 lg:hidden">
           <div className="grid gap-1">
-            {navItems.map((item) => (
+            {navItems.map((item, index) => (
               <Link
                 key={item.label}
                 to={item.to}
                 onClick={() => setMenuOpen(false)}
                 className="border-b border-border px-2 py-4 text-sm font-bold uppercase"
+                style={{ animationDelay: `${index * 45}ms` }}
               >
                 {item.label}
               </Link>
@@ -201,6 +203,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background pb-16 text-foreground lg:pb-0">
+      <SiteMotion />
       <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       <main>{children}</main>
       <Footer />

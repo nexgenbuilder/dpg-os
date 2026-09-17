@@ -24,6 +24,7 @@ import {
 import { DraftingCompass, Phone } from "lucide-react";
 import { HomeIntro } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
+import { AnimatedMetric } from "@/components/site-motion";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -57,17 +58,18 @@ function Index() {
         <ManagedImage placementKey="home.hero" fallback={heroImage} fallbackAlt="Modern Bay Area pool and outdoor kitchen at dusk" className="absolute inset-0 h-full w-full object-cover object-[66%_center] motion-safe:animate-[hero-drift_18s_ease-in-out_infinite_alternate]" width={1920} height={1088} fetchPriority="high" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--hero-overlay)_0%,var(--hero-overlay)_26%,var(--hero-clear)_72%),linear-gradient(0deg,var(--background)_0%,transparent_32%)]" />
         <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 pb-16 sm:px-8 lg:min-h-[780px] lg:items-center lg:px-10 lg:pb-0">
-          <div className="max-w-3xl animate-fade-in">
-            <p className="eyebrow">Dream · Design · Build</p>
-            <h1 className="display mt-5 text-[clamp(3.5rem,8vw,8.5rem)] leading-[.76]">
+          <div className="home-hero-content max-w-3xl">
+            <p className="eyebrow kinetic-eyebrow">Dream · Design · Build</p>
+            <div className="kinetic-title-mask"><h1 className="display mt-5 text-[clamp(3.5rem,8vw,8.5rem)] leading-[.76]">
               OUTDOOR<br />LIVING<br />BEYOND<br /><span className="text-accent">EXPECTATIONS.</span>
-            </h1>
-            <p className="mt-7 max-w-xl text-sm leading-6 text-foreground/85 sm:text-base">Award-winning Bay Area design-build contractor creating exceptional outdoor environments from concept through construction.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            </h1></div>
+            <p className="kinetic-copy mt-7 max-w-xl text-sm leading-6 text-foreground/85 sm:text-base">Award-winning Bay Area design-build contractor creating exceptional outdoor environments from concept through construction.</p>
+            <div className="kinetic-actions mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-14 rounded-none bg-accent px-7 text-xs font-bold uppercase text-accent-foreground hover:bg-accent/90"><Link to="/contact">Start your project <ArrowRight /></Link></Button>
               <Button asChild variant="outline" className="h-14 rounded-none border-foreground/60 bg-background/20 px-7 text-xs font-bold uppercase backdrop-blur hover:bg-foreground hover:text-background"><Link to="/portfolio">Explore our work</Link></Button>
             </div>
           </div>
+          <div className="scroll-cue" aria-hidden="true"><span /><small>Scroll</small></div>
           <div className="absolute bottom-16 right-10 hidden border-l-2 border-accent pl-6 xl:block"><p className="display text-2xl leading-tight tracking-[.18em]">SPACES<br />PEOPLE<br />LOVE</p></div>
         </div>
       </section>
@@ -75,9 +77,9 @@ function Index() {
       <section aria-label="Company achievements" className="border-y border-border bg-secondary">
         <div className="mx-auto grid max-w-[1500px] grid-cols-2 px-4 sm:px-8 lg:grid-cols-5 lg:px-10">
           {metrics.map(({ value, label, icon: Icon }, index) => (
-            <div key={label} className={`flex min-h-28 items-center gap-3 border-border px-3 py-5 sm:px-5 ${index < 4 ? "border-r" : ""} ${index === 4 ? "col-span-2 border-t lg:col-span-1 lg:border-t-0" : ""}`}>
+             <div key={label} data-motion data-motion-item className={`metric-item flex min-h-28 items-center gap-3 border-border px-3 py-5 sm:px-5 ${index < 4 ? "border-r" : ""} ${index === 4 ? "col-span-2 border-t lg:col-span-1 lg:border-t-0" : ""}`}>
               <Icon className="size-6 shrink-0 text-accent" strokeWidth={1.5} />
-              <div><p className="display text-2xl leading-none sm:text-3xl">{value}</p><p className="mt-2 text-[9px] uppercase text-muted-foreground sm:text-[10px]">{label}</p></div>
+               <div><p className="display text-2xl leading-none sm:text-3xl"><AnimatedMetric value={value} /></p><p className="mt-2 text-[9px] uppercase text-muted-foreground sm:text-[10px]">{label}</p></div>
             </div>
           ))}
         </div>
@@ -89,7 +91,7 @@ function Index() {
           {services.map(({ name, description, image, icon: Icon }) => {
             const servicePage = servicePages.find((item) => item.name === name);
             return (
-              <Link key={name} to={servicePage ? servicePage.slug : "/services"} className="group overflow-hidden border border-border bg-card">
+              <Link key={name} to={servicePage ? servicePage.slug : "/services"} data-motion data-motion-item className="kinetic-card group overflow-hidden border border-border bg-card">
                 <div className="aspect-[4/3] overflow-hidden"><ManagedImage placementKey={`service.${servicePage?.slug.slice(1) ?? name.toLowerCase().replaceAll(" ", "-")}.card`} fallback={image} fallbackAlt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" width={1200} height={912} loading="lazy" /></div>
                 <div className="min-h-44 p-4"><Icon className="size-6 text-accent" strokeWidth={1.5} /><h3 className="display mt-6 text-xl">{name}</h3><p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p><span className="mt-5 grid size-7 place-items-center rounded-full border border-accent text-accent transition-transform group-hover:translate-x-1"><ArrowRight className="size-3" /></span></div>
               </Link>
@@ -111,7 +113,7 @@ function Index() {
         <div className="relative">
           <SectionHeading eyebrow="The DPG difference" title={<>MORE THAN A CONTRACTOR.<br /><span className="text-muted-foreground">A BETTER WAY TO BUILD.</span></>} copy="We combine innovative design, premium materials and expert craftsmanship to create outdoor spaces that elevate how you live." />
           <div className="mt-12 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-            {principles.map(({ label, icon: Icon }) => <div key={label} className="border border-border bg-card/70 p-5 text-center"><Icon className="mx-auto size-7 text-accent" strokeWidth={1.5} /><p className="mt-5 text-[11px] font-bold uppercase leading-5">{label}</p></div>)}
+            {principles.map(({ label, icon: Icon }) => <div key={label} data-motion data-motion-item className="kinetic-card border border-border bg-card/70 p-5 text-center"><Icon className="mx-auto size-7 text-accent" strokeWidth={1.5} /><p className="mt-5 text-[11px] font-bold uppercase leading-5">{label}</p></div>)}
           </div>
         </div>
       </section>
@@ -124,7 +126,7 @@ function Index() {
           </div>
           <div className="mt-5 grid gap-4 lg:grid-cols-12">
             {filteredProjects.length ? filteredProjects.map((project, index) => (
-              <article key={project.title} className={`group relative min-h-[420px] overflow-hidden border border-border ${index === 0 ? "lg:col-span-7" : "lg:col-span-5"}`}>
+              <article key={project.title} data-motion data-motion-item className={`kinetic-card group relative min-h-[420px] overflow-hidden border border-border ${index === 0 ? "lg:col-span-7" : "lg:col-span-5"}`}>
                 <ManagedImage placementKey={`project.${project.slug}.hero`} fallback={project.image} fallbackAlt={project.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" width={1600} height={1008} loading="lazy" />
                 <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" />
                 <div className="absolute inset-x-0 bottom-0 p-6"><span className="display text-4xl text-accent/70">0{index + 1}</span><h3 className="display mt-2 text-3xl">{project.title}</h3><p className="mt-2 text-xs uppercase text-muted-foreground">{project.tags}</p><div className="mt-5"><Link to="/portfolio/$slug" params={{ slug: project.slug }} className="group/link inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Explore project<ArrowRight className="size-4 transition-transform group-hover/link:translate-x-1" aria-hidden="true" /></Link></div></div>
@@ -137,9 +139,9 @@ function Index() {
 
       <section id="process" className="section-shell">
         <SectionHeading eyebrow="The DPG process" title={<>ONE VISION.<br /><span className="text-muted-foreground">FROM DESIGN TO COMPLETION.</span></>} copy="A proven design-build process that delivers exceptional results from the first conversation through final walkthrough." />
-        <div className="relative mt-14 grid gap-0 border-y border-border lg:grid-cols-5">
-          <div className="absolute left-0 right-0 top-[31px] hidden h-px bg-border lg:block" />
-          {processSteps.map((item) => <div key={item.number} className="relative grid grid-cols-[44px_1fr] gap-4 border-b border-border py-6 last:border-b-0 lg:block lg:border-b-0 lg:border-r lg:px-5 lg:py-0 lg:last:border-r-0"><span className="relative z-10 grid size-8 place-items-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">{item.number}</span><div className="lg:mt-7"><h3 className="display text-2xl">{item.title}</h3><p className="mt-3 whitespace-pre-line text-xs leading-5 text-muted-foreground">{item.details}</p></div></div>)}
+        <div className="process-rail relative mt-14 grid gap-0 border-y border-border lg:grid-cols-5" data-motion>
+          <div className="process-line absolute left-0 right-0 top-[31px] hidden h-px bg-accent lg:block" />
+          {processSteps.map((item, index) => <div key={item.number} style={{ "--stage-delay": `${index * 120}ms` } as React.CSSProperties} className="process-stage relative grid grid-cols-[44px_1fr] gap-4 border-b border-border py-6 last:border-b-0 lg:block lg:border-b-0 lg:border-r lg:px-5 lg:py-0 lg:last:border-r-0"><span className="relative z-10 grid size-8 place-items-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">{item.number}</span><div className="lg:mt-7"><h3 className="display text-2xl">{item.title}</h3><p className="mt-3 whitespace-pre-line text-xs leading-5 text-muted-foreground">{item.details}</p></div></div>)}
         </div>
         <div className="mt-10"><ArrowLink to="/process">Explore our process</ArrowLink></div>
       </section>
