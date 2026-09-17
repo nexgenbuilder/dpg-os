@@ -4,7 +4,7 @@
 - [x] Sprint 2: Core site journeys
 - [x] Sprint 3: Service landing pages
 - [x] Sprint 4: Portfolio case studies and content depth (Blackhawk, Danville, Lafayette — challenge, design, build, result, blueprint/rendering/construction stage viewer)
-- [ ] Sprint 5: Final polish, verification, and handoff readiness
+- [x] Sprint 5: Final polish, verification, and handoff readiness
 
 Note: DPG University has been removed from scope at client request.
 
@@ -17,7 +17,7 @@ Note: DPG University has been removed from scope at client request.
 - [x] Sprint 5: Tasks, communications, notifications, role workspaces
 - [x] Sprint 6: Reporting and admin portal (automations removed from scope)
 - [x] Sprint 7: Blog CMS and website connection (public journal at /journal)
-- [ ] Sprint 8: Polish and full demo run-through
+- [x] Sprint 8: Polish and full demo run-through
 - [x] Sprint 9: Managed media library and website image placement controls
 - [x] Sprint 10: Blog image and video uploads, picker, embeds and public rendering
 - [x] Sprint 11: Private Dark / White website presentation control
