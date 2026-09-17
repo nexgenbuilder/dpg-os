@@ -98,7 +98,7 @@ function Index() {
 
       <section className="border-y border-border bg-secondary py-20 sm:py-28">
         <div className="mx-auto grid max-w-[1500px] gap-10 px-5 sm:px-8 lg:grid-cols-[.55fr_1.45fr] lg:items-center lg:px-10">
-          <div><p className="eyebrow">Featured project</p><h2 className="display mt-4 text-5xl leading-[.88] sm:text-6xl">FROM PROPERTY<br /><span className="text-muted-foreground">TO DESTINATION.</span></h2><p className="mt-6 max-w-md text-sm leading-7 text-muted-foreground">A complete outdoor transformation featuring a custom pool, patio, outdoor kitchen and landscape design in Danville, California.</p><div className="mt-7"><ArrowLink to="/portfolio">View project</ArrowLink></div></div>
+          <div><p className="eyebrow">Featured project</p><h2 className="display mt-4 text-5xl leading-[.88] sm:text-6xl">FROM PROPERTY<br /><span className="text-muted-foreground">TO DESTINATION.</span></h2><p className="mt-6 max-w-md text-sm leading-7 text-muted-foreground">A complete outdoor transformation featuring a custom pool, patio, outdoor kitchen and landscape design in Danville, California.</p><div className="mt-7"><Link to="/portfolio/$slug" params={{ slug: "danville-transformation" }} className="group inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">View project<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></Link></div></div>
           <BeforeAfter />
         </div>
       </section>
