@@ -31,22 +31,24 @@ function useReportData() {
   return useQuery({
     queryKey: ["os-reports"],
     queryFn: async () => {
-      const [leads, opportunities, projects, invoices, payments, expenses, items, relationships, profiles] =
+      const [leads, opportunities, projects, invoices, payments, expenses, items, relationships, companies, contacts, profiles] =
         await Promise.all([
           supabase.from("leads").select("id, source, status, created_at, assigned_to"),
           supabase
             .from("opportunities")
-            .select("id, name, stage, estimated_value, created_at, won_at, owner_id, relationship_id"),
+            .select("id, name, stage, estimated_value, created_at, won_at, assigned_to, relationship_id"),
           supabase
             .from("projects")
             .select("id, name, project_code, status, contract_value, estimated_cost, progress, created_at, relationship_id"),
-          supabase.from("invoices").select("id, total, amount_paid, status, issue_date"),
+          supabase.from("invoices").select("id, total, status, issue_date"),
           supabase.from("payments").select("id, amount, payment_date"),
           supabase.from("expenses").select("id, amount, category, expense_date, project_id"),
           supabase
             .from("inventory_items")
             .select("id, name, category, quantity_on_hand, quantity_allocated, reorder_threshold, average_unit_cost"),
-          supabase.from("relationships").select("id, name, tier"),
+          supabase.from("relationships").select("id, company_id, contact_id, tier"),
+          supabase.from("companies").select("id, name"),
+          supabase.from("contacts").select("id, first_name, last_name"),
           supabase.from("profiles").select("id, full_name"),
         ]);
       return {
@@ -58,6 +60,8 @@ function useReportData() {
         expenses: expenses.data ?? [],
         items: items.data ?? [],
         relationships: relationships.data ?? [],
+        companies: companies.data ?? [],
+        contacts: contacts.data ?? [],
         profiles: profiles.data ?? [],
       };
     },
@@ -120,7 +124,14 @@ function ReportsPage() {
   const report = useMemo(() => {
     if (!d) return null;
     const nameOf = (id: string | null) => d.profiles.find((p) => p.id === id)?.full_name ?? "Unassigned";
-    const relOf = (id: string | null) => d.relationships.find((r) => r.id === id)?.name ?? "Direct / no partner";
+    const relOf = (id: string | null) => {
+      const rel = d.relationships.find((r) => r.id === id);
+      if (!rel) return "Direct / no partner";
+      const company = d.companies.find((c) => c.id === rel.company_id);
+      if (company) return company.name;
+      const contact = d.contacts.find((c) => c.id === rel.contact_id);
+      return contact ? `${contact.first_name} ${contact.last_name}` : "Relationship";
+    };
 
     const opps = d.opportunities.filter((o) => withinRange(o.created_at, range));
     const won = opps.filter((o) => o.stage === "WON");
@@ -141,7 +152,7 @@ function ReportsPage() {
 
     const pipelineByStage = group(openOpps.map((o) => ({ key: o.stage, value: Number(o.estimated_value ?? 0) })));
     const leadSources = group(leads.map((l) => ({ key: l.source ?? "Unknown", value: 1 })));
-    const revenueByRep = group(won.map((o) => ({ key: nameOf(o.owner_id), value: Number(o.estimated_value ?? 0) })));
+    const revenueByRep = group(won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })));
     const byRelationship = group(
       d.projects.map((p) => ({ key: relOf(p.relationship_id), value: Number(p.contract_value ?? 0) })),
     );
@@ -173,7 +184,7 @@ function ReportsPage() {
     const invoiced = d.invoices
       .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
       .reduce((s, i) => s + Number(i.total ?? 0), 0);
-    const collected = d.invoices.reduce((s, i) => s + Number(i.amount_paid ?? 0), 0);
+    const collected = d.payments.reduce((s, p) => s + Number(p.amount ?? 0), 0);
     const outstanding = Math.max(0, invoiced - collected);
     const recordedCost = expenses.reduce((s, e) => s + Number(e.amount ?? 0), 0);
     const estimatedCost = d.projects.reduce((s, p) => s + Number(p.estimated_cost ?? 0), 0);
