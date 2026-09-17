@@ -103,6 +103,7 @@ export const principles = [
 export const projects = [
   {
     title: "Blackhawk Residence",
+    slug: "blackhawk-residence",
     type: "Pools",
     location: "Blackhawk, California",
     tags: "Pool · Pavers · Outdoor Kitchen",
@@ -112,6 +113,7 @@ export const projects = [
   },
   {
     title: "Danville Transformation",
+    slug: "danville-transformation",
     type: "Landscapes",
     location: "Danville, California",
     tags: "Landscape · Pool · Lighting",
@@ -121,6 +123,7 @@ export const projects = [
   },
   {
     title: "Lafayette Retreat",
+    slug: "lafayette-retreat",
     type: "Patios",
     location: "Lafayette, California",
     tags: "Patio · Pergola · Landscape",
