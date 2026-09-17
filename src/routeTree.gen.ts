@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DrivewaysRouteImport } from './routes/driveways'
 import { Route as FinancingRouteImport } from './routes/financing'
+import { Route as JournalRouteImport } from './routes/journal'
 import { Route as LandscapeDesignRouteImport } from './routes/landscape-design'
 import { Route as OutdoorKitchensRouteImport } from './routes/outdoor-kitchens'
 import { Route as PatiosPoolDecksRouteImport } from './routes/patios-pool-decks'
@@ -25,6 +26,8 @@ import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
+import { Route as JournalIndexRouteImport } from './routes/journal.index'
+import { Route as JournalSlugRouteImport } from './routes/journal.$slug'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
@@ -43,6 +46,8 @@ import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
+import { Route as AuthenticatedOsBlogIndexRouteImport } from './routes/_authenticated/os.blog.index'
+import { Route as AuthenticatedOsBlogIdRouteImport } from './routes/_authenticated/os.blog.$id'
 import { Route as AuthenticatedOsCompaniesIndexRouteImport } from './routes/_authenticated/os.companies.index'
 import { Route as AuthenticatedOsCompaniesIdRouteImport } from './routes/_authenticated/os.companies.$id'
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
@@ -91,6 +96,11 @@ const FinancingRoute = FinancingRouteImport.update({
   path: '/financing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JournalRoute = JournalRouteImport.update({
+  id: '/journal',
+  path: '/journal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LandscapeDesignRoute = LandscapeDesignRouteImport.update({
   id: '/landscape-design',
   path: '/landscape-design',
@@ -135,6 +145,16 @@ const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
   id: '/os',
   path: '/os',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const JournalIndexRoute = JournalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => JournalRoute,
+} as any)
+const JournalSlugRoute = JournalSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => JournalRoute,
 } as any)
 const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
   id: '/',
@@ -233,6 +253,17 @@ const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsBlogIndexRoute =
+  AuthenticatedOsBlogIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedOsBlogRoute,
+  } as any)
+const AuthenticatedOsBlogIdRoute = AuthenticatedOsBlogIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AuthenticatedOsBlogRoute,
+} as any)
 const AuthenticatedOsCompaniesIndexRoute =
   AuthenticatedOsCompaniesIndexRouteImport.update({
     id: '/',
@@ -318,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/journal': typeof JournalRouteWithChildren
   '/landscape-design': typeof LandscapeDesignRoute
   '/outdoor-kitchens': typeof OutdoorKitchensRoute
   '/patios-pool-decks': typeof PatiosPoolDecksRoute
@@ -327,11 +359,13 @@ export interface FileRoutesByFullPath {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
-  '/os/blog': typeof AuthenticatedOsBlogRoute
+  '/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
   '/os/contacts': typeof AuthenticatedOsContactsRouteWithChildren
@@ -345,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
+  '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -352,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/os/inventory/': typeof AuthenticatedOsInventoryIndexRoute
@@ -373,11 +409,12 @@ export interface FileRoutesByTo {
   '/pools': typeof PoolsRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal': typeof JournalIndexRoute
   '/portfolio': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/ask': typeof AuthenticatedOsAskRoute
-  '/os/blog': typeof AuthenticatedOsBlogRoute
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
@@ -385,6 +422,7 @@ export interface FileRoutesByTo {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
+  '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -392,6 +430,7 @@ export interface FileRoutesByTo {
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/os/blog': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts': typeof AuthenticatedOsContactsIndexRoute
   '/os/inventory': typeof AuthenticatedOsInventoryIndexRoute
@@ -408,6 +447,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
+  '/journal': typeof JournalRouteWithChildren
   '/landscape-design': typeof LandscapeDesignRoute
   '/outdoor-kitchens': typeof OutdoorKitchensRoute
   '/patios-pool-decks': typeof PatiosPoolDecksRoute
@@ -417,11 +457,13 @@ export interface FileRoutesById {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
+  '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
+  '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
-  '/_authenticated/os/blog': typeof AuthenticatedOsBlogRoute
+  '/_authenticated/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
   '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRouteWithChildren
@@ -435,6 +477,7 @@ export interface FileRoutesById {
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
+  '/_authenticated/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/_authenticated/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/_authenticated/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
@@ -442,6 +485,7 @@ export interface FileRoutesById {
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/_authenticated/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
+  '/_authenticated/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/_authenticated/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/_authenticated/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/_authenticated/os/inventory/': typeof AuthenticatedOsInventoryIndexRoute
@@ -458,6 +502,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/driveways'
     | '/financing'
+    | '/journal'
     | '/landscape-design'
     | '/outdoor-kitchens'
     | '/patios-pool-decks'
@@ -467,7 +512,9 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/os'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal/'
     | '/portfolio/'
     | '/os/admin'
     | '/os/ask'
@@ -485,6 +532,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os/'
+    | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
     | '/os/inventory/$id'
@@ -492,6 +540,7 @@ export interface FileRouteTypes {
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
+    | '/os/blog/'
     | '/os/companies/'
     | '/os/contacts/'
     | '/os/inventory/'
@@ -513,11 +562,12 @@ export interface FileRouteTypes {
     | '/pools'
     | '/process'
     | '/services'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal'
     | '/portfolio'
     | '/os/admin'
     | '/os/ask'
-    | '/os/blog'
     | '/os/communications'
     | '/os/financials'
     | '/os/notifications'
@@ -525,6 +575,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os'
+    | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
     | '/os/inventory/$id'
@@ -532,6 +583,7 @@ export interface FileRouteTypes {
     | '/os/leads/$id'
     | '/os/opportunities/$id'
     | '/os/projects/$id'
+    | '/os/blog'
     | '/os/companies'
     | '/os/contacts'
     | '/os/inventory'
@@ -547,6 +599,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/driveways'
     | '/financing'
+    | '/journal'
     | '/landscape-design'
     | '/outdoor-kitchens'
     | '/patios-pool-decks'
@@ -556,7 +609,9 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/_authenticated/os'
+    | '/journal/$slug'
     | '/portfolio/$slug'
+    | '/journal/'
     | '/portfolio/'
     | '/_authenticated/os/admin'
     | '/_authenticated/os/ask'
@@ -574,6 +629,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
+    | '/_authenticated/os/blog/$id'
     | '/_authenticated/os/companies/$id'
     | '/_authenticated/os/contacts/$id'
     | '/_authenticated/os/inventory/$id'
@@ -581,6 +637,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/leads/$id'
     | '/_authenticated/os/opportunities/$id'
     | '/_authenticated/os/projects/$id'
+    | '/_authenticated/os/blog/'
     | '/_authenticated/os/companies/'
     | '/_authenticated/os/contacts/'
     | '/_authenticated/os/inventory/'
@@ -597,6 +654,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DrivewaysRoute: typeof DrivewaysRoute
   FinancingRoute: typeof FinancingRoute
+  JournalRoute: typeof JournalRouteWithChildren
   LandscapeDesignRoute: typeof LandscapeDesignRoute
   OutdoorKitchensRoute: typeof OutdoorKitchensRoute
   PatiosPoolDecksRoute: typeof PatiosPoolDecksRoute
@@ -656,6 +714,13 @@ declare module '@tanstack/react-router' {
       path: '/financing'
       fullPath: '/financing'
       preLoaderRoute: typeof FinancingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journal': {
+      id: '/journal'
+      path: '/journal'
+      fullPath: '/journal'
+      preLoaderRoute: typeof JournalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/landscape-design': {
@@ -720,6 +785,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/os'
       preLoaderRoute: typeof AuthenticatedOsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/journal/': {
+      id: '/journal/'
+      path: '/'
+      fullPath: '/journal/'
+      preLoaderRoute: typeof JournalIndexRouteImport
+      parentRoute: typeof JournalRoute
+    }
+    '/journal/$slug': {
+      id: '/journal/$slug'
+      path: '/$slug'
+      fullPath: '/journal/$slug'
+      preLoaderRoute: typeof JournalSlugRouteImport
+      parentRoute: typeof JournalRoute
     }
     '/portfolio/': {
       id: '/portfolio/'
@@ -847,6 +926,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/blog/': {
+      id: '/_authenticated/os/blog/'
+      path: '/'
+      fullPath: '/os/blog/'
+      preLoaderRoute: typeof AuthenticatedOsBlogIndexRouteImport
+      parentRoute: typeof AuthenticatedOsBlogRoute
+    }
+    '/_authenticated/os/blog/$id': {
+      id: '/_authenticated/os/blog/$id'
+      path: '/$id'
+      fullPath: '/os/blog/$id'
+      preLoaderRoute: typeof AuthenticatedOsBlogIdRouteImport
+      parentRoute: typeof AuthenticatedOsBlogRoute
+    }
     '/_authenticated/os/companies/': {
       id: '/_authenticated/os/companies/'
       path: '/'
@@ -940,6 +1033,19 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AuthenticatedOsBlogRouteChildren {
+  AuthenticatedOsBlogIdRoute: typeof AuthenticatedOsBlogIdRoute
+  AuthenticatedOsBlogIndexRoute: typeof AuthenticatedOsBlogIndexRoute
+}
+
+const AuthenticatedOsBlogRouteChildren: AuthenticatedOsBlogRouteChildren = {
+  AuthenticatedOsBlogIdRoute: AuthenticatedOsBlogIdRoute,
+  AuthenticatedOsBlogIndexRoute: AuthenticatedOsBlogIndexRoute,
+}
+
+const AuthenticatedOsBlogRouteWithChildren =
+  AuthenticatedOsBlogRoute._addFileChildren(AuthenticatedOsBlogRouteChildren)
 
 interface AuthenticatedOsCompaniesRouteChildren {
   AuthenticatedOsCompaniesIdRoute: typeof AuthenticatedOsCompaniesIdRoute
@@ -1041,7 +1147,7 @@ const AuthenticatedOsProjectsRouteWithChildren =
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRoute
-  AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRoute
+  AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRouteWithChildren
   AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
   AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRouteWithChildren
   AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRouteWithChildren
@@ -1060,7 +1166,7 @@ interface AuthenticatedOsRouteChildren {
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRoute,
-  AuthenticatedOsBlogRoute: AuthenticatedOsBlogRoute,
+  AuthenticatedOsBlogRoute: AuthenticatedOsBlogRouteWithChildren,
   AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
   AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRouteWithChildren,
   AuthenticatedOsContactsRoute: AuthenticatedOsContactsRouteWithChildren,
@@ -1092,6 +1198,19 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface JournalRouteChildren {
+  JournalSlugRoute: typeof JournalSlugRoute
+  JournalIndexRoute: typeof JournalIndexRoute
+}
+
+const JournalRouteChildren: JournalRouteChildren = {
+  JournalSlugRoute: JournalSlugRoute,
+  JournalIndexRoute: JournalIndexRoute,
+}
+
+const JournalRouteWithChildren =
+  JournalRoute._addFileChildren(JournalRouteChildren)
+
 interface PortfolioRouteChildren {
   PortfolioSlugRoute: typeof PortfolioSlugRoute
   PortfolioIndexRoute: typeof PortfolioIndexRoute
@@ -1114,6 +1233,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DrivewaysRoute: DrivewaysRoute,
   FinancingRoute: FinancingRoute,
+  JournalRoute: JournalRouteWithChildren,
   LandscapeDesignRoute: LandscapeDesignRoute,
   OutdoorKitchensRoute: OutdoorKitchensRoute,
   PatiosPoolDecksRoute: PatiosPoolDecksRoute,
