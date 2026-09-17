@@ -7,3 +7,14 @@
 - [ ] Sprint 5: Final polish, verification, and handoff readiness
 
 Note: DPG University has been removed from scope at client request.
+
+# DPG OS 1.0 Roadmap
+
+- [ ] Sprint 1: Foundation — backend, roles, schema, seed data, OS design system and shell (in progress: shell + command center done)
+- [ ] Sprint 2: CRM and relationships
+- [ ] Sprint 3: Pipeline to project
+- [ ] Sprint 4: Inventory, materials, financials
+- [ ] Sprint 5: Tasks, communications, role workspaces
+- [ ] Sprint 6: Automations, reporting, admin portal
+- [ ] Sprint 7: Blog CMS and website connection
+- [ ] Sprint 8: Polish and full demo run-through

@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DrivewaysRouteImport } from './routes/driveways'
 import { Route as FinancingRouteImport } from './routes/financing'
@@ -22,17 +24,43 @@ import { Route as PoolsRouteImport } from './routes/pools'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
+import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
+import { Route as AuthenticatedOsAdminRouteImport } from './routes/_authenticated/os.admin'
+import { Route as AuthenticatedOsAskRouteImport } from './routes/_authenticated/os.ask'
+import { Route as AuthenticatedOsAutomationsRouteImport } from './routes/_authenticated/os.automations'
+import { Route as AuthenticatedOsBlogRouteImport } from './routes/_authenticated/os.blog'
+import { Route as AuthenticatedOsCommunicationsRouteImport } from './routes/_authenticated/os.communications'
+import { Route as AuthenticatedOsCompaniesRouteImport } from './routes/_authenticated/os.companies'
+import { Route as AuthenticatedOsContactsRouteImport } from './routes/_authenticated/os.contacts'
+import { Route as AuthenticatedOsFinancialsRouteImport } from './routes/_authenticated/os.financials'
+import { Route as AuthenticatedOsInventoryRouteImport } from './routes/_authenticated/os.inventory'
+import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
+import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
+import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authenticated/os.projects'
+import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
+import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
+import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -90,6 +118,11 @@ const ServicesRoute = ServicesRouteImport.update({
   path: '/services',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
+  id: '/os',
+  path: '/os',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -100,10 +133,98 @@ const PortfolioSlugRoute = PortfolioSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => PortfolioRoute,
 } as any)
+const AuthenticatedOsIndexRoute = AuthenticatedOsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsAdminRoute = AuthenticatedOsAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsAskRoute = AuthenticatedOsAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsAutomationsRoute =
+  AuthenticatedOsAutomationsRouteImport.update({
+    id: '/automations',
+    path: '/automations',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsBlogRoute = AuthenticatedOsBlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsCommunicationsRoute =
+  AuthenticatedOsCommunicationsRouteImport.update({
+    id: '/communications',
+    path: '/communications',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsCompaniesRoute =
+  AuthenticatedOsCompaniesRouteImport.update({
+    id: '/companies',
+    path: '/companies',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsContactsRoute = AuthenticatedOsContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsFinancialsRoute =
+  AuthenticatedOsFinancialsRouteImport.update({
+    id: '/financials',
+    path: '/financials',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsInventoryRoute =
+  AuthenticatedOsInventoryRouteImport.update({
+    id: '/inventory',
+    path: '/inventory',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsLeadsRoute = AuthenticatedOsLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsOpportunitiesRoute =
+  AuthenticatedOsOpportunitiesRouteImport.update({
+    id: '/opportunities',
+    path: '/opportunities',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsProjectsRoute = AuthenticatedOsProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsRelationshipsRoute =
+  AuthenticatedOsRelationshipsRouteImport.update({
+    id: '/relationships',
+    path: '/relationships',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsReportsRoute = AuthenticatedOsReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
@@ -115,12 +236,30 @@ export interface FileRoutesByFullPath {
   '/portfolio': typeof PortfolioRouteWithChildren
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/os/admin': typeof AuthenticatedOsAdminRoute
+  '/os/ask': typeof AuthenticatedOsAskRoute
+  '/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/os/blog': typeof AuthenticatedOsBlogRoute
+  '/os/communications': typeof AuthenticatedOsCommunicationsRoute
+  '/os/companies': typeof AuthenticatedOsCompaniesRoute
+  '/os/contacts': typeof AuthenticatedOsContactsRoute
+  '/os/financials': typeof AuthenticatedOsFinancialsRoute
+  '/os/inventory': typeof AuthenticatedOsInventoryRoute
+  '/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/os/projects': typeof AuthenticatedOsProjectsRoute
+  '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/os/reports': typeof AuthenticatedOsReportsRoute
+  '/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
@@ -133,11 +272,29 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio': typeof PortfolioIndexRoute
+  '/os/admin': typeof AuthenticatedOsAdminRoute
+  '/os/ask': typeof AuthenticatedOsAskRoute
+  '/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/os/blog': typeof AuthenticatedOsBlogRoute
+  '/os/communications': typeof AuthenticatedOsCommunicationsRoute
+  '/os/companies': typeof AuthenticatedOsCompaniesRoute
+  '/os/contacts': typeof AuthenticatedOsContactsRoute
+  '/os/financials': typeof AuthenticatedOsFinancialsRoute
+  '/os/inventory': typeof AuthenticatedOsInventoryRoute
+  '/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/os/projects': typeof AuthenticatedOsProjectsRoute
+  '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/os/reports': typeof AuthenticatedOsReportsRoute
+  '/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/os': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/driveways': typeof DrivewaysRoute
   '/financing': typeof FinancingRoute
@@ -149,14 +306,32 @@ export interface FileRoutesById {
   '/portfolio': typeof PortfolioRouteWithChildren
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/portfolio/': typeof PortfolioIndexRoute
+  '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
+  '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
+  '/_authenticated/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/_authenticated/os/blog': typeof AuthenticatedOsBlogRoute
+  '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
+  '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRoute
+  '/_authenticated/os/contacts': typeof AuthenticatedOsContactsRoute
+  '/_authenticated/os/financials': typeof AuthenticatedOsFinancialsRoute
+  '/_authenticated/os/inventory': typeof AuthenticatedOsInventoryRoute
+  '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRoute
+  '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRoute
+  '/_authenticated/os/projects': typeof AuthenticatedOsProjectsRoute
+  '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
+  '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
+  '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
+    | '/auth'
     | '/contact'
     | '/driveways'
     | '/financing'
@@ -168,12 +343,30 @@ export interface FileRouteTypes {
     | '/portfolio'
     | '/process'
     | '/services'
+    | '/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/os/admin'
+    | '/os/ask'
+    | '/os/automations'
+    | '/os/blog'
+    | '/os/communications'
+    | '/os/companies'
+    | '/os/contacts'
+    | '/os/financials'
+    | '/os/inventory'
+    | '/os/leads'
+    | '/os/opportunities'
+    | '/os/projects'
+    | '/os/relationships'
+    | '/os/reports'
+    | '/os/tasks'
+    | '/os/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
+    | '/auth'
     | '/contact'
     | '/driveways'
     | '/financing'
@@ -186,10 +379,28 @@ export interface FileRouteTypes {
     | '/services'
     | '/portfolio/$slug'
     | '/portfolio'
+    | '/os/admin'
+    | '/os/ask'
+    | '/os/automations'
+    | '/os/blog'
+    | '/os/communications'
+    | '/os/companies'
+    | '/os/contacts'
+    | '/os/financials'
+    | '/os/inventory'
+    | '/os/leads'
+    | '/os/opportunities'
+    | '/os/projects'
+    | '/os/relationships'
+    | '/os/reports'
+    | '/os/tasks'
+    | '/os'
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/about'
+    | '/auth'
     | '/contact'
     | '/driveways'
     | '/financing'
@@ -201,13 +412,32 @@ export interface FileRouteTypes {
     | '/portfolio'
     | '/process'
     | '/services'
+    | '/_authenticated/os'
     | '/portfolio/$slug'
     | '/portfolio/'
+    | '/_authenticated/os/admin'
+    | '/_authenticated/os/ask'
+    | '/_authenticated/os/automations'
+    | '/_authenticated/os/blog'
+    | '/_authenticated/os/communications'
+    | '/_authenticated/os/companies'
+    | '/_authenticated/os/contacts'
+    | '/_authenticated/os/financials'
+    | '/_authenticated/os/inventory'
+    | '/_authenticated/os/leads'
+    | '/_authenticated/os/opportunities'
+    | '/_authenticated/os/projects'
+    | '/_authenticated/os/relationships'
+    | '/_authenticated/os/reports'
+    | '/_authenticated/os/tasks'
+    | '/_authenticated/os/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
   DrivewaysRoute: typeof DrivewaysRoute
   FinancingRoute: typeof FinancingRoute
@@ -230,11 +460,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/about': {
       id: '/about'
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -314,6 +558,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/os': {
+      id: '/_authenticated/os'
+      path: '/os'
+      fullPath: '/os'
+      preLoaderRoute: typeof AuthenticatedOsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/portfolio/': {
       id: '/portfolio/'
       path: '/'
@@ -328,8 +579,173 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortfolioSlugRouteImport
       parentRoute: typeof PortfolioRoute
     }
+    '/_authenticated/os/': {
+      id: '/_authenticated/os/'
+      path: '/'
+      fullPath: '/os/'
+      preLoaderRoute: typeof AuthenticatedOsIndexRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/admin': {
+      id: '/_authenticated/os/admin'
+      path: '/admin'
+      fullPath: '/os/admin'
+      preLoaderRoute: typeof AuthenticatedOsAdminRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/ask': {
+      id: '/_authenticated/os/ask'
+      path: '/ask'
+      fullPath: '/os/ask'
+      preLoaderRoute: typeof AuthenticatedOsAskRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/automations': {
+      id: '/_authenticated/os/automations'
+      path: '/automations'
+      fullPath: '/os/automations'
+      preLoaderRoute: typeof AuthenticatedOsAutomationsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/blog': {
+      id: '/_authenticated/os/blog'
+      path: '/blog'
+      fullPath: '/os/blog'
+      preLoaderRoute: typeof AuthenticatedOsBlogRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/communications': {
+      id: '/_authenticated/os/communications'
+      path: '/communications'
+      fullPath: '/os/communications'
+      preLoaderRoute: typeof AuthenticatedOsCommunicationsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/companies': {
+      id: '/_authenticated/os/companies'
+      path: '/companies'
+      fullPath: '/os/companies'
+      preLoaderRoute: typeof AuthenticatedOsCompaniesRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/contacts': {
+      id: '/_authenticated/os/contacts'
+      path: '/contacts'
+      fullPath: '/os/contacts'
+      preLoaderRoute: typeof AuthenticatedOsContactsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/financials': {
+      id: '/_authenticated/os/financials'
+      path: '/financials'
+      fullPath: '/os/financials'
+      preLoaderRoute: typeof AuthenticatedOsFinancialsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/inventory': {
+      id: '/_authenticated/os/inventory'
+      path: '/inventory'
+      fullPath: '/os/inventory'
+      preLoaderRoute: typeof AuthenticatedOsInventoryRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/leads': {
+      id: '/_authenticated/os/leads'
+      path: '/leads'
+      fullPath: '/os/leads'
+      preLoaderRoute: typeof AuthenticatedOsLeadsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/opportunities': {
+      id: '/_authenticated/os/opportunities'
+      path: '/opportunities'
+      fullPath: '/os/opportunities'
+      preLoaderRoute: typeof AuthenticatedOsOpportunitiesRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/projects': {
+      id: '/_authenticated/os/projects'
+      path: '/projects'
+      fullPath: '/os/projects'
+      preLoaderRoute: typeof AuthenticatedOsProjectsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/relationships': {
+      id: '/_authenticated/os/relationships'
+      path: '/relationships'
+      fullPath: '/os/relationships'
+      preLoaderRoute: typeof AuthenticatedOsRelationshipsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/reports': {
+      id: '/_authenticated/os/reports'
+      path: '/reports'
+      fullPath: '/os/reports'
+      preLoaderRoute: typeof AuthenticatedOsReportsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/tasks': {
+      id: '/_authenticated/os/tasks'
+      path: '/tasks'
+      fullPath: '/os/tasks'
+      preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
   }
 }
+
+interface AuthenticatedOsRouteChildren {
+  AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
+  AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRoute
+  AuthenticatedOsAutomationsRoute: typeof AuthenticatedOsAutomationsRoute
+  AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRoute
+  AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
+  AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRoute
+  AuthenticatedOsContactsRoute: typeof AuthenticatedOsContactsRoute
+  AuthenticatedOsFinancialsRoute: typeof AuthenticatedOsFinancialsRoute
+  AuthenticatedOsInventoryRoute: typeof AuthenticatedOsInventoryRoute
+  AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRoute
+  AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRoute
+  AuthenticatedOsProjectsRoute: typeof AuthenticatedOsProjectsRoute
+  AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
+  AuthenticatedOsReportsRoute: typeof AuthenticatedOsReportsRoute
+  AuthenticatedOsTasksRoute: typeof AuthenticatedOsTasksRoute
+  AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
+}
+
+const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
+  AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
+  AuthenticatedOsAskRoute: AuthenticatedOsAskRoute,
+  AuthenticatedOsAutomationsRoute: AuthenticatedOsAutomationsRoute,
+  AuthenticatedOsBlogRoute: AuthenticatedOsBlogRoute,
+  AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
+  AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRoute,
+  AuthenticatedOsContactsRoute: AuthenticatedOsContactsRoute,
+  AuthenticatedOsFinancialsRoute: AuthenticatedOsFinancialsRoute,
+  AuthenticatedOsInventoryRoute: AuthenticatedOsInventoryRoute,
+  AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRoute,
+  AuthenticatedOsOpportunitiesRoute: AuthenticatedOsOpportunitiesRoute,
+  AuthenticatedOsProjectsRoute: AuthenticatedOsProjectsRoute,
+  AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
+  AuthenticatedOsReportsRoute: AuthenticatedOsReportsRoute,
+  AuthenticatedOsTasksRoute: AuthenticatedOsTasksRoute,
+  AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
+}
+
+const AuthenticatedOsRouteWithChildren = AuthenticatedOsRoute._addFileChildren(
+  AuthenticatedOsRouteChildren,
+)
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedOsRoute: typeof AuthenticatedOsRouteWithChildren
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedOsRoute: AuthenticatedOsRouteWithChildren,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface PortfolioRouteChildren {
   PortfolioSlugRoute: typeof PortfolioSlugRoute
@@ -347,7 +763,9 @@ const PortfolioRouteWithChildren = PortfolioRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
   DrivewaysRoute: DrivewaysRoute,
   FinancingRoute: FinancingRoute,

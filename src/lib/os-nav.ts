@@ -1,0 +1,108 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Bot,
+  Boxes,
+  Building2,
+  CalendarCheck,
+  DollarSign,
+  FileText,
+  Gauge,
+  Handshake,
+  HardHat,
+  MessagesSquare,
+  Network,
+  Settings,
+  Target,
+  Users,
+  Workflow,
+} from "lucide-react";
+
+export type AppRole =
+  | "owner_admin"
+  | "business_development"
+  | "sales_rep"
+  | "project_manager"
+  | "accounting"
+  | "field";
+
+export const ROLE_LABELS: Record<AppRole, string> = {
+  owner_admin: "Owner / Admin",
+  business_development: "Business Development",
+  sales_rep: "Sales Representative",
+  project_manager: "Project Manager",
+  accounting: "Accounting / Office",
+  field: "Field Employee",
+};
+
+export type NavItem = {
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  /** Roles allowed to see the item. Empty means everyone. */
+  roles?: AppRole[];
+};
+
+export type NavGroup = {
+  title: string;
+  items: NavItem[];
+};
+
+const ALL_BUT_FIELD: AppRole[] = [
+  "owner_admin",
+  "business_development",
+  "sales_rep",
+  "project_manager",
+  "accounting",
+];
+
+export const navGroups: NavGroup[] = [
+  {
+    title: "Command Center",
+    items: [{ label: "Dashboard", to: "/os", icon: Gauge }],
+  },
+  {
+    title: "CRM",
+    items: [
+      { label: "Leads", to: "/os/leads", icon: Target, roles: ALL_BUT_FIELD },
+      { label: "Opportunities", to: "/os/opportunities", icon: Handshake, roles: ALL_BUT_FIELD },
+      { label: "Contacts", to: "/os/contacts", icon: Users, roles: ALL_BUT_FIELD },
+      { label: "Companies", to: "/os/companies", icon: Building2, roles: ALL_BUT_FIELD },
+      { label: "Relationships", to: "/os/relationships", icon: Network, roles: ALL_BUT_FIELD },
+    ],
+  },
+  {
+    title: "Operations",
+    items: [
+      { label: "Projects", to: "/os/projects", icon: HardHat },
+      { label: "Inventory", to: "/os/inventory", icon: Boxes },
+      {
+        label: "Financials",
+        to: "/os/financials",
+        icon: DollarSign,
+        roles: ["owner_admin", "accounting", "project_manager"],
+      },
+      { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
+      { label: "Communications", to: "/os/communications", icon: MessagesSquare, roles: ALL_BUT_FIELD },
+    ],
+  },
+  {
+    title: "Intelligence",
+    items: [
+      { label: "Automations", to: "/os/automations", icon: Workflow, roles: ["owner_admin"] },
+      { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
+      { label: "Ask DPG", to: "/os/ask", icon: Bot },
+      {
+        label: "Blog CMS",
+        to: "/os/blog",
+        icon: FileText,
+        roles: ["owner_admin", "business_development", "accounting"],
+      },
+      { label: "Admin", to: "/os/admin", icon: Settings, roles: ["owner_admin"] },
+    ],
+  },
+];
+
+export function canSee(item: NavItem, roles: AppRole[]): boolean {
+  if (!item.roles || item.roles.length === 0) return true;
+  return item.roles.some((role) => roles.includes(role));
+}
