@@ -82,12 +82,15 @@ function Index() {
       <section id="services" className="section-shell">
         <SectionHeading eyebrow="Complete outdoor living solutions" title={<>WE DON'T JUST BUILD LANDSCAPES.<br /><span className="text-muted-foreground">WE BUILD OUTDOOR LIVING.</span></>} copy="From driveways and landscaping to pools, patios, outdoor kitchens and more—we design and build outdoor spaces that add value, beauty and a better way of living." />
         <div className="mt-12 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-          {services.map(({ name, description, image, icon: Icon }) => (
-            <article key={name} className="group overflow-hidden border border-border bg-card">
-              <div className="aspect-[4/3] overflow-hidden"><img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" width={1200} height={912} loading="lazy" /></div>
-              <div className="min-h-44 p-4"><Icon className="size-6 text-accent" strokeWidth={1.5} /><h3 className="display mt-6 text-xl">{name}</h3><p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p><span className="mt-5 grid size-7 place-items-center rounded-full border border-accent text-accent"><ArrowRight className="size-3" /></span></div>
-            </article>
-          ))}
+          {services.map(({ name, description, image, icon: Icon }) => {
+            const servicePage = servicePages.find((item) => item.name === name);
+            return (
+              <Link key={name} to={servicePage ? servicePage.slug : "/services"} className="group overflow-hidden border border-border bg-card">
+                <div className="aspect-[4/3] overflow-hidden"><img src={image} alt={`${name} by DPG Outdoor Living`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" width={1200} height={912} loading="lazy" /></div>
+                <div className="min-h-44 p-4"><Icon className="size-6 text-accent" strokeWidth={1.5} /><h3 className="display mt-6 text-xl">{name}</h3><p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p><span className="mt-5 grid size-7 place-items-center rounded-full border border-accent text-accent transition-transform group-hover:translate-x-1"><ArrowRight className="size-3" /></span></div>
+              </Link>
+            );
+          })}
         </div>
         <div className="mt-10"><ArrowLink to="/services">View all services</ArrowLink></div>
       </section>
