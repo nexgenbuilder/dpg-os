@@ -102,6 +102,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=sessionStorage.getItem('dpg-theme-preview')||localStorage.getItem('dpg-active-theme');if(t==='white'||t==='dark')document.documentElement.dataset.siteTheme=t}catch(e){}" }} />
       </head>
       <body>
         {children}

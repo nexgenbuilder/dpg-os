@@ -28,6 +28,7 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
     if (!next) return;
     setTheme(next);
     document.documentElement.dataset["siteTheme"] = next;
+    window.localStorage.setItem("dpg-active-theme", next);
   }, [data]);
 
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;

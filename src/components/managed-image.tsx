@@ -4,5 +4,5 @@ import { managedMediaAlt, managedMediaUrl, useSiteMediaPlacements } from "@/lib/
 
 export function ManagedImage({ placementKey, fallback, fallbackAlt, ...props }: ComponentProps<"img"> & { placementKey: string; fallback: string; fallbackAlt: string }) {
   const { data } = useSiteMediaPlacements();
-  return <img {...props} src={managedMediaUrl(data, placementKey, fallback)} alt={managedMediaAlt(data, placementKey, fallbackAlt)} />;
+  return <img {...props} suppressHydrationWarning src={managedMediaUrl(data, placementKey, fallback)} alt={managedMediaAlt(data, placementKey, fallbackAlt)} />;
 }
