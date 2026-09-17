@@ -52,6 +52,7 @@ import { Route as AuthenticatedOsLeadsIdRouteImport } from './routes/_authentica
 import { Route as AuthenticatedOsOpportunitiesIndexRouteImport } from './routes/_authenticated/os.opportunities.index'
 import { Route as AuthenticatedOsOpportunitiesIdRouteImport } from './routes/_authenticated/os.opportunities.$id'
 import { Route as AuthenticatedOsProjectsIndexRouteImport } from './routes/_authenticated/os.projects.index'
+import { Route as AuthenticatedOsProjectsIdRouteImport } from './routes/_authenticated/os.projects.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -282,6 +283,12 @@ const AuthenticatedOsProjectsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOsProjectsRoute,
   } as any)
+const AuthenticatedOsProjectsIdRoute =
+  AuthenticatedOsProjectsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedOsProjectsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -321,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
+  '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
@@ -358,6 +366,7 @@ export interface FileRoutesByTo {
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
+  '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/companies': typeof AuthenticatedOsCompaniesIndexRoute
   '/os/contacts': typeof AuthenticatedOsContactsIndexRoute
   '/os/leads': typeof AuthenticatedOsLeadsIndexRoute
@@ -404,6 +413,7 @@ export interface FileRoutesById {
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
   '/_authenticated/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
+  '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/_authenticated/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
   '/_authenticated/os/contacts/': typeof AuthenticatedOsContactsIndexRoute
   '/_authenticated/os/leads/': typeof AuthenticatedOsLeadsIndexRoute
@@ -450,6 +460,7 @@ export interface FileRouteTypes {
     | '/os/contacts/$id'
     | '/os/leads/$id'
     | '/os/opportunities/$id'
+    | '/os/projects/$id'
     | '/os/companies/'
     | '/os/contacts/'
     | '/os/leads/'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/os/contacts/$id'
     | '/os/leads/$id'
     | '/os/opportunities/$id'
+    | '/os/projects/$id'
     | '/os/companies'
     | '/os/contacts'
     | '/os/leads'
@@ -532,6 +544,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/contacts/$id'
     | '/_authenticated/os/leads/$id'
     | '/_authenticated/os/opportunities/$id'
+    | '/_authenticated/os/projects/$id'
     | '/_authenticated/os/companies/'
     | '/_authenticated/os/contacts/'
     | '/_authenticated/os/leads/'
@@ -860,6 +873,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsProjectsIndexRouteImport
       parentRoute: typeof AuthenticatedOsProjectsRoute
     }
+    '/_authenticated/os/projects/$id': {
+      id: '/_authenticated/os/projects/$id'
+      path: '/$id'
+      fullPath: '/os/projects/$id'
+      preLoaderRoute: typeof AuthenticatedOsProjectsIdRouteImport
+      parentRoute: typeof AuthenticatedOsProjectsRoute
+    }
   }
 }
 
@@ -926,11 +946,13 @@ const AuthenticatedOsOpportunitiesRouteWithChildren =
   )
 
 interface AuthenticatedOsProjectsRouteChildren {
+  AuthenticatedOsProjectsIdRoute: typeof AuthenticatedOsProjectsIdRoute
   AuthenticatedOsProjectsIndexRoute: typeof AuthenticatedOsProjectsIndexRoute
 }
 
 const AuthenticatedOsProjectsRouteChildren: AuthenticatedOsProjectsRouteChildren =
   {
+    AuthenticatedOsProjectsIdRoute: AuthenticatedOsProjectsIdRoute,
     AuthenticatedOsProjectsIndexRoute: AuthenticatedOsProjectsIndexRoute,
   }
 
