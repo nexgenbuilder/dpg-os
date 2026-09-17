@@ -92,7 +92,7 @@ export const navGroups: NavGroup[] = [
   {
     title: "Intelligence",
     items: [
-      { label: "Automations", to: "/os/automations", icon: Workflow, roles: ["owner_admin"] },
+      
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
       { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {
