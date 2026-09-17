@@ -195,7 +195,7 @@ function CommandCenter() {
                 </span>
               </OsSectionTitle>
               <ul className="space-y-3 text-sm">
-                {data.staleProposals.map((o) => (
+                {data.staleProposals.slice(0, 3).map((o) => (
                   <li key={o.id} className="flex justify-between gap-3">
                     <span className="text-foreground">Proposal open — {o.name}</span>
                     <Link to="/os/opportunities" className="shrink-0 text-xs uppercase tracking-[0.14em] text-accent">
@@ -203,7 +203,7 @@ function CommandCenter() {
                     </Link>
                   </li>
                 ))}
-                {data.shortages.map((i) => (
+                {data.shortages.slice(0, 3).map((i) => (
                   <li key={i.sku} className="flex justify-between gap-3">
                     <span className="text-foreground">
                       Material shortage — {i.name} (
