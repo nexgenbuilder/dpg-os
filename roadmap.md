@@ -12,7 +12,7 @@ Note: DPG University has been removed from scope at client request.
 
 - [x] Sprint 1: Foundation — backend, roles, schema, seed data, OS design system and shell
 - [x] Sprint 2: CRM and relationships
-- [ ] Sprint 3: Pipeline to project
+- [x] Sprint 3: Pipeline to project
 - [ ] Sprint 4: Inventory, materials, financials
 - [ ] Sprint 5: Tasks, communications, role workspaces
 - [ ] Sprint 6: Automations, reporting, admin portal
