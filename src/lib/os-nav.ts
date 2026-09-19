@@ -4,6 +4,7 @@ import {
   Bot,
   Boxes,
   Building2,
+  Calculator,
   CalendarCheck,
   DollarSign,
   FileText,
@@ -12,11 +13,14 @@ import {
   Gauge,
   Handshake,
   HardHat,
+  MapPin,
   MessagesSquare,
   Network,
+  Package,
   Settings,
   Target,
   Users,
+  Wrench,
 } from "lucide-react";
 
 export type AppRole =
@@ -25,6 +29,7 @@ export type AppRole =
   | "sales_rep"
   | "project_manager"
   | "accounting"
+  | "estimator"
   | "field";
 
 export const ROLE_LABELS: Record<AppRole, string> = {
@@ -33,6 +38,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   sales_rep: "Sales Representative",
   project_manager: "Project Manager",
   accounting: "Accounting / Office",
+  estimator: "Estimator",
   field: "Field Employee",
 };
 
@@ -55,6 +61,15 @@ const ALL_BUT_FIELD: AppRole[] = [
   "sales_rep",
   "project_manager",
   "accounting",
+  "estimator",
+];
+
+const ESTIMATING_ROLES: AppRole[] = [
+  "owner_admin",
+  "estimator",
+  "project_manager",
+  "sales_rep",
+  "business_development",
 ];
 
 export const navGroups: NavGroup[] = [
@@ -73,6 +88,15 @@ export const navGroups: NavGroup[] = [
       { label: "Contacts", to: "/os/contacts", icon: Users, roles: ALL_BUT_FIELD },
       { label: "Companies", to: "/os/companies", icon: Building2, roles: ALL_BUT_FIELD },
       { label: "Relationships", to: "/os/relationships", icon: Network, roles: ALL_BUT_FIELD },
+    ],
+  },
+  {
+    title: "Estimating",
+    items: [
+      { label: "Bid Development", to: "/os/estimating", icon: Calculator, roles: ESTIMATING_ROLES },
+      { label: "Properties", to: "/os/properties", icon: MapPin, roles: ALL_BUT_FIELD },
+      { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
+      { label: "Labor & Subs", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
     ],
   },
   {

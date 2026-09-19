@@ -59,6 +59,7 @@ import { Route as AuthenticatedOsCompaniesIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedOsContactsIndexRouteImport } from './routes/_authenticated/os.contacts.index'
 import { Route as AuthenticatedOsContactsIdRouteImport } from './routes/_authenticated/os.contacts.$id'
 import { Route as AuthenticatedOsEstimatingIndexRouteImport } from './routes/_authenticated/os.estimating.index'
+import { Route as AuthenticatedOsEstimatingIdRouteImport } from './routes/_authenticated/os.estimating.$id'
 import { Route as AuthenticatedOsInventoryIndexRouteImport } from './routes/_authenticated/os.inventory.index'
 import { Route as AuthenticatedOsInventoryIdRouteImport } from './routes/_authenticated/os.inventory.$id'
 import { Route as AuthenticatedOsInventoryCalculatorRouteImport } from './routes/_authenticated/os.inventory.calculator'
@@ -338,6 +339,12 @@ const AuthenticatedOsEstimatingIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOsEstimatingRoute,
   } as any)
+const AuthenticatedOsEstimatingIdRoute =
+  AuthenticatedOsEstimatingIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedOsEstimatingRoute,
+  } as any)
 const AuthenticatedOsInventoryIndexRoute =
   AuthenticatedOsInventoryIndexRouteImport.update({
     id: '/',
@@ -455,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/os/estimating/$id': typeof AuthenticatedOsEstimatingIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/os/inventory/calculator': typeof AuthenticatedOsInventoryCalculatorRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
@@ -506,6 +514,7 @@ export interface FileRoutesByTo {
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/os/estimating/$id': typeof AuthenticatedOsEstimatingIdRoute
   '/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/os/inventory/calculator': typeof AuthenticatedOsInventoryCalculatorRoute
   '/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
@@ -571,6 +580,7 @@ export interface FileRoutesById {
   '/_authenticated/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/_authenticated/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
+  '/_authenticated/os/estimating/$id': typeof AuthenticatedOsEstimatingIdRoute
   '/_authenticated/os/inventory/$id': typeof AuthenticatedOsInventoryIdRoute
   '/_authenticated/os/inventory/calculator': typeof AuthenticatedOsInventoryCalculatorRoute
   '/_authenticated/os/leads/$id': typeof AuthenticatedOsLeadsIdRoute
@@ -636,6 +646,7 @@ export interface FileRouteTypes {
     | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
+    | '/os/estimating/$id'
     | '/os/inventory/$id'
     | '/os/inventory/calculator'
     | '/os/leads/$id'
@@ -687,6 +698,7 @@ export interface FileRouteTypes {
     | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
+    | '/os/estimating/$id'
     | '/os/inventory/$id'
     | '/os/inventory/calculator'
     | '/os/leads/$id'
@@ -751,6 +763,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/blog/$id'
     | '/_authenticated/os/companies/$id'
     | '/_authenticated/os/contacts/$id'
+    | '/_authenticated/os/estimating/$id'
     | '/_authenticated/os/inventory/$id'
     | '/_authenticated/os/inventory/calculator'
     | '/_authenticated/os/leads/$id'
@@ -1141,6 +1154,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsEstimatingIndexRouteImport
       parentRoute: typeof AuthenticatedOsEstimatingRoute
     }
+    '/_authenticated/os/estimating/$id': {
+      id: '/_authenticated/os/estimating/$id'
+      path: '/$id'
+      fullPath: '/os/estimating/$id'
+      preLoaderRoute: typeof AuthenticatedOsEstimatingIdRouteImport
+      parentRoute: typeof AuthenticatedOsEstimatingRoute
+    }
     '/_authenticated/os/inventory/': {
       id: '/_authenticated/os/inventory/'
       path: '/'
@@ -1274,11 +1294,13 @@ const AuthenticatedOsContactsRouteWithChildren =
   )
 
 interface AuthenticatedOsEstimatingRouteChildren {
+  AuthenticatedOsEstimatingIdRoute: typeof AuthenticatedOsEstimatingIdRoute
   AuthenticatedOsEstimatingIndexRoute: typeof AuthenticatedOsEstimatingIndexRoute
 }
 
 const AuthenticatedOsEstimatingRouteChildren: AuthenticatedOsEstimatingRouteChildren =
   {
+    AuthenticatedOsEstimatingIdRoute: AuthenticatedOsEstimatingIdRoute,
     AuthenticatedOsEstimatingIndexRoute: AuthenticatedOsEstimatingIndexRoute,
   }
 
