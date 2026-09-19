@@ -5,7 +5,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { nextEstimateCode } from "@/lib/estimating/data";
-import { STATUS_LABELS } from "@/lib/estimating/types";
+import { VERSION_STATUS_LABELS } from "@/lib/estimating/types";
 import { money, OsCard, OsEmpty, OsMetric, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
 import { OsButton, OsDialog, OsInput, OsSelect, OsTable, OsTextarea } from "@/components/os/os-form";
 
@@ -135,7 +135,7 @@ function EstimatingIndex() {
                 <td className="px-2 py-2.5 text-muted-foreground">v{e.latest?.version_number ?? 1} of {e.versionCount}</td>
                 <td className="px-2 py-2.5">
                   <OsPill
-                    label={STATUS_LABELS[(e.latest?.status ?? "DRAFT") as keyof typeof STATUS_LABELS] ?? "Draft"}
+                    label={VERSION_STATUS_LABELS[(e.latest?.status ?? "DRAFT") as keyof typeof VERSION_STATUS_LABELS] ?? "Draft"}
                     tone={e.latest?.status === "ACCEPTED" ? "good" : e.latest?.status === "REJECTED" ? "warn" : "muted"}
                   />
                 </td>
