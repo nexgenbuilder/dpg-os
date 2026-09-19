@@ -71,6 +71,7 @@ import { Route as AuthenticatedOsProjectsIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedOsProjectsIdRouteImport } from './routes/_authenticated/os.projects.$id'
 import { Route as AuthenticatedOsPropertiesIndexRouteImport } from './routes/_authenticated/os.properties.index'
 import { Route as AuthenticatedOsPropertiesIdRouteImport } from './routes/_authenticated/os.properties.$id'
+import { Route as AuthenticatedOsProposalVersionIdRouteImport } from './routes/_authenticated/os.proposal.$versionId'
 import { Route as ApiPublicMediaIdRouteImport } from './routes/api/public/media.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -410,6 +411,12 @@ const AuthenticatedOsPropertiesIdRoute =
     path: '/$id',
     getParentRoute: () => AuthenticatedOsPropertiesRoute,
   } as any)
+const AuthenticatedOsProposalVersionIdRoute =
+  AuthenticatedOsProposalVersionIdRouteImport.update({
+    id: '/proposal/$versionId',
+    path: '/proposal/$versionId',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 const ApiPublicMediaIdRoute = ApiPublicMediaIdRouteImport.update({
   id: '/api/public/media/$id',
   path: '/api/public/media/$id',
@@ -469,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
+  '/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
@@ -521,6 +529,7 @@ export interface FileRoutesByTo {
   '/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
+  '/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/os/blog': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies': typeof AuthenticatedOsCompaniesIndexRoute
@@ -587,6 +596,7 @@ export interface FileRoutesById {
   '/_authenticated/os/opportunities/$id': typeof AuthenticatedOsOpportunitiesIdRoute
   '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/_authenticated/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
+  '/_authenticated/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/_authenticated/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/_authenticated/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
     | '/os/opportunities/$id'
     | '/os/projects/$id'
     | '/os/properties/$id'
+    | '/os/proposal/$versionId'
     | '/api/public/media/$id'
     | '/os/blog/'
     | '/os/companies/'
@@ -705,6 +716,7 @@ export interface FileRouteTypes {
     | '/os/opportunities/$id'
     | '/os/projects/$id'
     | '/os/properties/$id'
+    | '/os/proposal/$versionId'
     | '/api/public/media/$id'
     | '/os/blog'
     | '/os/companies'
@@ -770,6 +782,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/opportunities/$id'
     | '/_authenticated/os/projects/$id'
     | '/_authenticated/os/properties/$id'
+    | '/_authenticated/os/proposal/$versionId'
     | '/api/public/media/$id'
     | '/_authenticated/os/blog/'
     | '/_authenticated/os/companies/'
@@ -1238,6 +1251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsPropertiesIdRouteImport
       parentRoute: typeof AuthenticatedOsPropertiesRoute
     }
+    '/_authenticated/os/proposal/$versionId': {
+      id: '/_authenticated/os/proposal/$versionId'
+      path: '/proposal/$versionId'
+      fullPath: '/os/proposal/$versionId'
+      preLoaderRoute: typeof AuthenticatedOsProposalVersionIdRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/api/public/media/$id': {
       id: '/api/public/media/$id'
       path: '/api/public/media/$id'
@@ -1413,6 +1433,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsReportsRoute: typeof AuthenticatedOsReportsRoute
   AuthenticatedOsTasksRoute: typeof AuthenticatedOsTasksRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
+  AuthenticatedOsProposalVersionIdRoute: typeof AuthenticatedOsProposalVersionIdRoute
 }
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
@@ -1439,6 +1460,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsReportsRoute: AuthenticatedOsReportsRoute,
   AuthenticatedOsTasksRoute: AuthenticatedOsTasksRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
+  AuthenticatedOsProposalVersionIdRoute: AuthenticatedOsProposalVersionIdRoute,
 }
 
 const AuthenticatedOsRouteWithChildren = AuthenticatedOsRoute._addFileChildren(

@@ -209,3 +209,26 @@ export async function nextEstimateCode(): Promise<string> {
   const { count } = await supabase.from("estimates").select("id", { count: "exact", head: true });
   return `DPG-E-${String((count ?? 0) + 1).padStart(4, "0")}`;
 }
+
+/** Version plus its estimate header, used by the proposal engine. */
+export function useProposalSource(versionId: string) {
+  return useQuery({
+    queryKey: ["proposal-source", versionId],
+    queryFn: async () => {
+      const { data: version, error } = await supabase
+        .from("estimate_versions")
+        .select("*")
+        .eq("id", versionId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!version) return null;
+      const { data: estimate } = await supabase
+        .from("estimates")
+        .select("*, contact:contact_id(first_name, last_name), company:company_id(name), property:property_id(address, city, state, postal_code)")
+        .eq("id", version.estimate_id)
+        .maybeSingle();
+      return { version: version as EstimateVersionRow, estimate };
+    },
+    enabled: Boolean(versionId),
+  });
+}

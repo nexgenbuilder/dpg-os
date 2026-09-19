@@ -311,3 +311,25 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
   --os-card: oklch(0.21 0 0);
   --os-border: oklch(0.27 0 0);
 }
+
+/* Branded proposal sheet — customer-facing, printable to PDF. */
+.proposal-sheet {
+  background: #ffffff;
+  color: #14120f;
+}
+.proposal-sheet .proposal-rule { border-color: #e2ded7; }
+.proposal-sheet .proposal-muted { color: #6b665e; }
+@media print {
+  .no-print { display: none !important; }
+  body:has(.proposal-sheet) aside,
+  body:has(.proposal-sheet) nav,
+  body:has(.proposal-sheet) header { display: none !important; }
+  .proposal-sheet {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    max-width: none;
+    box-shadow: none;
+  }
+  @page { margin: 14mm; }
+}
