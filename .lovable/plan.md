@@ -12,64 +12,78 @@ Missing, and the heart of the specification:
 - Materials catalog with classes, units, vendors and vendor rates
 - Labor Management (classes, rates, project labor planning, actuals)
 - Subcontractors (separate from vendors), subcontracted and hybrid scopes
-- Factors engine
-- Estimates, immutable estimate versions, scope builder, cost components
+- Factors engine, allowances, proposal options and alternates
+- Estimates, versioned estimates with status-based locking, scope builder, cost components
 - Selling price / profit / margin / markup and target economics
 - Branded PDF generation
 - Award Project workflow and Original Budget immutability
 - Full change order financial model, historical intelligence
 
 Conflicts to resolve:
-- The current Inventory module is warehouse-style. The spec says materials should be project-need-driven. Plan: refactor it into Materials Management (classes, materials, vendors, rates), keeping on-hand quantity as a secondary optional field rather than the organizing idea. No data is deleted.
+- The current Inventory module is warehouse-style. It gets refactored into Materials Management organized around project requirements, vendors, rates and estimating. Existing inventory records are mapped into the new material records; on-hand and location stay as secondary optional fields. No data is deleted.
 - `change_orders` today only holds a single amount. It gets extended with cost lines, customer price, margin and schedule impact.
 
 ## Full phased roadmap
 
-Numbered as sprints so you can decide how far to go and when to stop.
+- Sprint 13 — Data foundation part 1: properties, material classes, units, materials, vendors, vendor rates, cost categories, factors, configurable option lists.
+- Sprint 14 — Data foundation part 2: Labor Management, subcontractors, estimates, estimate versions, scopes and cost component tables.
+- Sprint 15 — Bid Development workspace, shared calculation engine, target economics, Los Altos acceptance test. **Checkpoint — stop and review.**
+- Sprint 16 — Estimate version control and branded proposal engine.
+- Sprint 17 — Award Project and Original Budget.
+- Sprint 18 — Project Command Center.
+- Sprint 19 — Change orders.
+- Sprint 20 — Documents and reporting PDFs.
+- Sprint 21 — Dashboards and role workspaces.
+- Sprint 22 — Historical intelligence and global search.
 
-- Sprint 13 — Data foundation part 1: properties, material classes, units, materials, vendors, vendor rates, cost categories, factors, configurable option lists (company types, stages, project types, relationship types).
-- Sprint 14 — Data foundation part 2: Labor Management (classes, rates, costing methods), subcontractors (trades, licenses, insurance, COI, rates), estimates + immutable estimate versions + estimate scopes and cost component tables.
-- Sprint 15 — Bid Development workspace: expandable scopes, material/labor/equipment/subcontract/factor lines, live financial panel, target economics comparison, full calculation transparency and drill-down.
-- Sprint 16 — Estimate version control and proposal engine: revisions, approval flow, branded PDF proposal with no internal cost leakage, document storage and branding settings in Admin.
-- Sprint 17 — Award Project: accepted estimate becomes the project, Original Budget created and locked, materials/labor/subcontract/factor plans transferred, links back to opportunity and estimate preserved.
-- Sprint 18 — Project Command Center: overview, scope, budget, materials, labor, subcontractors, schedule, documents, tasks, activity, with Original vs Current vs Committed vs Actual vs Forecast separation.
-- Sprint 19 — Change orders: full cost model, approval workflow, current-value updates with baselines untouched, branded change order PDF.
-- Sprint 20 — Documents and reporting: project handoff PDF, subcontractor scope package, internal project financial report, all DPG branded.
-- Sprint 21 — Dashboards and workspaces: command center, executive, sales, estimator, PM workspaces, attention-required signals, financial health visualization.
-- Sprint 22 — Historical intelligence: completed project snapshots, cost-per-unit aggregates, vendor and subcontractor history, estimating comparison surfaces. Global search across all record types.
+## Architectural rules adopted before any migration
 
-We start with Sprints 13–15 (foundation + bid development), then review before continuing.
+**Version mutability by status.** Draft is editable. Internal Review is editable with an audit trail on every change. Approved for Proposal, Sent, Superseded and Rejected are locked. Accepted is permanently locked. Creating a revision from a locked version clones it into a new Draft and preserves the source. Database triggers enforce locking based on version status, not blanket immutability.
 
-## What gets built first (Sprints 13–15)
+**Execution method and cost responsibility are separate fields.** Scope execution method is Self Perform, Subcontract or Hybrid — how the scope is delivered. Each cost line separately carries responsibility: DPG, Subcontractor, Customer or Other — who bears the cost. A hybrid scope can freely mix them.
+
+**Operational quantity survives regardless of responsibility.** A subcontractor-supplied 800 sq ft of tile is still recorded as an 800 sq ft project requirement. Responsibility only decides whether the line enters DPG direct cost, never whether the requirement exists. Quantity rollups and cost rollups are computed separately.
+
+**Scope commercial classification.** Every scope is Base, Optional, Alternate or Excluded. Bid Development reports Base Contract Price separately from optional and alternate pricing, and supports include/exclude proposal scenarios without deleting scopes. The data model anticipates future customer selection of options.
+
+**Allowances are a first-class cost line type.** An allowance belongs to a scope, has a description and amount, enters calculations as a cost without requiring invented material quantities, transfers into the awarded project, preserves its original amount, and later supports comparison against selected/actual cost.
+
+**Snapshotting.** Every cost line stores its unit cost, vendor, rate, quantity and calculation inputs at the time of entry. Later global rate changes never alter historical estimates unless the estimator explicitly refreshes.
+
+**One deterministic calculation engine.** A standalone, independently testable module owns every financial formula — factor application, direct cost, responsibility filtering, selling price, profit, margin, markup, target variance. Bid Development, estimate summaries, proposal pricing, project budgets, change orders and financial reporting all call it. No financial formula is duplicated inside a UI component. It ships with unit tests.
+
+## Sprint detail
 
 ### Sprint 13 — Data foundation part 1
-- Properties as first-class records with address, owner, primary contact, notes, images, documents, and full opportunity/project history. Opportunities and projects link to a property instead of only carrying an address string.
-- Material classes (admin-configurable), measurement units (admin-configurable), material records with manufacturer, default unit, preferred vendor, default cost, default waste factor.
-- Vendors with terms, lead times, materials supplied, preferred status. Vendor material rates with effective/expiration dates; old rates are preserved, never overwritten.
-- Factors engine: name, type (percentage / flat / unit-based), applies-to target, additive or compound behavior, default enabled.
+- Properties as first-class records: address, owner, primary contact, notes, images, documents, associated opportunities and projects. Opportunities and projects link to a property rather than only carrying an address string.
+- Material classes and measurement units, both admin-configurable.
+- Material records: class, manufacturer, default unit, preferred vendor, default cost, default waste factor, SKU, active flag. Existing inventory items are mapped in.
+- Vendors with terms, lead times, categories, preferred status. Vendor material rates with effective and expiration dates; superseded rates are retained.
+- Factors engine: type (percentage / flat / unit-based), applies-to target, additive or compound behavior, default enabled.
 - Cost categories for equipment, rentals, permits, disposal, delivery, transportation, engineering, design and custom.
-- Admin screens for every configurable list.
+- Admin screens for every configurable list, plus target economics settings.
 
 ### Sprint 14 — Data foundation part 2
-- Labor Management module: labor classes with costing methods (hourly, daily, weekly, per sq ft, per linear ft, per unit, flat, custom), default rates, burden factors, and historical rate preservation.
-- Subcontractors: trades, service area, license, insurance, workers' comp, COI expiry tracking, rates, documents, historical quotes and projects.
-- Estimate architecture: estimates belong to opportunities; versions are immutable clones with status (Draft, Internal Review, Approved for Proposal, Sent, Superseded, Accepted, Rejected); scopes belong to versions; material, labor, equipment, subcontract and factor lines belong to scopes.
-- Every cost line snapshots its unit cost, vendor, rate and calculation inputs, so later global rate changes never alter historical estimates.
-- Every cost line carries an execution/responsibility field (DPG, Subcontractor, Customer, Other) so hybrid scopes and double-counting protection work correctly.
+- Labor Management: labor classes with costing methods (hourly, daily, weekly, per sq ft, per linear ft, per unit, flat, custom), default rates, burden factors, historical rate preservation.
+- Subcontractors as their own record type: trades, service area, license, insurance, workers' comp, COI expiry, rates, documents, historical quotes and projects.
+- Estimates belong to opportunities; versions carry status, selling price, cost, profit, margin, revision reason and source version.
+- Estimate scopes with execution method and commercial classification; cost lines for materials, labor, equipment/other costs, subcontracts, allowances and factors, each with responsibility and snapshot fields.
+- Status-based locking triggers and financial audit trail entries.
 
 ### Sprint 15 — Bid Development workspace
-- Dedicated workspace with opportunity/client/property/version/status header.
-- Expandable scopes, each with details, materials, labor, equipment, subcontracting, factors and additional costs; self-perform, subcontract or hybrid execution method.
-- Persistent live financial panel: materials, labor, equipment, subcontractors, other, projected cost, selling price, projected profit, margin, markup, target comparison.
-- Target economics stored as configurable company benchmarks (33.3 / 33.3 / 33.3 defaults) shown as Target / Current / Variance, with other direct costs shown separately rather than forced into the framework.
-- Every total is clickable and drills down to the lines producing it, showing the factor math openly.
-- Acceptance test data: a Los Altos outdoor living project around $200k, seeded so you can walk the workflow immediately.
+- Workspace header: opportunity, client, property, version, status.
+- Expandable scopes containing details, materials, labor, equipment, subcontracting, allowances, factors and additional costs.
+- Persistent live financial panel: materials, labor, equipment, subcontractors, allowances, other, projected cost, selling price, profit, margin, markup, plus Base vs Optional vs Alternate totals.
+- Target economics shown as Target / Current / Variance, with other direct costs listed separately rather than forced into the 33/33/33 framework.
+- Every total drills down to the lines producing it, and factor math is shown openly.
+- Seeded Los Altos outdoor living project around $200k, then stress tested: quantity changes, self-perform to subcontract switch, a hybrid scope, vendor rate changes, waste, stacked factors, an allowance, an alternate toggle, labor changes and an estimate revision — verifying every dollar and that the prior version is untouched.
+
+### Checkpoint at end of Sprint 15
+I will stop before Sprint 16 and deliver: migration summary, schema summary, new and modified routes, calculation engine summary, a Bid Development walkthrough with screenshots, Los Altos test results, known limitations, test results, and confirmation that existing CRM, project and CMS functionality still works.
 
 ## Technical notes
 
-- Additive migrations only; no existing table or column is dropped. Existing production data is preserved. New tables get GRANTs plus RLS scoped through the existing `has_role` / `can_write` helpers, extended with `estimator` role handling.
-- Financial calculations live in a shared deterministic calculation module used by both the estimate workspace and the project budget, so estimate and project math can never diverge.
-- Immutability enforced at the database level: triggers block updates to superseded estimate versions and to original-budget rows, rather than relying on UI discipline alone.
-- PDF generation runs through a branded document layer reading company branding from Admin settings, with a customer-safe field whitelist so internal cost data cannot leak into customer documents.
+- Additive migrations only; no table or column is dropped and existing data is preserved. New tables get GRANTs plus RLS through the existing role helpers, extended with an estimator role.
+- Locking and baseline protection are enforced by database triggers, not UI discipline alone.
 - Branding text (license number, terms, payment terms) ships as clearly marked placeholders you edit in Admin.
-- The OS visual language, roles, and navigation stay as they are; new modules slot into the existing sidebar groups.
+- The OS visual language, roles and navigation stay as they are; new modules slot into the existing sidebar groups.
