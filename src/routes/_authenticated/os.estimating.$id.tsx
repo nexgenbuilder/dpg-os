@@ -19,12 +19,12 @@ import {
   type CommercialClass,
   type LineType,
 } from "@/lib/estimating/types";
-import { money, OsCard, OsEmpty, OsPageHeader, OsPill } from "@/components/os/os-ui";
+import { OsCard, OsEmpty, OsPageHeader, OsPill } from "@/components/os/os-ui";
 import { OsButton, OsDialog, OsInput, OsSelect, OsTextarea } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
   head: () => ({ meta: [{ title: "Bid development — DPG OS" }, { name: "robots", content: "noindex" }] }),
-  component: BidWorkspace;
+  component: BidWorkspace,
 });
 
 function money2(value: number) {
