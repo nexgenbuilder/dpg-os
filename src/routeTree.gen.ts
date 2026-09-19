@@ -41,7 +41,9 @@ import { Route as AuthenticatedOsContactsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOsEstimatingRouteImport } from './routes/_authenticated/os.estimating'
 import { Route as AuthenticatedOsFinancialsRouteImport } from './routes/_authenticated/os.financials'
 import { Route as AuthenticatedOsInventoryRouteImport } from './routes/_authenticated/os.inventory'
+import { Route as AuthenticatedOsLaborRouteImport } from './routes/_authenticated/os.labor'
 import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
+import { Route as AuthenticatedOsMaterialsRouteImport } from './routes/_authenticated/os.materials'
 import { Route as AuthenticatedOsMediaRouteImport } from './routes/_authenticated/os.media'
 import { Route as AuthenticatedOsNotificationsRouteImport } from './routes/_authenticated/os.notifications'
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
@@ -234,11 +236,22 @@ const AuthenticatedOsInventoryRoute =
     path: '/inventory',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsLaborRoute = AuthenticatedOsLaborRouteImport.update({
+  id: '/labor',
+  path: '/labor',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsLeadsRoute = AuthenticatedOsLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsMaterialsRoute =
+  AuthenticatedOsMaterialsRouteImport.update({
+    id: '/materials',
+    path: '/materials',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 const AuthenticatedOsMediaRoute = AuthenticatedOsMediaRouteImport.update({
   id: '/media',
   path: '/media',
@@ -420,7 +433,9 @@ export interface FileRoutesByFullPath {
   '/os/estimating': typeof AuthenticatedOsEstimatingRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/inventory': typeof AuthenticatedOsInventoryRouteWithChildren
+  '/os/labor': typeof AuthenticatedOsLaborRoute
   '/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
+  '/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/os/media': typeof AuthenticatedOsMediaRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
@@ -473,6 +488,8 @@ export interface FileRoutesByTo {
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/estimating': typeof AuthenticatedOsEstimatingRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
+  '/os/labor': typeof AuthenticatedOsLaborRoute
+  '/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/os/media': typeof AuthenticatedOsMediaRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
@@ -531,7 +548,9 @@ export interface FileRoutesById {
   '/_authenticated/os/estimating': typeof AuthenticatedOsEstimatingRoute
   '/_authenticated/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/_authenticated/os/inventory': typeof AuthenticatedOsInventoryRouteWithChildren
+  '/_authenticated/os/labor': typeof AuthenticatedOsLaborRoute
   '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
+  '/_authenticated/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/_authenticated/os/media': typeof AuthenticatedOsMediaRoute
   '/_authenticated/os/notifications': typeof AuthenticatedOsNotificationsRoute
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
@@ -593,7 +612,9 @@ export interface FileRouteTypes {
     | '/os/estimating'
     | '/os/financials'
     | '/os/inventory'
+    | '/os/labor'
     | '/os/leads'
+    | '/os/materials'
     | '/os/media'
     | '/os/notifications'
     | '/os/opportunities'
@@ -646,6 +667,8 @@ export interface FileRouteTypes {
     | '/os/communications'
     | '/os/estimating'
     | '/os/financials'
+    | '/os/labor'
+    | '/os/materials'
     | '/os/media'
     | '/os/notifications'
     | '/os/relationships'
@@ -703,7 +726,9 @@ export interface FileRouteTypes {
     | '/_authenticated/os/estimating'
     | '/_authenticated/os/financials'
     | '/_authenticated/os/inventory'
+    | '/_authenticated/os/labor'
     | '/_authenticated/os/leads'
+    | '/_authenticated/os/materials'
     | '/_authenticated/os/media'
     | '/_authenticated/os/notifications'
     | '/_authenticated/os/opportunities'
@@ -979,11 +1004,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsInventoryRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/labor': {
+      id: '/_authenticated/os/labor'
+      path: '/labor'
+      fullPath: '/os/labor'
+      preLoaderRoute: typeof AuthenticatedOsLaborRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/_authenticated/os/leads': {
       id: '/_authenticated/os/leads'
       path: '/leads'
       fullPath: '/os/leads'
       preLoaderRoute: typeof AuthenticatedOsLeadsRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/materials': {
+      id: '/_authenticated/os/materials'
+      path: '/materials'
+      fullPath: '/os/materials'
+      preLoaderRoute: typeof AuthenticatedOsMaterialsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/media': {
@@ -1308,7 +1347,9 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsEstimatingRoute: typeof AuthenticatedOsEstimatingRoute
   AuthenticatedOsFinancialsRoute: typeof AuthenticatedOsFinancialsRoute
   AuthenticatedOsInventoryRoute: typeof AuthenticatedOsInventoryRouteWithChildren
+  AuthenticatedOsLaborRoute: typeof AuthenticatedOsLaborRoute
   AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRouteWithChildren
+  AuthenticatedOsMaterialsRoute: typeof AuthenticatedOsMaterialsRoute
   AuthenticatedOsMediaRoute: typeof AuthenticatedOsMediaRoute
   AuthenticatedOsNotificationsRoute: typeof AuthenticatedOsNotificationsRoute
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRouteWithChildren
@@ -1331,7 +1372,9 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsEstimatingRoute: AuthenticatedOsEstimatingRoute,
   AuthenticatedOsFinancialsRoute: AuthenticatedOsFinancialsRoute,
   AuthenticatedOsInventoryRoute: AuthenticatedOsInventoryRouteWithChildren,
+  AuthenticatedOsLaborRoute: AuthenticatedOsLaborRoute,
   AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRouteWithChildren,
+  AuthenticatedOsMaterialsRoute: AuthenticatedOsMaterialsRoute,
   AuthenticatedOsMediaRoute: AuthenticatedOsMediaRoute,
   AuthenticatedOsNotificationsRoute: AuthenticatedOsNotificationsRoute,
   AuthenticatedOsOpportunitiesRoute:
