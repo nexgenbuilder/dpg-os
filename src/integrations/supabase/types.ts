@@ -2482,6 +2482,7 @@ export type Database = {
         | "project_manager"
         | "accounting"
         | "field"
+        | "estimator"
       blog_status:
         | "DRAFT"
         | "IN_REVIEW"
@@ -2694,6 +2695,7 @@ export const Constants = {
         "project_manager",
         "accounting",
         "field",
+        "estimator",
       ],
       blog_status: ["DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"],
       company_type: [
