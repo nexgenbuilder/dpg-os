@@ -24,9 +24,9 @@ function MaterialsPage() {
 
   const refresh = () => client.invalidateQueries({ queryKey: ["estimating-catalog"] });
 
-  const [material, setMaterial] = useState({ name: "", sku: "", material_class_id: "", unit_code: "EA", default_unit_cost: "0", default_waste_factor: "0", preferred_vendor_id: "", description: "" });
-  const [vendor, setVendor] = useState({ name: "", vendor_type: "SUPPLIER", contact_name: "", phone: "", email: "", lead_time_days: "0", notes: "" });
-  const [rate, setRate] = useState({ material_id: "", vendor_id: "", unit_cost: "0", unit_code: "EA", minimum_order: "0", notes: "" });
+  const [material, setMaterial] = useState({ name: "", sku: "", material_class_id: "", default_unit_code: "EA", default_unit_cost: "0", default_waste_factor: "0", preferred_vendor_id: "", manufacturer: "", description: "" });
+  const [vendor, setVendor] = useState({ name: "", phone: "", email: "", website: "", payment_terms: "", lead_time_days: "0", is_preferred: "false", notes: "" });
+  const [rate, setRate] = useState({ material_id: "", vendor_id: "", cost_per_unit: "0", unit_code: "EA", notes: "" });
 
   const createMaterial = useMutation({
     mutationFn: async () => {
@@ -34,10 +34,11 @@ function MaterialsPage() {
         name: material.name,
         sku: material.sku || null,
         material_class_id: material.material_class_id || null,
-        unit_code: material.unit_code,
+        default_unit_code: material.default_unit_code,
         default_unit_cost: Number(material.default_unit_cost) || 0,
-        default_waste_factor: Number(material.default_waste_factor) / 100 || 0,
+        default_waste_factor: (Number(material.default_waste_factor) || 0) / 100,
         preferred_vendor_id: material.preferred_vendor_id || null,
+        manufacturer: material.manufacturer || null,
         description: material.description || null,
       });
       if (error) throw error;
@@ -49,11 +50,12 @@ function MaterialsPage() {
     mutationFn: async () => {
       const { error } = await supabase.from("vendors").insert({
         name: vendor.name,
-        vendor_type: vendor.vendor_type,
-        contact_name: vendor.contact_name || null,
         phone: vendor.phone || null,
         email: vendor.email || null,
-        lead_time_days: Number(vendor.lead_time_days) || 0,
+        website: vendor.website || null,
+        payment_terms: vendor.payment_terms || null,
+        lead_time_days: Number(vendor.lead_time_days) || null,
+        is_preferred: vendor.is_preferred === "true",
         notes: vendor.notes || null,
       });
       if (error) throw error;
@@ -66,9 +68,8 @@ function MaterialsPage() {
       const { error } = await supabase.from("vendor_material_rates").insert({
         material_id: rate.material_id,
         vendor_id: rate.vendor_id,
-        unit_cost: Number(rate.unit_cost) || 0,
+        cost_per_unit: Number(rate.cost_per_unit) || 0,
         unit_code: rate.unit_code,
-        minimum_order: Number(rate.minimum_order) || 0,
         notes: rate.notes || null,
         is_current: true,
       });
@@ -77,10 +78,7 @@ function MaterialsPage() {
     onSuccess: () => { setDialog(null); refresh(); },
   });
 
-  const classNames = useMemo(
-    () => new Map((data?.materialClasses ?? []).map((c) => [c.id, c.name])),
-    [data?.materialClasses],
-  );
+  const classNames = useMemo(() => new Map((data?.materialClasses ?? []).map((c) => [c.id, c.name])), [data?.materialClasses]);
   const vendorNames = useMemo(() => new Map((data?.vendors ?? []).map((v) => [v.id, v.name])), [data?.vendors]);
   const materialNames = useMemo(() => new Map((data?.materials ?? []).map((m) => [m.id, m.name])), [data?.materials]);
 
@@ -122,7 +120,7 @@ function MaterialsPage() {
 
       {tab === "materials" ? (
         <>
-          <OsCard className="my-4">
+          <OsCard className="mb-4">
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <OsInput placeholder="Search material or SKU" value={query} onChange={(e) => setQuery(e.target.value)} />
               <OsSelect value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
@@ -147,7 +145,7 @@ function MaterialsPage() {
                       {m.sku ? <span className="ml-2 text-xs text-muted-foreground">{m.sku}</span> : null}
                     </td>
                     <td className="px-2 py-2.5 text-muted-foreground">{m.material_class_id ? classNames.get(m.material_class_id) ?? "—" : "—"}</td>
-                    <td className="px-2 py-2.5 text-muted-foreground">{m.unit_code}</td>
+                    <td className="px-2 py-2.5 text-muted-foreground">{m.default_unit_code}</td>
                     <td className="px-2 py-2.5">{money(Number(m.default_unit_cost))}</td>
                     <td className="px-2 py-2.5 text-muted-foreground">{(Number(m.default_waste_factor) * 100).toFixed(1)}%</td>
                     <td className="px-2 py-2.5 text-muted-foreground">{m.preferred_vendor_id ? vendorNames.get(m.preferred_vendor_id) ?? "—" : "—"}</td>
@@ -161,18 +159,17 @@ function MaterialsPage() {
       ) : null}
 
       {tab === "vendors" ? (
-        <OsCard className="mt-4">
-          <OsTable head={["Vendor", "Type", "Contact", "Phone", "Lead time", "Rates"]}>
+        <OsCard>
+          <OsTable head={["Vendor", "Preferred", "Phone", "Email", "Terms", "Lead time", "Rates"]}>
             {(data?.vendors ?? []).map((v) => (
               <tr key={v.id} className="border-b border-[var(--os-border)]/50 last:border-0">
                 <td className="px-2 py-2.5 text-foreground">{v.name}</td>
-                <td className="px-2 py-2.5"><OsPill label={v.vendor_type} /></td>
-                <td className="px-2 py-2.5 text-muted-foreground">{v.contact_name ?? "—"}</td>
+                <td className="px-2 py-2.5">{v.is_preferred ? <OsPill label="Preferred" tone="accent" /> : "—"}</td>
                 <td className="px-2 py-2.5 text-muted-foreground">{v.phone ?? "—"}</td>
+                <td className="px-2 py-2.5 text-muted-foreground">{v.email ?? "—"}</td>
+                <td className="px-2 py-2.5 text-muted-foreground">{v.payment_terms ?? "—"}</td>
                 <td className="px-2 py-2.5 text-muted-foreground">{v.lead_time_days ? `${v.lead_time_days} days` : "—"}</td>
-                <td className="px-2 py-2.5 text-muted-foreground">
-                  {(data?.vendorRates ?? []).filter((r) => r.vendor_id === v.id).length}
-                </td>
+                <td className="px-2 py-2.5 text-muted-foreground">{(data?.vendorRates ?? []).filter((r) => r.vendor_id === v.id).length}</td>
               </tr>
             ))}
           </OsTable>
@@ -180,19 +177,18 @@ function MaterialsPage() {
       ) : null}
 
       {tab === "rates" ? (
-        <OsCard className="mt-4">
+        <OsCard>
           <p className="mb-3 text-sm text-muted-foreground">
             Adding a new current rate automatically expires the previous one. Estimates keep a snapshot of the rate used at the time.
           </p>
-          <OsTable head={["Material", "Vendor", "Unit cost", "Unit", "Minimum order", "Effective"]}>
+          <OsTable head={["Material", "Vendor", "Cost per unit", "Unit", "Effective"]}>
             {(data?.vendorRates ?? []).map((r) => (
               <tr key={r.id} className="border-b border-[var(--os-border)]/50 last:border-0">
                 <td className="px-2 py-2.5 text-foreground">{materialNames.get(r.material_id) ?? "—"}</td>
                 <td className="px-2 py-2.5 text-muted-foreground">{vendorNames.get(r.vendor_id) ?? "—"}</td>
-                <td className="px-2 py-2.5">{money(Number(r.unit_cost))}</td>
+                <td className="px-2 py-2.5">{money(Number(r.cost_per_unit))}</td>
                 <td className="px-2 py-2.5 text-muted-foreground">{r.unit_code}</td>
-                <td className="px-2 py-2.5 text-muted-foreground">{Number(r.minimum_order) || "—"}</td>
-                <td className="px-2 py-2.5 text-muted-foreground">{r.effective_from?.slice(0, 10) ?? "—"}</td>
+                <td className="px-2 py-2.5 text-muted-foreground">{r.effective_date?.slice(0, 10) ?? "—"}</td>
               </tr>
             ))}
           </OsTable>
@@ -208,7 +204,7 @@ function MaterialsPage() {
               <option value="">Unclassified</option>
               {(data?.materialClasses ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </OsSelect>
-            <OsSelect label="Unit" value={material.unit_code} onChange={(e) => setMaterial({ ...material, unit_code: e.target.value })}>
+            <OsSelect label="Unit" value={material.default_unit_code} onChange={(e) => setMaterial({ ...material, default_unit_code: e.target.value })}>
               {(data?.units ?? []).map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}
             </OsSelect>
             <OsInput label="Default unit cost" type="number" step="0.01" value={material.default_unit_cost} onChange={(e) => setMaterial({ ...material, default_unit_cost: e.target.value })} />
@@ -217,6 +213,7 @@ function MaterialsPage() {
               <option value="">None</option>
               {(data?.vendors ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </OsSelect>
+            <OsInput label="Manufacturer" value={material.manufacturer} onChange={(e) => setMaterial({ ...material, manufacturer: e.target.value })} />
             <OsTextarea label="Description" value={material.description} onChange={(e) => setMaterial({ ...material, description: e.target.value })} className="sm:col-span-2" />
           </div>
           <div className="mt-4 flex justify-end gap-2">
@@ -231,16 +228,14 @@ function MaterialsPage() {
         <OsDialog title="Add vendor" onClose={() => setDialog(null)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <OsInput label="Name" value={vendor.name} onChange={(e) => setVendor({ ...vendor, name: e.target.value })} />
-            <OsSelect label="Type" value={vendor.vendor_type} onChange={(e) => setVendor({ ...vendor, vendor_type: e.target.value })}>
-              <option value="SUPPLIER">Supplier</option>
-              <option value="MANUFACTURER">Manufacturer</option>
-              <option value="DISTRIBUTOR">Distributor</option>
-              <option value="RENTAL">Equipment rental</option>
-              <option value="OTHER">Other</option>
+            <OsSelect label="Preferred vendor" value={vendor.is_preferred} onChange={(e) => setVendor({ ...vendor, is_preferred: e.target.value })}>
+              <option value="false">No</option>
+              <option value="true">Yes</option>
             </OsSelect>
-            <OsInput label="Contact name" value={vendor.contact_name} onChange={(e) => setVendor({ ...vendor, contact_name: e.target.value })} />
             <OsInput label="Phone" value={vendor.phone} onChange={(e) => setVendor({ ...vendor, phone: e.target.value })} />
             <OsInput label="Email" value={vendor.email} onChange={(e) => setVendor({ ...vendor, email: e.target.value })} />
+            <OsInput label="Website" value={vendor.website} onChange={(e) => setVendor({ ...vendor, website: e.target.value })} />
+            <OsInput label="Payment terms" value={vendor.payment_terms} onChange={(e) => setVendor({ ...vendor, payment_terms: e.target.value })} />
             <OsInput label="Lead time (days)" type="number" value={vendor.lead_time_days} onChange={(e) => setVendor({ ...vendor, lead_time_days: e.target.value })} />
             <OsTextarea label="Notes" value={vendor.notes} onChange={(e) => setVendor({ ...vendor, notes: e.target.value })} className="sm:col-span-2" />
           </div>
@@ -263,11 +258,10 @@ function MaterialsPage() {
               <option value="">Select vendor</option>
               {(data?.vendors ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </OsSelect>
-            <OsInput label="Unit cost" type="number" step="0.01" value={rate.unit_cost} onChange={(e) => setRate({ ...rate, unit_cost: e.target.value })} />
+            <OsInput label="Cost per unit" type="number" step="0.01" value={rate.cost_per_unit} onChange={(e) => setRate({ ...rate, cost_per_unit: e.target.value })} />
             <OsSelect label="Unit" value={rate.unit_code} onChange={(e) => setRate({ ...rate, unit_code: e.target.value })}>
               {(data?.units ?? []).map((u) => <option key={u.code} value={u.code}>{u.code}</option>)}
             </OsSelect>
-            <OsInput label="Minimum order" type="number" step="0.01" value={rate.minimum_order} onChange={(e) => setRate({ ...rate, minimum_order: e.target.value })} />
             <OsTextarea label="Notes" value={rate.notes} onChange={(e) => setRate({ ...rate, notes: e.target.value })} className="sm:col-span-2" />
           </div>
           <div className="mt-4 flex justify-end gap-2">
