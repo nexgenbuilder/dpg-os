@@ -906,6 +906,457 @@ export type Database = {
         }
         Relationships: []
       }
+      estimate_cost_lines: {
+        Row: {
+          allowance_amount: number
+          burden_factor: number
+          cost_category_id: string | null
+          created_at: string
+          crew_size: number
+          description: string
+          duration: number
+          id: string
+          includes_equipment: boolean
+          includes_labor: boolean
+          includes_materials: boolean
+          labor_class_id: string | null
+          line_type: string
+          markup_percent: number
+          material_id: string | null
+          notes: string | null
+          quantity: number
+          rate_snapshot: Json
+          responsibility: string
+          scope_id: string
+          selected_actual_cost: number | null
+          sort_order: number
+          subcontractor_id: string | null
+          unit_code: string
+          unit_cost: number
+          updated_at: string
+          vendor_id: string | null
+          waste_factor: number
+        }
+        Insert: {
+          allowance_amount?: number
+          burden_factor?: number
+          cost_category_id?: string | null
+          created_at?: string
+          crew_size?: number
+          description: string
+          duration?: number
+          id?: string
+          includes_equipment?: boolean
+          includes_labor?: boolean
+          includes_materials?: boolean
+          labor_class_id?: string | null
+          line_type: string
+          markup_percent?: number
+          material_id?: string | null
+          notes?: string | null
+          quantity?: number
+          rate_snapshot?: Json
+          responsibility?: string
+          scope_id: string
+          selected_actual_cost?: number | null
+          sort_order?: number
+          subcontractor_id?: string | null
+          unit_code?: string
+          unit_cost?: number
+          updated_at?: string
+          vendor_id?: string | null
+          waste_factor?: number
+        }
+        Update: {
+          allowance_amount?: number
+          burden_factor?: number
+          cost_category_id?: string | null
+          created_at?: string
+          crew_size?: number
+          description?: string
+          duration?: number
+          id?: string
+          includes_equipment?: boolean
+          includes_labor?: boolean
+          includes_materials?: boolean
+          labor_class_id?: string | null
+          line_type?: string
+          markup_percent?: number
+          material_id?: string | null
+          notes?: string | null
+          quantity?: number
+          rate_snapshot?: Json
+          responsibility?: string
+          scope_id?: string
+          selected_actual_cost?: number | null
+          sort_order?: number
+          subcontractor_id?: string | null
+          unit_code?: string
+          unit_cost?: number
+          updated_at?: string
+          vendor_id?: string | null
+          waste_factor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_cost_lines_cost_category_id_fkey"
+            columns: ["cost_category_id"]
+            isOneToOne: false
+            referencedRelation: "cost_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_cost_lines_labor_class_id_fkey"
+            columns: ["labor_class_id"]
+            isOneToOne: false
+            referencedRelation: "labor_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_cost_lines_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_cost_lines_scope_id_fkey"
+            columns: ["scope_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_scopes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_cost_lines_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_cost_lines_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      estimate_factor_applications: {
+        Row: {
+          applies_to: string
+          calculation_mode: string
+          cost_line_id: string | null
+          created_at: string
+          factor_id: string | null
+          factor_type: string
+          id: string
+          name: string
+          scope_id: string | null
+          sort_order: number
+          value: number
+          version_id: string
+        }
+        Insert: {
+          applies_to?: string
+          calculation_mode?: string
+          cost_line_id?: string | null
+          created_at?: string
+          factor_id?: string | null
+          factor_type?: string
+          id?: string
+          name: string
+          scope_id?: string | null
+          sort_order?: number
+          value?: number
+          version_id: string
+        }
+        Update: {
+          applies_to?: string
+          calculation_mode?: string
+          cost_line_id?: string | null
+          created_at?: string
+          factor_id?: string | null
+          factor_type?: string
+          id?: string
+          name?: string
+          scope_id?: string | null
+          sort_order?: number
+          value?: number
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_factor_applications_cost_line_id_fkey"
+            columns: ["cost_line_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_cost_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_factor_applications_factor_id_fkey"
+            columns: ["factor_id"]
+            isOneToOne: false
+            referencedRelation: "factors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_factor_applications_scope_id_fkey"
+            columns: ["scope_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_scopes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_factor_applications_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      estimate_scopes: {
+        Row: {
+          commercial_class: string
+          created_at: string
+          customer_description: string | null
+          description: string | null
+          execution_method: string
+          id: string
+          internal_notes: string | null
+          name: string
+          project_type: Database["public"]["Enums"]["project_type"] | null
+          quantity: number
+          sort_order: number
+          unit_code: string
+          updated_at: string
+          version_id: string
+        }
+        Insert: {
+          commercial_class?: string
+          created_at?: string
+          customer_description?: string | null
+          description?: string | null
+          execution_method?: string
+          id?: string
+          internal_notes?: string | null
+          name: string
+          project_type?: Database["public"]["Enums"]["project_type"] | null
+          quantity?: number
+          sort_order?: number
+          unit_code?: string
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          commercial_class?: string
+          created_at?: string
+          customer_description?: string | null
+          description?: string | null
+          execution_method?: string
+          id?: string
+          internal_notes?: string | null
+          name?: string
+          project_type?: Database["public"]["Enums"]["project_type"] | null
+          quantity?: number
+          sort_order?: number
+          unit_code?: string
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_scopes_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      estimate_versions: {
+        Row: {
+          accepted_at: string | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          estimate_id: string
+          id: string
+          locked_at: string | null
+          notes: string | null
+          optional_selling_price: number
+          projected_cost: number
+          projected_margin: number
+          projected_markup: number
+          projected_profit: number
+          revision_reason: string | null
+          selling_price: number
+          sent_at: string | null
+          source_version_id: string | null
+          status: string
+          updated_at: string
+          version_number: number
+        }
+        Insert: {
+          accepted_at?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_id: string
+          id?: string
+          locked_at?: string | null
+          notes?: string | null
+          optional_selling_price?: number
+          projected_cost?: number
+          projected_margin?: number
+          projected_markup?: number
+          projected_profit?: number
+          revision_reason?: string | null
+          selling_price?: number
+          sent_at?: string | null
+          source_version_id?: string | null
+          status?: string
+          updated_at?: string
+          version_number: number
+        }
+        Update: {
+          accepted_at?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_id?: string
+          id?: string
+          locked_at?: string | null
+          notes?: string | null
+          optional_selling_price?: number
+          projected_cost?: number
+          projected_margin?: number
+          projected_markup?: number
+          projected_profit?: number
+          revision_reason?: string | null
+          selling_price?: number
+          sent_at?: string | null
+          source_version_id?: string | null
+          status?: string
+          updated_at?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_versions_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_versions_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_versions_source_version_id_fkey"
+            columns: ["source_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      estimates: {
+        Row: {
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          estimate_code: string
+          id: string
+          is_archived: boolean
+          name: string
+          opportunity_id: string | null
+          property_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          estimate_code: string
+          id?: string
+          is_archived?: boolean
+          name: string
+          opportunity_id?: string | null
+          property_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          estimate_code?: string
+          id?: string
+          is_archived?: boolean
+          name?: string
+          opportunity_id?: string | null
+          property_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimates_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimates_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimates_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimates_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
@@ -1328,6 +1779,111 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      labor_classes: {
+        Row: {
+          cost_method: string
+          created_at: string
+          default_burden_factor: number
+          default_rate: number
+          default_unit_code: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          notes: string | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          cost_method?: string
+          created_at?: string
+          default_burden_factor?: number
+          default_rate?: number
+          default_unit_code?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          notes?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          cost_method?: string
+          created_at?: string
+          default_burden_factor?: number
+          default_rate?: number
+          default_unit_code?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          notes?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      labor_rates: {
+        Row: {
+          burden_factor: number
+          cost_method: string
+          created_at: string
+          created_by: string | null
+          effective_date: string
+          expiration_date: string | null
+          id: string
+          is_current: boolean
+          labor_class_id: string
+          notes: string | null
+          rate: number
+          unit_code: string
+        }
+        Insert: {
+          burden_factor?: number
+          cost_method?: string
+          created_at?: string
+          created_by?: string | null
+          effective_date?: string
+          expiration_date?: string | null
+          id?: string
+          is_current?: boolean
+          labor_class_id: string
+          notes?: string | null
+          rate: number
+          unit_code?: string
+        }
+        Update: {
+          burden_factor?: number
+          cost_method?: string
+          created_at?: string
+          created_by?: string | null
+          effective_date?: string
+          expiration_date?: string | null
+          id?: string
+          is_current?: boolean
+          labor_class_id?: string
+          notes?: string | null
+          rate?: number
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labor_rates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labor_rates_labor_class_id_fkey"
+            columns: ["labor_class_id"]
+            isOneToOne: false
+            referencedRelation: "labor_classes"
             referencedColumns: ["id"]
           },
         ]
@@ -2645,6 +3201,139 @@ export type Database = {
           },
         ]
       }
+      subcontractor_rates: {
+        Row: {
+          created_at: string
+          effective_date: string
+          id: string
+          is_current: boolean
+          notes: string | null
+          rate: number
+          subcontractor_id: string
+          trade: string
+          unit_code: string
+        }
+        Insert: {
+          created_at?: string
+          effective_date?: string
+          id?: string
+          is_current?: boolean
+          notes?: string | null
+          rate: number
+          subcontractor_id: string
+          trade: string
+          unit_code?: string
+        }
+        Update: {
+          created_at?: string
+          effective_date?: string
+          id?: string
+          is_current?: boolean
+          notes?: string | null
+          rate?: number
+          subcontractor_id?: string
+          trade?: string
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontractor_rates_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontractors: {
+        Row: {
+          address: string | null
+          city: string | null
+          coi_expires: string | null
+          coi_on_file: boolean
+          company_id: string | null
+          contact_name: string | null
+          created_at: string
+          email: string | null
+          id: string
+          insurance_carrier: string | null
+          insurance_expires: string | null
+          license_expires: string | null
+          license_number: string | null
+          name: string
+          notes: string | null
+          phone: string | null
+          postal_code: string | null
+          service_area: string | null
+          state: string | null
+          status: string
+          trades: string[]
+          updated_at: string
+          workers_comp_expires: string | null
+          workers_comp_policy: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          coi_expires?: string | null
+          coi_on_file?: boolean
+          company_id?: string | null
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          insurance_carrier?: string | null
+          insurance_expires?: string | null
+          license_expires?: string | null
+          license_number?: string | null
+          name: string
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          service_area?: string | null
+          state?: string | null
+          status?: string
+          trades?: string[]
+          updated_at?: string
+          workers_comp_expires?: string | null
+          workers_comp_policy?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          coi_expires?: string | null
+          coi_on_file?: boolean
+          company_id?: string | null
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          insurance_carrier?: string | null
+          insurance_expires?: string | null
+          license_expires?: string | null
+          license_number?: string | null
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          service_area?: string | null
+          state?: string | null
+          status?: string
+          trades?: string[]
+          updated_at?: string
+          workers_comp_expires?: string | null
+          workers_comp_policy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontractors_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           created_at: string
@@ -2977,6 +3666,10 @@ export type Database = {
     }
     Functions: {
       can_write: { Args: { _module: string }; Returns: boolean }
+      estimate_version_is_locked: {
+        Args: { _version_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
