@@ -103,7 +103,7 @@ function BidWorkspace() {
       if (status === "APPROVED") { patch["approved_at"] = new Date().toISOString(); patch["approved_by"] = session?.userId ?? null; patch["locked_at"] = new Date().toISOString(); }
       if (status === "SENT") patch["sent_at"] = new Date().toISOString();
       if (status === "ACCEPTED") patch["accepted_at"] = new Date().toISOString();
-      const { error } = await supabase.from("estimate_versions").update(patch).eq("id", version.id);
+      const { error } = await supabase.from("estimate_versions").update(patch as never).eq("id", version.id);
       if (error) throw error;
     },
     onSuccess: refresh,
@@ -258,7 +258,7 @@ function BidWorkspace() {
         duration: Number(lineForm.duration) || 1,
         burden_factor: (Number(lineForm.burden_factor) || 0) / 100,
         allowance_amount: Number(lineForm.allowance_amount) || 0,
-        rate_snapshot: snapshot,
+        rate_snapshot: snapshot as never,
         notes: lineForm.notes || null,
         sort_order: (detail?.lines.filter((l) => l.scope_id === scopeId).length ?? 0) + 1,
       });
@@ -287,7 +287,7 @@ function BidWorkspace() {
 
   const updateScope = useMutation({
     mutationFn: async ({ scopeId, patch }: { scopeId: string; patch: Record<string, unknown> }) => {
-      const { error } = await supabase.from("estimate_scopes").update(patch).eq("id", scopeId);
+      const { error } = await supabase.from("estimate_scopes").update(patch as never).eq("id", scopeId);
       if (error) throw error;
     },
     onSuccess: refresh,
@@ -295,7 +295,7 @@ function BidWorkspace() {
 
   const [factorForm, setFactorForm] = useState({ factor_id: "", name: "", factor_type: "PERCENTAGE", value: "0", calculation_mode: "ADDITIVE", applies_to: "PROJECT" });
   const addFactor = useMutation({
-    mutationFn: async (target: { scopeId?: string; lineId?: string }) => {
+    mutationFn: async (target: { scopeId?: string | undefined; lineId?: string | undefined }) => {
       if (!version) return;
       const preset = (catalog?.factors ?? []).find((f) => f.id === factorForm.factor_id);
       const { error } = await supabase.from("estimate_factor_applications").insert({
