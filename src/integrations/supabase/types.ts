@@ -754,6 +754,41 @@ export type Database = {
           },
         ]
       }
+      company_settings: {
+        Row: {
+          created_at: string
+          id: string
+          setting_key: string
+          setting_value: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          setting_key: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          setting_key?: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address: string | null
@@ -841,6 +876,36 @@ export type Database = {
           },
         ]
       }
+      cost_categories: {
+        Row: {
+          cost_group: string
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          cost_group?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          cost_group?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number
@@ -897,6 +962,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      factors: {
+        Row: {
+          applies_to: string[]
+          calculation_mode: string
+          created_at: string
+          default_enabled: boolean
+          default_value: number
+          description: string | null
+          factor_type: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          applies_to?: string[]
+          calculation_mode?: string
+          created_at?: string
+          default_enabled?: boolean
+          default_value?: number
+          description?: string | null
+          factor_type?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          applies_to?: string[]
+          calculation_mode?: string
+          created_at?: string
+          default_enabled?: boolean
+          default_value?: number
+          description?: string | null
+          factor_type?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       files: {
         Row: {
@@ -1406,6 +1516,158 @@ export type Database = {
           },
         ]
       }
+      material_classes: {
+        Row: {
+          created_at: string
+          default_unit_code: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          default_unit_code?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          default_unit_code?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      materials: {
+        Row: {
+          created_at: string
+          default_unit_code: string
+          default_unit_cost: number
+          default_waste_factor: number
+          description: string | null
+          id: string
+          is_active: boolean
+          legacy_inventory_item_id: string | null
+          manufacturer: string | null
+          material_class_id: string | null
+          name: string
+          notes: string | null
+          preferred_vendor_id: string | null
+          quantity_on_hand: number
+          sku: string | null
+          stock_location_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          default_unit_code?: string
+          default_unit_cost?: number
+          default_waste_factor?: number
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          legacy_inventory_item_id?: string | null
+          manufacturer?: string | null
+          material_class_id?: string | null
+          name: string
+          notes?: string | null
+          preferred_vendor_id?: string | null
+          quantity_on_hand?: number
+          sku?: string | null
+          stock_location_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          default_unit_code?: string
+          default_unit_cost?: number
+          default_waste_factor?: number
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          legacy_inventory_item_id?: string | null
+          manufacturer?: string | null
+          material_class_id?: string | null
+          name?: string
+          notes?: string | null
+          preferred_vendor_id?: string | null
+          quantity_on_hand?: number
+          sku?: string | null
+          stock_location_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "materials_legacy_inventory_item_id_fkey"
+            columns: ["legacy_inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_material_class_id_fkey"
+            columns: ["material_class_id"]
+            isOneToOne: false
+            referencedRelation: "material_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_preferred_vendor_id_fkey"
+            columns: ["preferred_vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_stock_location_id_fkey"
+            columns: ["stock_location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      measurement_units: {
+        Row: {
+          abbreviation: string
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          unit_family: string
+        }
+        Insert: {
+          abbreviation: string
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          unit_family?: string
+        }
+        Update: {
+          abbreviation?: string
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          unit_family?: string
+        }
+        Relationships: []
+      }
       media: {
         Row: {
           alt_text: string | null
@@ -1515,6 +1777,7 @@ export type Database = {
           probability: number
           project_types: Database["public"]["Enums"]["project_type"][]
           property_address: string | null
+          property_id: string | null
           proposal_sent_at: string | null
           relationship_id: string | null
           stage: Database["public"]["Enums"]["opportunity_stage"]
@@ -1543,6 +1806,7 @@ export type Database = {
           probability?: number
           project_types?: Database["public"]["Enums"]["project_type"][]
           property_address?: string | null
+          property_id?: string | null
           proposal_sent_at?: string | null
           relationship_id?: string | null
           stage?: Database["public"]["Enums"]["opportunity_stage"]
@@ -1571,6 +1835,7 @@ export type Database = {
           probability?: number
           project_types?: Database["public"]["Enums"]["project_type"][]
           property_address?: string | null
+          property_id?: string | null
           proposal_sent_at?: string | null
           relationship_id?: string | null
           stage?: Database["public"]["Enums"]["opportunity_stage"]
@@ -1604,6 +1869,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opportunities_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
             referencedColumns: ["id"]
           },
           {
@@ -1984,6 +2256,7 @@ export type Database = {
           project_code: string
           project_manager_id: string | null
           property_address: string | null
+          property_id: string | null
           relationship_id: string | null
           sales_rep_id: string | null
           start_date: string | null
@@ -2010,6 +2283,7 @@ export type Database = {
           project_code: string
           project_manager_id?: string | null
           property_address?: string | null
+          property_id?: string | null
           relationship_id?: string | null
           sales_rep_id?: string | null
           start_date?: string | null
@@ -2036,6 +2310,7 @@ export type Database = {
           project_code?: string
           project_manager_id?: string | null
           property_address?: string | null
+          property_id?: string | null
           relationship_id?: string | null
           sales_rep_id?: string | null
           start_date?: string | null
@@ -2073,6 +2348,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "projects_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "projects_relationship_id_fkey"
             columns: ["relationship_id"]
             isOneToOne: false
@@ -2084,6 +2366,95 @@ export type Database = {
             columns: ["sales_rep_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      properties: {
+        Row: {
+          access_notes: string | null
+          address: string
+          city: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          is_archived: boolean
+          lot_size_sqft: number | null
+          name: string | null
+          notes: string | null
+          owner_company_id: string | null
+          owner_contact_id: string | null
+          postal_code: string | null
+          primary_contact_id: string | null
+          property_type: string
+          state: string | null
+          updated_at: string
+        }
+        Insert: {
+          access_notes?: string | null
+          address: string
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_archived?: boolean
+          lot_size_sqft?: number | null
+          name?: string | null
+          notes?: string | null
+          owner_company_id?: string | null
+          owner_contact_id?: string | null
+          postal_code?: string | null
+          primary_contact_id?: string | null
+          property_type?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Update: {
+          access_notes?: string | null
+          address?: string
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_archived?: boolean
+          lot_size_sqft?: number | null
+          name?: string | null
+          notes?: string | null
+          owner_company_id?: string | null
+          owner_contact_id?: string | null
+          postal_code?: string | null
+          primary_contact_id?: string | null
+          property_type?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "properties_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_owner_company_id_fkey"
+            columns: ["owner_company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_owner_contact_id_fkey"
+            columns: ["owner_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_primary_contact_id_fkey"
+            columns: ["primary_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
         ]
@@ -2393,6 +2764,151 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      vendor_material_rates: {
+        Row: {
+          cost_per_unit: number
+          created_at: string
+          created_by: string | null
+          effective_date: string
+          expiration_date: string | null
+          id: string
+          is_current: boolean
+          material_id: string
+          notes: string | null
+          unit_code: string
+          vendor_id: string
+        }
+        Insert: {
+          cost_per_unit: number
+          created_at?: string
+          created_by?: string | null
+          effective_date?: string
+          expiration_date?: string | null
+          id?: string
+          is_current?: boolean
+          material_id: string
+          notes?: string | null
+          unit_code: string
+          vendor_id: string
+        }
+        Update: {
+          cost_per_unit?: number
+          created_at?: string
+          created_by?: string | null
+          effective_date?: string
+          expiration_date?: string | null
+          id?: string
+          is_current?: boolean
+          material_id?: string
+          notes?: string | null
+          unit_code?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_material_rates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_material_rates_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_material_rates_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendors: {
+        Row: {
+          address: string | null
+          city: string | null
+          company_id: string | null
+          created_at: string
+          email: string | null
+          id: string
+          is_active: boolean
+          is_preferred: boolean
+          lead_time_days: number | null
+          legacy_supplier_id: string | null
+          material_categories: string[]
+          name: string
+          notes: string | null
+          payment_terms: string | null
+          phone: string | null
+          postal_code: string | null
+          state: string | null
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          company_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          is_preferred?: boolean
+          lead_time_days?: number | null
+          legacy_supplier_id?: string | null
+          material_categories?: string[]
+          name: string
+          notes?: string | null
+          payment_terms?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          company_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          is_preferred?: boolean
+          lead_time_days?: number | null
+          legacy_supplier_id?: string | null
+          material_categories?: string[]
+          name?: string
+          notes?: string | null
+          payment_terms?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendors_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendors_legacy_supplier_id_fkey"
+            columns: ["legacy_supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       visualizations: {
         Row: {
