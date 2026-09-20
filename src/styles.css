@@ -329,7 +329,7 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
   .no-print { display: none !important; }
   body:has(.proposal-sheet) aside,
   body:has(.proposal-sheet) nav,
-  body:has(.proposal-sheet) header { display: none !important; }
+  body:has(.proposal-sheet) header:not(.proposal-header) { display: none !important; }
   .proposal-sheet {
     position: absolute;
     inset: 0;
