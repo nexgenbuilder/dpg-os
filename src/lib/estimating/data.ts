@@ -58,6 +58,8 @@ export type EstimateVersionRow = {
   notes: string | null;
   locked_at: string | null;
   created_at: string;
+  /** Frozen customer-facing branding captured at approval; null until approved. */
+  proposal_branding: Record<string, unknown> | null;
 };
 
 export function useEstimate(estimateId: string) {

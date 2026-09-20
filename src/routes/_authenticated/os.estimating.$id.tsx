@@ -21,6 +21,7 @@ import {
 } from "@/lib/estimating/types";
 import { OsCard, OsEmpty, OsPageHeader, OsPill } from "@/components/os/os-ui";
 import { OsButton, OsDialog, OsInput, OsSelect, OsTextarea } from "@/components/os/os-form";
+import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
   head: () => ({ meta: [{ title: "Bid development — DPG OS" }, { name: "robots", content: "noindex" }] }),
@@ -107,7 +108,13 @@ function BidWorkspace() {
       if (status === "APPROVED" && (result.sellingPrice <= 0 || !Number.isFinite(result.sellingPrice))) throw new Error("Approval requires a positive selling price.");
       const patch: Record<string, unknown> = { status };
       if (!locked) Object.assign(patch, { selling_price: result.sellingPrice, projected_cost: result.projectedCost, projected_profit: result.projectedProfit, projected_margin: result.marginPercent, projected_markup: result.markupPercent });
-      if (status === "APPROVED") { patch["approved_at"] = new Date().toISOString(); patch["approved_by"] = session?.userId ?? null; patch["locked_at"] = new Date().toISOString(); }
+      if (status === "APPROVED") {
+        patch["approved_at"] = new Date().toISOString();
+        patch["approved_by"] = session?.userId ?? null;
+        patch["locked_at"] = new Date().toISOString();
+        // Freeze the customer-facing branding so reprints match what the customer received.
+        patch["proposal_branding"] = (catalog?.branding ?? {}) as Record<string, unknown>;
+      }
       if (status === "SENT") patch["sent_at"] = new Date().toISOString();
       if (status === "ACCEPTED") patch["accepted_at"] = new Date().toISOString();
       const { error } = await supabase.from("estimate_versions").update(patch as never).eq("id", version.id);
