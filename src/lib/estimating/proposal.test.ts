@@ -134,6 +134,40 @@ describe("proposal engine", () => {
     expect(proposal.branding.companyName).toBe("DPG Outdoor Living");
   });
 
+  it("uses a frozen branding snapshot exactly as captured at approval", () => {
+    const frozen: ProposalMeta = {
+      ...meta,
+      branding: {
+        company_name: "DPG Outdoor Living",
+        license_number: "CSLB #123456",
+        phone: "(925) 555-0100",
+        email: "hello@dpgoutdoorliving.com",
+        website: "dpgoutdoorliving.com",
+        address: "123 Main Street, Danville, CA",
+        terms: "Terms as of approval.",
+        payment_terms: "50% deposit.",
+        validity_days: 45,
+      },
+    };
+    const proposal = buildProposal(input, frozen);
+    expect(proposal.branding).toEqual({
+      companyName: "DPG Outdoor Living",
+      license: "CSLB #123456",
+      phone: "(925) 555-0100",
+      email: "hello@dpgoutdoorliving.com",
+      website: "dpgoutdoorliving.com",
+      address: "123 Main Street, Danville, CA",
+      terms: "Terms as of approval.",
+      paymentTerms: "50% deposit.",
+      validityDays: 45,
+    });
+    // The snapshot must never carry internal economics onto the document.
+    const serialised = JSON.stringify(proposal.branding);
+    for (const forbidden of ["margin", "markup", "cost"]) {
+      expect(serialised.toLowerCase()).not.toContain(forbidden);
+    }
+  });
+
   it("preserves the exact quote with multiple base scopes, a flat factor and a selected alternate", () => {
     const quote = structuredClone(input);
     quote.scopes.push({ ...quote.scopes[0]!, id: "base2", lines: [line({ quantity: 1, unitCost: 3333.33 })] });
