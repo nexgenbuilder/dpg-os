@@ -1,3 +1,6 @@
+import { OsTable } from "@/components/os/os-form";
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -18,7 +21,9 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/opportunities/")({
-  head: () => ({ meta: [{ title: "Opportunities — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Opportunities — DPG OS" }, { name: "robots", content: "noindex" }],
+  }),
   component: OpportunitiesPage,
 });
 
@@ -53,9 +58,9 @@ export function useOpportunities() {
       const orgs = new Map((companies.data ?? []).map((c) => [c.id, c.name]));
       return (opps.data ?? []).map((o) => ({
         ...o,
-        rep: o.assigned_to ? reps.get(o.assigned_to) ?? null : null,
-        contactName: o.contact_id ? people.get(o.contact_id) ?? null : null,
-        companyName: o.company_id ? orgs.get(o.company_id) ?? null : null,
+        rep: o.assigned_to ? (reps.get(o.assigned_to) ?? null) : null,
+        contactName: o.contact_id ? (people.get(o.contact_id) ?? null) : null,
+        companyName: o.company_id ? (orgs.get(o.company_id) ?? null) : null,
       }));
     },
   });
@@ -139,7 +144,10 @@ function OpportunitiesPage() {
             const cards = scoped.filter((o) => o.stage === stage);
             const total = cards.reduce((s, o) => s + Number(o.estimated_value ?? 0), 0);
             return (
-              <div key={stage} className="rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] p-3">
+              <div
+                key={stage}
+                className="rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] p-3"
+              >
                 <div className="mb-3 flex items-baseline justify-between">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     {labelize(stage)}
@@ -165,6 +173,9 @@ function OpportunitiesPage() {
                       <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                         {o.rep ?? "Unassigned"} · {o.probability}%
                       </p>
+                      <span className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-xs font-medium text-foreground">
+                        Open opportunity →
+                      </span>
                     </Link>
                   ))}
                   {cards.length === 0 ? (
@@ -179,43 +190,43 @@ function OpportunitiesPage() {
 
       {!isLoading && view === "table" ? (
         <OsCard className="overflow-x-auto p-0">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr className="border-b border-[var(--os-border)] text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                <th className="px-4 py-3">Deal</th>
-                <th className="px-4 py-3">Stage</th>
-                <th className="px-4 py-3">Value</th>
-                <th className="px-4 py-3">Prob.</th>
-                <th className="px-4 py-3">Owner</th>
-                <th className="px-4 py-3">Close</th>
+          <OsTable head={["Deal", "Stage", "Value", "Prob.", "Owner", "Close", "Actions"]}>
+            {scoped.map((o) => (
+              <tr key={o.id} className="border-b border-[var(--os-border)] last:border-0">
+                <td className="px-4 py-3">
+                  <Link
+                    to="/os/opportunities/$id"
+                    params={{ id: o.id }}
+                    className="font-medium text-foreground hover:text-accent"
+                  >
+                    {o.name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {o.opportunity_code} · {o.companyName ?? o.contactName ?? "—"}
+                  </p>
+                </td>
+                <td className="px-4 py-3">
+                  <OsPill label={labelize(o.stage)} tone={stageTone(o.stage)} />
+                </td>
+                <td className="px-4 py-3 text-foreground">
+                  {money(Number(o.estimated_value ?? 0))}
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{o.probability}%</td>
+                <td className="px-4 py-3 text-muted-foreground">{o.rep ?? "Unassigned"}</td>
+                <td className="px-4 py-3 text-muted-foreground">
+                  {shortDate(o.expected_close_date)}
+                </td>
+                <td className="os-actions-cell">
+                  <OsActions>
+                    <OsActionLink to="/os/opportunities/$id" params={{ id: o.id }}>
+                      Open opportunity
+                    </OsActionLink>
+                    <OsEditRecordButton table="opportunities" id={o.id} label="Edit" />
+                  </OsActions>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {scoped.map((o) => (
-                <tr key={o.id} className="border-b border-[var(--os-border)] last:border-0">
-                  <td className="px-4 py-3">
-                    <Link
-                      to="/os/opportunities/$id"
-                      params={{ id: o.id }}
-                      className="font-medium text-foreground hover:text-accent"
-                    >
-                      {o.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {o.opportunity_code} · {o.companyName ?? o.contactName ?? "—"}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <OsPill label={labelize(o.stage)} tone={stageTone(o.stage)} />
-                  </td>
-                  <td className="px-4 py-3 text-foreground">{money(Number(o.estimated_value ?? 0))}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{o.probability}%</td>
-                  <td className="px-4 py-3 text-muted-foreground">{o.rep ?? "Unassigned"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{shortDate(o.expected_close_date)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </OsTable>
         </OsCard>
       ) : null}
 
@@ -231,7 +242,10 @@ function OpportunitiesPage() {
                 0,
               );
               return (
-                <div key={stage} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--os-border)] pb-2 last:border-0">
+                <div
+                  key={stage}
+                  className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--os-border)] pb-2 last:border-0"
+                >
                   <p className="text-sm text-foreground">{labelize(stage)}</p>
                   <p className="text-xs text-muted-foreground">
                     {cards.length} deals · {money(total)} pipeline ·{" "}
@@ -242,12 +256,11 @@ function OpportunitiesPage() {
             })}
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            Weighted forecast multiplies each deal value by its stage probability. Every figure comes from
-            stored records, not page calculations.
+            Weighted forecast multiplies each deal value by its stage probability. Every figure
+            comes from stored records, not page calculations.
           </p>
         </OsCard>
       ) : null}
     </>
   );
 }
-

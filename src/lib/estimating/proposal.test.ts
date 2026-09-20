@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { buildProposal, type ProposalMeta } from "./proposal";
+import {
+  buildProposal,
+  proposalLogoUrl,
+  snapshotProposalBranding,
+  type ProposalMeta,
+} from "./proposal";
 import { calcEstimate } from "./calc";
 import type { EstimateInput } from "./types";
 
@@ -26,7 +31,16 @@ function line(over: Partial<EstimateInput["scopes"][number]["lines"][number]> = 
 
 const input: EstimateInput = {
   sellingPrice: 140000,
-  projectFactors: [{ id: "f1", name: "Overhead", factorType: "PERCENTAGE", value: 10, calculationMode: "ADDITIVE", appliesTo: "PROJECT" }],
+  projectFactors: [
+    {
+      id: "f1",
+      name: "Overhead",
+      factorType: "PERCENTAGE",
+      value: 10,
+      calculationMode: "ADDITIVE",
+      appliesTo: "PROJECT",
+    },
+  ],
   includedOptionalScopeIds: ["opt"],
   scopes: [
     {
@@ -47,7 +61,14 @@ const input: EstimateInput = {
       executionMethod: "HYBRID",
       commercialClass: "OPTIONAL",
       factors: [],
-      lines: [line({ id: "o1", lineType: "ALLOWANCE", allowanceAmount: 12000, description: "Appliance allowance" })],
+      lines: [
+        line({
+          id: "o1",
+          lineType: "ALLOWANCE",
+          allowanceAmount: 12000,
+          description: "Appliance allowance",
+        }),
+      ],
     },
     {
       id: "alt",
@@ -104,7 +125,10 @@ describe("proposal engine", () => {
 
   it("totals base plus only the options selected into this presentation", () => {
     const proposal = buildProposal(input, meta);
-    expect(proposal.totalPresentedPrice).toBeCloseTo(proposal.baseContractPrice + proposal.options[0]!.price, 2);
+    expect(proposal.totalPresentedPrice).toBeCloseTo(
+      proposal.baseContractPrice + proposal.options[0]!.price,
+      2,
+    );
 
     const noOptions = buildProposal({ ...input, includedOptionalScopeIds: [] }, meta);
     expect(noOptions.totalPresentedPrice).toBeCloseTo(noOptions.baseContractPrice, 2);
@@ -118,12 +142,24 @@ describe("proposal engine", () => {
 
   it("carries allowances with their original amounts", () => {
     const proposal = buildProposal(input, meta);
-    expect(proposal.allowances).toEqual([{ scopeName: "Outdoor kitchen", description: "Appliance allowance", amount: 12000 }]);
+    expect(proposal.allowances).toEqual([
+      { scopeName: "Outdoor kitchen", description: "Appliance allowance", amount: 12000 },
+    ]);
   });
 
   it("leaks no internal cost information", () => {
     const serialised = JSON.stringify(buildProposal(input, meta));
-    for (const forbidden of ["projectedCost", "markupPercent", "marginPercent", "dpgCost", "unitCost", "wasteFactor", "burdenFactor", "responsibility", "Overhead"]) {
+    for (const forbidden of [
+      "projectedCost",
+      "markupPercent",
+      "marginPercent",
+      "dpgCost",
+      "unitCost",
+      "wasteFactor",
+      "burdenFactor",
+      "responsibility",
+      "Overhead",
+    ]) {
       expect(serialised).not.toContain(forbidden);
     }
   });
@@ -170,23 +206,84 @@ describe("proposal engine", () => {
 
   it("preserves the exact quote with multiple base scopes, a flat factor and a selected alternate", () => {
     const quote = structuredClone(input);
-    quote.scopes.push({ ...quote.scopes[0]!, id: "base2", lines: [line({ quantity: 1, unitCost: 3333.33 })] });
-    quote.projectFactors.push({ id: "permit", name: "Permit", factorType: "FLAT", value: 2500, calculationMode: "ADDITIVE", appliesTo: "PROJECT" });
+    quote.scopes.push({
+      ...quote.scopes[0]!,
+      id: "base2",
+      lines: [line({ quantity: 1, unitCost: 3333.33 })],
+    });
+    quote.projectFactors.push({
+      id: "permit",
+      name: "Permit",
+      factorType: "FLAT",
+      value: 2500,
+      calculationMode: "ADDITIVE",
+      appliesTo: "PROJECT",
+    });
     quote.includedOptionalScopeIds = ["opt", "alt"];
     quote.sellingPrice = 200000.01;
     const proposal = buildProposal(quote, meta);
     expect(proposal.totalPresentedPrice).toBe(200000.01);
-    expect(proposal.baseScopes.reduce((sum, scope) => sum + scope.price, 0)).toBeCloseTo(proposal.baseContractPrice, 2);
-    expect(proposal.baseContractPrice + proposal.options[0]!.price + proposal.alternates[0]!.price).toBeCloseTo(200000.01, 2);
+    expect(proposal.baseScopes.reduce((sum, scope) => sum + scope.price, 0)).toBeCloseTo(
+      proposal.baseContractPrice,
+      2,
+    );
+    expect(
+      proposal.baseContractPrice + proposal.options[0]!.price + proposal.alternates[0]!.price,
+    ).toBeCloseTo(200000.01, 2);
   });
 
   it("does not charge the flat project factor again on an unselected option", () => {
     const quote = structuredClone(input);
     quote.includedOptionalScopeIds = [];
-    quote.projectFactors = [{ id: "permit", name: "Permit", factorType: "FLAT", value: 10000, calculationMode: "ADDITIVE", appliesTo: "PROJECT" }];
+    quote.projectFactors = [
+      {
+        id: "permit",
+        name: "Permit",
+        factorType: "FLAT",
+        value: 10000,
+        calculationMode: "ADDITIVE",
+        appliesTo: "PROJECT",
+      },
+    ];
     quote.sellingPrice = 180000;
     const proposal = buildProposal(quote, meta);
     expect(proposal.baseContractPrice).toBe(180000);
     expect(proposal.options[0]!.price).toBe(24000);
+  });
+});
+
+describe("proposal branding snapshots", () => {
+  it("captures resolved values and logo without copying internal settings", () => {
+    const settings = {
+      company_name: "Original DPG",
+      logo_url: "https://example.com/original.png",
+      phone: "555-0100",
+      internal_margin: 40,
+    };
+    const captured = snapshotProposalBranding(settings, "/default.png");
+    settings.company_name = "Changed DPG";
+    settings.logo_url = "https://example.com/new.png";
+    const proposal = buildProposal(input, { ...meta, branding: captured });
+    expect(proposal.branding.companyName).toBe("Original DPG");
+    expect(proposal.branding.logoUrl).toBe("https://example.com/original.png");
+    expect(captured).not.toHaveProperty("internal_margin");
+    expect(captured["validity_days"]).toBe(30);
+  });
+  it("freezes the default asset URL and rejects unsafe logo sources", () => {
+    expect(snapshotProposalBranding({}, "/assets/dpg.png")["logo_url"]).toBe("/assets/dpg.png");
+    for (const url of [
+      "javascript:alert(1)",
+      "data:image/svg+xml,bad",
+      "//example.com/logo.png",
+      "/\\example.com/logo.png",
+      "http://example.com/logo.png",
+    ])
+      expect(proposalLogoUrl(url)).toBeUndefined();
+    expect(proposalLogoUrl("https://example.com/logo.png")).toBe("https://example.com/logo.png");
+  });
+  it("keeps invalid validity periods out of a proposal", () => {
+    expect(
+      buildProposal(input, { ...meta, branding: { validity_days: -7 } }).branding.validityDays,
+    ).toBe(30);
   });
 });

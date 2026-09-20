@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChartNoAxesCombined,
+  HardHat,
+  Receipt,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -14,6 +21,8 @@ import {
   OsPageHeader,
   OsSectionTitle,
 } from "@/components/os/os-ui";
+import heroImage from "@/assets/dpg-hero.jpg";
+import { OsActionLink } from "@/components/os/os-actions";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
 
 export const Route = createFileRoute("/_authenticated/os/")({
@@ -190,18 +199,32 @@ function OwnerCommandCenter() {
 
   return (
     <>
-      <OsPageHeader
-        title={`${greeting()}, ${firstName}.`}
-        subtitle="Start with what needs your attention."
-        actions={
-          <Link
+      <section
+        className="os-home-hero mb-6 overflow-hidden rounded-2xl border border-[var(--os-border)]"
+        style={{
+          backgroundImage: `linear-gradient(90deg, #101010f5 0%, #101010b0 55%, #10101055 100%), url(${heroImage})`,
+        }}
+      >
+        <div className="flex min-h-48 flex-wrap items-end justify-between gap-5 p-6 sm:p-8">
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-orange-300">
+              DPG Outdoor Living · Your workspace
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              {greeting()}, {firstName}.
+            </h1>
+            <p className="mt-3 text-sm text-zinc-200">
+              Your projects, priorities, and next steps in one place.
+            </p>
+          </div>
+          <OsActionLink
             to="/os/tasks"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground"
+            className="border-accent bg-accent text-accent-foreground hover:text-accent-foreground"
           >
-            Open tasks <ArrowRight className="h-4 w-4" />
-          </Link>
-        }
-      />
+            Open tasks
+          </OsActionLink>
+        </div>
+      </section>
       {error ? (
         <OsCard>
           <p role="alert" className="text-sm text-destructive">
@@ -224,16 +247,26 @@ function OwnerCommandCenter() {
               label="Sales pipeline"
               value={money(data.activePipeline)}
               hint="Open opportunities"
+              icon={<ChartNoAxesCombined className="h-5 w-5" />}
+              action={<OsActionLink to="/os/opportunities">View pipeline</OsActionLink>}
             />
             <OsMetric
               label="Active projects"
               value={String(data.activeProjects.length)}
               hint="In planning or underway"
+              icon={<HardHat className="h-5 w-5" />}
+              action={<OsActionLink to="/os/projects">View projects</OsActionLink>}
             />
             <OsMetric
               label="Outstanding invoices"
               value={money(data.outstanding)}
               hint={`${data.overdue.length} overdue`}
+              icon={<Receipt className="h-5 w-5" />}
+              action={
+                <OsActionLink to="/os/financials" search={{ view: "invoices" }}>
+                  View invoices
+                </OsActionLink>
+              }
             />
           </div>
 
@@ -357,13 +390,12 @@ function OwnerCommandCenter() {
                 <ul className="divide-y divide-[var(--os-border)]">
                   {data.activeProjects.slice(0, 5).map((project) => (
                     <li key={project.id} className="py-3 first:pt-0">
-                      <Link
-                        to="/os/projects/$id"
-                        params={{ id: project.id }}
-                        className="text-sm font-medium text-foreground hover:text-accent"
-                      >
-                        {project.name}
-                      </Link>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium">{project.name}</p>
+                        <OsActionLink to="/os/projects/$id" params={{ id: project.id }}>
+                          Open project
+                        </OsActionLink>
+                      </div>
                       <div className="mb-2 mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
                         <span>{project.current_phase ?? labelize(project.status)}</span>
                         <span>{project.progress}%</span>

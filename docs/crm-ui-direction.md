@@ -49,3 +49,9 @@ Verification for this pass:
 - The live authenticated visual walkthrough is still open: the browser policy blocked the earlier local preview, so no screenshot or live UI behavior is represented as verified. Review the expandable navigation, dialogs, mobile drawer, owner priorities, estimator workspace, and estimate filters in the normal authenticated preview before release.
 
 The Sprint 15 acceptance checkpoint and outstanding proposal/PDF work remain described in [sprint-15-checkpoint.md](sprint-15-checkpoint.md).
+
+## Reference-based clarity refresh
+
+The follow-up implementation adopts the supplied reference's organized cards and visible controls while preserving DPG's charcoal/orange identity. It adds explicit record actions, responsive record tables, editable catalogs, reversible archiving, scope controls, confirmation dialogs, and clearer proposal/version entry points. It also incorporates and reviews Ricardo's subsequent Lovable Sprint 16 changes.
+
+See [crm-ui-clarity-checkpoint.md](crm-ui-clarity-checkpoint.md) for the current implementation, verified checks, and remaining live acceptance. This follow-up uses a new branch and PR because PR #1 has been merged.

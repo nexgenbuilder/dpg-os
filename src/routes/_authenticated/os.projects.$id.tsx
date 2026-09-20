@@ -1,3 +1,7 @@
+import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
+import { OsFinancialRecordButton } from "@/components/os/os-financial-record";
+import { OsTable } from "@/components/os/os-form";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -53,7 +57,12 @@ function ProjectDetail() {
         supabase.from("invoices").select("*").eq("project_id", id).order("issue_date"),
         supabase.from("payments").select("*").eq("project_id", id).order("payment_date"),
         supabase.from("expenses").select("*").eq("project_id", id).order("expense_date"),
-        supabase.from("tasks").select("*").eq("related_type", "project").eq("related_id", id).order("due_at"),
+        supabase
+          .from("tasks")
+          .select("*")
+          .eq("related_type", "project")
+          .eq("related_id", id)
+          .order("due_at"),
         supabase
           .from("activities")
           .select("*")
@@ -63,7 +72,9 @@ function ProjectDetail() {
         supabase.from("project_material_requirements").select("*").eq("project_id", id),
         supabase.from("project_inventory_allocations").select("*").eq("project_id", id),
         supabase.from("profiles").select("id, full_name"),
-        supabase.from("inventory_items").select("id, sku, name, unit, quantity_on_hand, quantity_allocated"),
+        supabase
+          .from("inventory_items")
+          .select("id, sku, name, unit, quantity_on_hand, quantity_allocated"),
       ]);
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       const itemMap = new Map((items.data ?? []).map((i) => [i.id, i]));
@@ -79,7 +90,11 @@ function ProjectDetail() {
         contactName = c ? `${c.first_name} ${c.last_name}` : null;
       }
       if (record?.company_id) {
-        const { data: c } = await supabase.from("companies").select("name").eq("id", record.company_id).maybeSingle();
+        const { data: c } = await supabase
+          .from("companies")
+          .select("name")
+          .eq("id", record.company_id)
+          .maybeSingle();
         companyName = c?.name ?? null;
       }
       return {
@@ -95,8 +110,8 @@ function ProjectDetail() {
         requirements: requirements.data ?? [],
         allocations: allocations.data ?? [],
         itemMap,
-        pm: record?.project_manager_id ? names.get(record.project_manager_id) ?? null : null,
-        rep: record?.sales_rep_id ? names.get(record.sales_rep_id) ?? null : null,
+        pm: record?.project_manager_id ? (names.get(record.project_manager_id) ?? null) : null,
+        rep: record?.sales_rep_id ? (names.get(record.sales_rep_id) ?? null) : null,
         contactName,
         companyName,
       };
@@ -125,7 +140,9 @@ function ProjectDetail() {
     const alloc = (data?.allocations ?? []).find((a) => a.item_id === r.item_id);
     const item = r.item_id ? data?.itemMap.get(r.item_id) : undefined;
     const allocated = Number(alloc?.quantity_allocated ?? 0);
-    const available = item ? Number(item.quantity_on_hand ?? 0) - Number(item.quantity_allocated ?? 0) : 0;
+    const available = item
+      ? Number(item.quantity_on_hand ?? 0) - Number(item.quantity_allocated ?? 0)
+      : 0;
     const shortage = Math.max(0, Number(r.quantity_required ?? 0) - allocated);
     return {
       id: r.id,
@@ -152,12 +169,19 @@ function ProjectDetail() {
         eyebrow={`${p.project_code} · ${p.lead_source ?? "Direct"}`}
         title={p.name}
         subtitle={[data?.companyName, data?.contactName, p.city].filter(Boolean).join(" · ")}
-        actions={<OsPill label={labelize(p.status)} tone={statusTone(p.status)} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OsEditRecordButton table="projects" id={p.id} />
+            <OsPill label={labelize(p.status)} tone={statusTone(p.status)} />
+          </div>
+        }
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OsCard className="p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Progress</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Progress
+          </p>
           <p className="display mt-2 text-2xl leading-none text-accent">{p.progress}%</p>
           <div className="mt-3">
             <OsBar value={Number(p.progress ?? 0)} max={100} />
@@ -167,21 +191,32 @@ function ProjectDetail() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Current contract
           </p>
-          <p className="display mt-2 text-2xl leading-none text-foreground">{money(currentContract)}</p>
+          <p className="display mt-2 text-2xl leading-none text-foreground">
+            {money(currentContract)}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {money(Number(p.contract_value ?? 0))} original + {money(approvedCo)} change orders
           </p>
+          <OsActionButton action="open" className="mt-3" onClick={() => setTab("financials")}>
+            View contract details
+          </OsActionButton>
         </OsCard>
         <OsCard className="p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Collected</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Collected
+          </p>
           <p className="display mt-2 text-2xl leading-none text-foreground">{money(collected)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{money(invoiced - collected)} outstanding</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {money(invoiced - collected)} outstanding
+          </p>
         </OsCard>
         <OsCard className="p-4">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Projected gross profit
           </p>
-          <p className="display mt-2 text-2xl leading-none text-foreground">{money(projectedProfit)}</p>
+          <p className="display mt-2 text-2xl leading-none text-foreground">
+            {money(projectedProfit)}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">{margin}% margin</p>
         </OsCard>
       </div>
@@ -232,13 +267,13 @@ function ProjectDetail() {
                   label="Originating opportunity"
                   value={
                     p.opportunity_id ? (
-                      <Link
+                      <OsActionLink
                         to="/os/opportunities/$id"
                         params={{ id: p.opportunity_id }}
                         className="text-accent hover:underline"
                       >
-                        View the deal
-                      </Link>
+                        Open opportunity
+                      </OsActionLink>
                     ) : (
                       "Created manually"
                     )
@@ -295,36 +330,38 @@ function ProjectDetail() {
 
       {tab === "materials" ? (
         <OsCard className="overflow-x-auto p-0">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b border-[var(--os-border)] text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                <th className="px-4 py-3">Material</th>
-                <th className="px-4 py-3 text-right">Required</th>
-                <th className="px-4 py-3 text-right">Available</th>
-                <th className="px-4 py-3 text-right">Allocated</th>
-                <th className="px-4 py-3 text-right">Consumed</th>
-                <th className="px-4 py-3 text-right">Shortage</th>
+          <OsTable
+            head={["Material", "Required", "Available", "Allocated", "Consumed", "Shortage"]}
+          >
+            {materialRows.map((m) => (
+              <tr key={m.id} className="border-b border-[var(--os-border)] last:border-0">
+                <td className="px-4 py-3 text-foreground">
+                  {m.name}
+                  <span className="ml-2 text-xs text-muted-foreground">{m.unit}</span>
+                </td>
+                <td className="px-4 py-3 text-right text-foreground">
+                  {m.required.toLocaleString()}
+                </td>
+                <td className="px-4 py-3 text-right text-muted-foreground">
+                  {m.available.toLocaleString()}
+                </td>
+                <td className="px-4 py-3 text-right text-muted-foreground">
+                  {m.allocated.toLocaleString()}
+                </td>
+                <td className="px-4 py-3 text-right text-muted-foreground">
+                  {m.consumed.toLocaleString()}
+                </td>
+                <td
+                  className={`px-4 py-3 text-right ${m.shortage > 0 ? "text-accent" : "text-muted-foreground"}`}
+                >
+                  {m.shortage.toLocaleString()}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {materialRows.map((m) => (
-                <tr key={m.id} className="border-b border-[var(--os-border)] last:border-0">
-                  <td className="px-4 py-3 text-foreground">
-                    {m.name}
-                    <span className="ml-2 text-xs text-muted-foreground">{m.unit}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right text-foreground">{m.required.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{m.available.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{m.allocated.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{m.consumed.toLocaleString()}</td>
-                  <td className={`px-4 py-3 text-right ${m.shortage > 0 ? "text-accent" : "text-muted-foreground"}`}>
-                    {m.shortage.toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {materialRows.length === 0 ? <OsEmpty message="No material requirements calculated yet." /> : null}
+            ))}
+          </OsTable>
+          {materialRows.length === 0 ? (
+            <OsEmpty message="No material requirements calculated yet." />
+          ) : null}
         </OsCard>
       ) : null}
 
@@ -348,40 +385,39 @@ function ProjectDetail() {
             <div className="px-4 pt-4">
               <OsSectionTitle>Invoices</OsSectionTitle>
             </div>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--os-border)] text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3">Milestone</th>
-                  <th className="px-4 py-3">Due</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Total</th>
+            <OsTable head={["Invoice", "Milestone", "Due", "Status", "Total", "Actions"]}>
+              {(data?.invoices ?? []).map((i) => (
+                <tr key={i.id} className="border-b border-[var(--os-border)] last:border-0">
+                  <td className="px-4 py-3 text-foreground">{i.invoice_number}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{i.milestone ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{shortDate(i.due_date)}</td>
+                  <td className="px-4 py-3">
+                    <OsPill
+                      label={labelize(i.status)}
+                      tone={
+                        i.status === "PAID" ? "good" : i.status === "OVERDUE" ? "warn" : "muted"
+                      }
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-right text-foreground">
+                    {money(Number(i.total ?? 0))}
+                  </td>
+                  <td>
+                    <OsFinancialRecordButton kind="invoices" id={i.id} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {(data?.invoices ?? []).map((i) => (
-                  <tr key={i.id} className="border-b border-[var(--os-border)] last:border-0">
-                    <td className="px-4 py-3 text-foreground">{i.invoice_number}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{i.milestone ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{shortDate(i.due_date)}</td>
-                    <td className="px-4 py-3">
-                      <OsPill
-                        label={labelize(i.status)}
-                        tone={i.status === "PAID" ? "good" : i.status === "OVERDUE" ? "warn" : "muted"}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-right text-foreground">{money(Number(i.total ?? 0))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </OsTable>
             {(data?.invoices ?? []).length === 0 ? <OsEmpty message="No invoices issued." /> : null}
           </OsCard>
           <OsCard>
             <OsSectionTitle>Expenses</OsSectionTitle>
             <ul className="space-y-2">
               {(data?.expenses ?? []).map((e) => (
-                <li key={e.id} className="flex justify-between border-b border-[var(--os-border)] pb-2 text-sm last:border-0">
+                <li
+                  key={e.id}
+                  className="flex justify-between border-b border-[var(--os-border)] pb-2 text-sm last:border-0"
+                >
                   <span className="text-foreground">
                     {e.vendor} <span className="text-muted-foreground">· {e.category}</span>
                   </span>
@@ -391,7 +427,9 @@ function ProjectDetail() {
                 </li>
               ))}
             </ul>
-            {(data?.expenses ?? []).length === 0 ? <OsEmpty message="No expenses recorded." /> : null}
+            {(data?.expenses ?? []).length === 0 ? (
+              <OsEmpty message="No expenses recorded." />
+            ) : null}
           </OsCard>
         </div>
       ) : null}
@@ -413,7 +451,10 @@ function ProjectDetail() {
                       {labelize(t.task_type)} · due {shortDate(t.due_at)}
                     </p>
                   </div>
-                  <OsPill label={labelize(t.status)} tone={t.status === "COMPLETED" ? "good" : "muted"} />
+                  <OsPill
+                    label={labelize(t.status)}
+                    tone={t.status === "COMPLETED" ? "good" : "muted"}
+                  />
                 </li>
               ))}
             </ul>
@@ -437,7 +478,9 @@ function ProjectDetail() {
               </li>
             ))}
           </ul>
-          {(data?.milestones ?? []).length === 0 ? <OsEmpty message="No milestones scheduled." /> : null}
+          {(data?.milestones ?? []).length === 0 ? (
+            <OsEmpty message="No milestones scheduled." />
+          ) : null}
         </OsCard>
       ) : null}
 
@@ -449,9 +492,13 @@ function ProjectDetail() {
               label="Contact"
               value={
                 p.contact_id ? (
-                  <Link to="/os/contacts/$id" params={{ id: p.contact_id }} className="text-accent hover:underline">
-                    {data?.contactName}
-                  </Link>
+                  <OsActionLink
+                    to="/os/contacts/$id"
+                    params={{ id: p.contact_id }}
+                    className="text-accent hover:underline"
+                  >
+                    Open contact · {data?.contactName}
+                  </OsActionLink>
                 ) : (
                   "—"
                 )
@@ -461,9 +508,13 @@ function ProjectDetail() {
               label="Company"
               value={
                 p.company_id ? (
-                  <Link to="/os/companies/$id" params={{ id: p.company_id }} className="text-accent hover:underline">
-                    {data?.companyName}
-                  </Link>
+                  <OsActionLink
+                    to="/os/companies/$id"
+                    params={{ id: p.company_id }}
+                    className="text-accent hover:underline"
+                  >
+                    Open company · {data?.companyName}
+                  </OsActionLink>
                 ) : (
                   "—"
                 )

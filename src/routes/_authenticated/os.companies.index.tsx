@@ -1,3 +1,5 @@
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
@@ -54,6 +56,7 @@ function CompaniesPage() {
         eyebrow="CRM"
         title="Companies"
         subtitle="Builders, architects, designers, suppliers and partners."
+        actions={<OsEditRecordButton table="companies" />}
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -75,16 +78,16 @@ function CompaniesPage() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {companies.map((co) => (
-            <Link
+            <article
               key={co.id}
-              to="/os/companies/$id"
-              params={{ id: co.id }}
-              className="rounded-sm border border-[var(--os-border)] bg-[var(--os-card)] p-5 transition-colors hover:border-accent"
+              className="rounded-xl border border-[var(--os-border)] bg-[var(--os-card)] p-5 transition-colors hover:border-accent"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-base font-semibold text-foreground">{co.name}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{labelize(co.company_type)}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {labelize(co.company_type)}
+                  </p>
                 </div>
                 <OsPill
                   label={labelize(co.relationship_tier)}
@@ -94,21 +97,35 @@ function CompaniesPage() {
               <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                 <div>
                   <p className="display text-lg text-accent">{co.people}</p>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">People</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    People
+                  </p>
                 </div>
                 <div>
                   <p className="display text-lg text-foreground">{co.projectCount}</p>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Projects</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Projects
+                  </p>
                 </div>
                 <div>
                   <p className="display text-lg text-foreground">{money(co.revenue)}</p>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Revenue</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Revenue
+                  </p>
                 </div>
               </div>
               <p className="mt-4 text-xs text-muted-foreground">
                 Pipeline {money(co.pipeline)} · last contact {relativeDays(co.last_interaction_at)}
               </p>
-            </Link>
+              <div className="mt-5 border-t border-[var(--os-border)] pt-4">
+                <OsActions>
+                  <OsActionLink to="/os/companies/$id" params={{ id: co.id }}>
+                    Open company
+                  </OsActionLink>
+                  <OsEditRecordButton table="companies" id={co.id} label="Edit" />
+                </OsActions>
+              </div>
+            </article>
           ))}
         </div>
       )}

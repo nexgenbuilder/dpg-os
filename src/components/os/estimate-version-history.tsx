@@ -1,73 +1,81 @@
-import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-
+import { ChevronDown, History } from "lucide-react";
 import {
   buildEstimateInput,
   useVersionDetail,
   type EstimateVersionRow,
 } from "@/lib/estimating/data";
-import { calcEstimate, type EstimateResult } from "@/lib/estimating/calc";
-import { COMMERCIAL_CLASS_LABELS, VERSION_STATUS_LABELS, type CommercialClass } from "@/lib/estimating/types";
-import { OsCard, OsPill } from "@/components/os/os-ui";
-import { OsButton, OsSelect } from "@/components/os/os-form";
+import { calcEstimate, isScopePriced } from "@/lib/estimating/calc";
+import {
+  COMMERCIAL_CLASS_LABELS,
+  LINE_TYPES,
+  LINE_TYPE_LABELS,
+  VERSION_STATUS_LABELS,
+} from "@/lib/estimating/types";
+import { pairVersionScopes, type ComparedScope } from "@/lib/estimating/version-comparison";
+import { OsPill, shortDate } from "./os-ui";
+import { OsButton, OsSelect, OsTable } from "./os-form";
+import { OsActions, OsActionButton, OsActionLink } from "./os-actions";
 
-function money2(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value);
-}
+const money2 = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+  }).format(value);
+export const canProposal = (status: string) => ["APPROVED", "SENT", "ACCEPTED"].includes(status);
+const statusLabel = (status: string) =>
+  VERSION_STATUS_LABELS[status as keyof typeof VERSION_STATUS_LABELS] ?? status;
 
-const PROPOSAL_STATUSES = ["APPROVED", "SENT", "ACCEPTED"];
-
-export function canProposal(status: string) {
-  return PROPOSAL_STATUSES.includes(status);
-}
-
-function statusLabel(status: string) {
-  return VERSION_STATUS_LABELS[status as keyof typeof VERSION_STATUS_LABELS] ?? status;
-}
-
-type VersionSummary = {
-  version: EstimateVersionRow;
-  result: EstimateResult;
-  scopes: { id: string; name: string; commercialClass: string; selected: boolean; dpgCost: number }[];
-};
-
-function useVersionSummary(version: EstimateVersionRow | undefined): VersionSummary | null {
-  const { data: detail } = useVersionDetail(version?.id);
-  return useMemo(() => {
-    if (!version || !detail) return null;
+function useVersionSummary(version: EstimateVersionRow | undefined) {
+  const query = useVersionDetail(version?.id);
+  const summary = useMemo(() => {
+    if (!version || !query.data) return null;
+    const detail = query.data;
     const input = buildEstimateInput(
-      detail.scopes as never,
+      detail.scopes,
       detail.lines,
       detail.factorApps as never,
       Number(version.selling_price) || 0,
     );
     const result = calcEstimate(input);
-    const includedIds = input.includedOptionalScopeIds ?? [];
-    return {
-      version,
-      result,
-      scopes: result.scopes.map((item) => ({
-        id: item.scope.id,
-        name: item.scope.name,
-        commercialClass: item.scope.commercialClass,
-        selected:
-          item.scope.commercialClass === "OPTIONAL" || item.scope.commercialClass === "ALTERNATE"
-            ? includedIds.includes(item.scope.id)
-            : true,
-        dpgCost: item.dpgCost,
-      })),
-    };
-  }, [version, detail]);
+    const scopes: ComparedScope[] = result.scopes.map((item) => ({
+      id: item.scope.id,
+      name: item.scope.name,
+      commercialClass: item.scope.commercialClass,
+      selected: isScopePriced(item.scope, input.includedOptionalScopeIds ?? []),
+      dpgCost: item.dpgCost,
+    }));
+    return { version, result, scopes };
+  }, [version, query.data]);
+  return { ...query, summary };
 }
 
-function DiffRow({ label, a, b, format }: { label: string; a: number; b: number; format?: (v: number) => string }) {
-  const fmt = format ?? money2;
+function DiffRow({
+  label,
+  a,
+  b,
+  percent = false,
+}: {
+  label: string;
+  a: number;
+  b: number;
+  percent?: boolean;
+}) {
+  const format = percent ? (value: number) => `${value.toFixed(2)}%` : money2;
   const changed = Math.abs(a - b) > 0.004;
   return (
-    <tr className="border-b border-[var(--os-border)]/50 last:border-0">
-      <td className="py-2 text-muted-foreground">{label}</td>
-      <td className={`py-2 text-right ${changed ? "text-accent" : ""}`}>{fmt(a)}</td>
-      <td className={`py-2 text-right ${changed ? "text-accent" : ""}`}>{fmt(b)}</td>
+    <tr className="border-b border-[var(--os-border)] last:border-0">
+      <td>{label}</td>
+      <td
+        data-label="Earlier version"
+        className={changed ? "text-accent" : "text-muted-foreground"}
+      >
+        {format(a)}
+      </td>
+      <td data-label="Compare with" className={changed ? "text-accent" : "text-muted-foreground"}>
+        {format(b)}
+      </td>
     </tr>
   );
 }
@@ -79,156 +87,271 @@ export function EstimateVersionHistory({
 }: {
   versions: EstimateVersionRow[];
   currentVersionId: string | undefined;
-  onOpenVersion: (versionId: string) => void;
+  onOpenVersion: (id: string) => void;
 }) {
-  const [compareA, setCompareA] = useState<string>("");
-  const [compareB, setCompareB] = useState<string>("");
-
-  const versionA = versions.find((v) => v.id === compareA);
-  const versionB = versions.find((v) => v.id === compareB);
-  const summaryA = useVersionSummary(versionA);
-  const summaryB = useVersionSummary(versionB);
-  const compareReady = Boolean(versionA && versionB && versionA.id !== versionB.id);
-
-  const scopeNames = useMemo(() => {
-    const names = new Map<string, { name: string; commercialClass: string }>();
-    for (const summary of [summaryA, summaryB]) {
-      for (const scope of summary?.scopes ?? []) names.set(scope.name, { name: scope.name, commercialClass: scope.commercialClass });
-    }
-    return [...names.values()];
-  }, [summaryA, summaryB]);
-
+  const [compareA, setCompareA] = useState("");
+  const [compareB, setCompareB] = useState("");
+  const a = useVersionSummary(versions.find((version) => version.id === compareA));
+  const b = useVersionSummary(versions.find((version) => version.id === compareB));
+  const ready = !!compareA && !!compareB && compareA !== compareB;
+  const pairs = pairVersionScopes(a.summary?.scopes ?? [], b.summary?.scopes ?? []);
+  const scopeLabel = (scope: ComparedScope | undefined) =>
+    scope
+      ? `${money2(scope.dpgCost)} · ${COMMERCIAL_CLASS_LABELS[scope.commercialClass]} · ${scope.selected ? "Included" : "Not included"}`
+      : "Not in this version";
   return (
-    <OsCard className="mb-5">
-      <h2 className="display mb-4 text-xl">Version history</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-[var(--os-border)]">
-              {["Version", "Status", "Selling price", "Projected cost", "Margin", "Created", ""].map((h) => (
-                <th key={h} className="px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {versions.map((v) => {
-              const source = versions.find((candidate) => candidate.id === v.source_version_id);
-              return (
-                <tr key={v.id} className={`border-b border-[var(--os-border)]/50 align-top last:border-0 ${v.id === currentVersionId ? "bg-accent/5" : ""}`}>
-                  <td className="px-2 py-2.5">
-                    <span className="text-foreground">v{v.version_number}</span>
-                    {source ? <span className="ml-2 text-xs text-muted-foreground">from v{source.version_number}</span> : null}
-                    {v.revision_reason ? <p className="mt-1 max-w-56 text-xs text-muted-foreground">{v.revision_reason}</p> : null}
-                  </td>
-                  <td className="px-2 py-2.5"><OsPill label={statusLabel(v.status)} tone={v.status === "ACCEPTED" ? "good" : v.status === "REJECTED" ? "warn" : "muted"} /></td>
-                  <td className="px-2 py-2.5">{money2(Number(v.selling_price) || 0)}</td>
-                  <td className="px-2 py-2.5 text-muted-foreground">{money2(Number(v.projected_cost) || 0)}</td>
-                  <td className="px-2 py-2.5 text-muted-foreground">{Number(v.projected_margin || 0).toFixed(2)}%</td>
-                  <td className="px-2 py-2.5 text-muted-foreground">{new Date(v.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
-                  <td className="px-2 py-2.5">
-                    <div className="flex justify-end gap-2">
-                      {v.id !== currentVersionId ? (
-                        <button onClick={() => onOpenVersion(v.id)} className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-accent">Open</button>
-                      ) : (
-                        <span className="text-[10px] uppercase tracking-[0.12em] text-accent">Viewing</span>
-                      )}
-                      {canProposal(v.status) ? (
-                        <Link to="/os/proposal/$versionId" params={{ versionId: v.id }} className="text-[10px] uppercase tracking-[0.12em] text-accent hover:underline">
-                          Proposal
-                        </Link>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {versions.length > 1 ? (
-        <div className="mt-5 border-t border-[var(--os-border)] pt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Compare versions</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <OsSelect label="Version A" value={compareA} onChange={(e) => setCompareA(e.target.value)}>
-              <option value="">Select a version</option>
-              {versions.map((v) => <option key={v.id} value={v.id}>v{v.version_number} — {statusLabel(v.status)}</option>)}
-            </OsSelect>
-            <OsSelect label="Version B" value={compareB} onChange={(e) => setCompareB(e.target.value)}>
-              <option value="">Select a version</option>
-              {versions.map((v) => <option key={v.id} value={v.id}>v{v.version_number} — {statusLabel(v.status)}</option>)}
-            </OsSelect>
-          </div>
-
-          {compareReady && summaryA && summaryB ? (
-            <div className="mt-4 space-y-4">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--os-border)]">
-                    <th className="py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground" />
-                    <th className="py-2 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">v{summaryA.version.version_number}</th>
-                    <th className="py-2 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">v{summaryB.version.version_number}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <DiffRow label="Base scopes" a={summaryA.result.baseScopeCost} b={summaryB.result.baseScopeCost} />
-                  <DiffRow label="Direct cost" a={summaryA.result.directCost} b={summaryB.result.directCost} />
-                  <DiffRow label="Project factors" a={summaryA.result.projectFactorAmount} b={summaryB.result.projectFactorAmount} />
-                  <DiffRow label="Projected cost" a={summaryA.result.projectedCost} b={summaryB.result.projectedCost} />
-                  <DiffRow label="Selling price" a={summaryA.result.sellingPrice} b={summaryB.result.sellingPrice} />
-                  <DiffRow label="Projected profit" a={summaryA.result.projectedProfit} b={summaryB.result.projectedProfit} />
-                  <DiffRow label="Margin" a={summaryA.result.marginPercent} b={summaryB.result.marginPercent} format={(v) => `${v.toFixed(2)}%`} />
-                  <DiffRow label="Markup" a={summaryA.result.markupPercent} b={summaryB.result.markupPercent} format={(v) => `${v.toFixed(2)}%`} />
-                </tbody>
-              </table>
-
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Scopes</p>
-                <table className="mt-2 w-full text-left text-sm">
-                  <tbody>
-                    {scopeNames.map((scope) => {
-                      const a = summaryA.scopes.find((s) => s.name === scope.name);
-                      const b = summaryB.scopes.find((s) => s.name === scope.name);
-                      const changed = (a?.dpgCost ?? 0) !== (b?.dpgCost ?? 0) || !a || !b || a.selected !== b.selected;
-                      return (
-                        <tr key={scope.name} className="border-b border-[var(--os-border)]/50 last:border-0">
-                          <td className="py-2">
-                            <span className="text-foreground">{scope.name}</span>
-                            <span className="ml-2 text-xs text-muted-foreground">{COMMERCIAL_CLASS_LABELS[scope.commercialClass as CommercialClass] ?? scope.commercialClass}</span>
-                          </td>
-                          <td className={`py-2 text-right ${changed ? "text-accent" : "text-muted-foreground"}`}>
-                            {a ? `${money2(a.dpgCost)}${a.selected ? " · selected" : ""}` : "—"}
-                          </td>
-                          <td className={`py-2 text-right ${changed ? "text-accent" : "text-muted-foreground"}`}>
-                            {b ? `${money2(b.dpgCost)}${b.selected ? " · selected" : ""}` : "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="text-xs text-muted-foreground">Rows in orange differ between the two versions.</p>
+    <details className="group/history mb-5 rounded-xl border border-[var(--os-border)] bg-[var(--os-card)]">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-5 [&::-webkit-details-marker]:hidden">
+        <History aria-hidden="true" className="h-5 w-5 text-accent" />
+        <span className="flex-1">
+          <span className="block text-sm font-semibold">Version history & comparison</span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {versions.length} {versions.length === 1 ? "version" : "versions"} · Open earlier
+            versions and compare changes
+          </span>
+        </span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 group-open/history:rotate-180" />
+      </summary>
+      <div className="border-t border-[var(--os-border)] p-5">
+        <OsTable
+          head={[
+            "Version",
+            "Status",
+            "Quoted price",
+            "Projected cost",
+            "Margin",
+            "Created",
+            "Actions",
+          ]}
+        >
+          {versions.map((version) => {
+            const source = versions.find((item) => item.id === version.source_version_id);
+            return (
+              <tr key={version.id} className="border-b border-[var(--os-border)] last:border-0">
+                <td>
+                  <span>v{version.version_number}</span>
+                  {source ? (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      from v{source.version_number}
+                    </span>
+                  ) : null}
+                  {version.revision_reason ? (
+                    <p className="mt-1 text-xs text-muted-foreground">{version.revision_reason}</p>
+                  ) : null}
+                </td>
+                <td>
+                  <OsPill
+                    label={statusLabel(version.status)}
+                    tone={version.status === "ACCEPTED" ? "good" : "muted"}
+                  />
+                </td>
+                <td>{money2(Number(version.selling_price))}</td>
+                <td>{money2(Number(version.projected_cost))}</td>
+                <td>{Number(version.projected_margin).toFixed(2)}%</td>
+                <td>{shortDate(version.created_at)}</td>
+                <td>
+                  <OsActions>
+                    <OsActionButton
+                      action="open"
+                      disabled={version.id === currentVersionId}
+                      onClick={() => onOpenVersion(version.id)}
+                    >
+                      {version.id === currentVersionId ? "Viewing" : "Open version"}
+                    </OsActionButton>
+                    {canProposal(version.status) ? (
+                      <OsActionLink to="/os/proposal/$versionId" params={{ versionId: version.id }}>
+                        View proposal
+                      </OsActionLink>
+                    ) : null}
+                  </OsActions>
+                </td>
+              </tr>
+            );
+          })}
+        </OsTable>
+        {versions.length > 1 ? (
+          <section className="mt-5 border-t border-[var(--os-border)] pt-5">
+            <h3 className="font-semibold">Compare versions</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <OsSelect
+                label="Earlier version"
+                value={compareA}
+                onChange={(event) => setCompareA(event.target.value)}
+              >
+                <option value="">Choose a version</option>
+                {versions.map((version) => (
+                  <option key={version.id} value={version.id}>
+                    v{version.version_number} · {statusLabel(version.status)}
+                  </option>
+                ))}
+              </OsSelect>
+              <OsSelect
+                label="Compare with"
+                value={compareB}
+                onChange={(event) => setCompareB(event.target.value)}
+              >
+                <option value="">Choose a version</option>
+                {versions.map((version) => (
+                  <option key={version.id} value={version.id}>
+                    v{version.version_number} · {statusLabel(version.status)}
+                  </option>
+                ))}
+              </OsSelect>
             </div>
-          ) : compareReady ? (
-            <p className="mt-3 text-sm text-muted-foreground">Loading comparison…</p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {versions.length <= 1 ? (
-        <p className="mt-3 text-xs text-muted-foreground">Create a revision to start building this estimate's history. Locked versions stay exactly as approved.</p>
-      ) : null}
-    </OsCard>
+            {compareA && compareA === compareB ? (
+              <p className="mt-3 text-sm text-muted-foreground">Choose two different versions.</p>
+            ) : null}
+            {ready && (a.error || b.error) ? (
+              <div role="alert" className="mt-4">
+                <p className="text-sm text-destructive">
+                  The comparison could not be loaded. {a.error?.message ?? b.error?.message}
+                </p>
+                <OsButton
+                  variant="ghost"
+                  className="mt-3"
+                  onClick={() => {
+                    void a.refetch();
+                    void b.refetch();
+                  }}
+                >
+                  Retry comparison
+                </OsButton>
+              </div>
+            ) : ready && a.summary && b.summary ? (
+              <div className="mt-4 space-y-5">
+                <OsTable
+                  head={[
+                    "Measure",
+                    `v${a.summary.version.version_number}`,
+                    `v${b.summary.version.version_number}`,
+                  ]}
+                >
+                  {LINE_TYPES.map((type) => (
+                    <DiffRow
+                      key={type}
+                      label={LINE_TYPE_LABELS[type]}
+                      a={a.summary!.result.byCategory[type]}
+                      b={b.summary!.result.byCategory[type]}
+                    />
+                  ))}
+                  <DiffRow
+                    label="Scope factors"
+                    a={a.summary.result.scopeFactorAmount}
+                    b={b.summary.result.scopeFactorAmount}
+                  />
+                  <DiffRow
+                    label="Direct cost"
+                    a={a.summary.result.directCost}
+                    b={b.summary.result.directCost}
+                  />
+                  <DiffRow
+                    label="Project factors"
+                    a={a.summary.result.projectFactorAmount}
+                    b={b.summary.result.projectFactorAmount}
+                  />
+                  <DiffRow
+                    label="Projected cost"
+                    a={a.summary.result.projectedCost}
+                    b={b.summary.result.projectedCost}
+                  />
+                  <DiffRow
+                    label="Selling price"
+                    a={a.summary.result.sellingPrice}
+                    b={b.summary.result.sellingPrice}
+                  />
+                  <DiffRow
+                    label="Projected profit"
+                    a={a.summary.result.projectedProfit}
+                    b={b.summary.result.projectedProfit}
+                  />
+                  <DiffRow
+                    label="Margin"
+                    a={a.summary.result.marginPercent}
+                    b={b.summary.result.marginPercent}
+                    percent
+                  />
+                  <DiffRow
+                    label="Markup"
+                    a={a.summary.result.markupPercent}
+                    b={b.summary.result.markupPercent}
+                    percent
+                  />
+                </OsTable>
+                <h3 className="font-semibold">Scope changes</h3>
+                <OsTable
+                  head={[
+                    "Scope",
+                    `v${a.summary.version.version_number}`,
+                    `v${b.summary.version.version_number}`,
+                  ]}
+                >
+                  {pairs.map((pair) => {
+                    const changed =
+                      !pair.a ||
+                      !pair.b ||
+                      pair.a.dpgCost !== pair.b.dpgCost ||
+                      pair.a.selected !== pair.b.selected ||
+                      pair.a.commercialClass !== pair.b.commercialClass;
+                    return (
+                      <tr
+                        key={pair.key}
+                        className="border-b border-[var(--os-border)] last:border-0"
+                      >
+                        <td>
+                          {pair.name}
+                          {pair.occurrence > 1 ? ` (${pair.occurrence})` : ""}
+                          {changed ? (
+                            <span className="ml-2 text-xs text-accent">Changed</span>
+                          ) : null}
+                        </td>
+                        <td className={changed ? "text-accent" : "text-muted-foreground"}>
+                          {scopeLabel(pair.a)}
+                        </td>
+                        <td className={changed ? "text-accent" : "text-muted-foreground"}>
+                          {scopeLabel(pair.b)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </OsTable>
+                <p className="text-xs text-muted-foreground">
+                  Scopes match by name and order among repeated names. Renamed scopes appear
+                  separately. Orange values differ between versions.
+                </p>
+              </div>
+            ) : ready ? (
+              <p role="status" className="mt-3 text-sm text-muted-foreground">
+                Loading comparison…
+              </p>
+            ) : null}
+          </section>
+        ) : (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Create a revision when you need to change a locked estimate.
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
-/** Proposal action for the workspace header — rendered only for proposal-ready versions. */
 export function ProposalLink({ version }: { version: EstimateVersionRow }) {
-  if (!canProposal(version.status)) return null;
+  if (!canProposal(version.status))
+    return (
+      <span className="inline-flex flex-col gap-1">
+        <OsActionButton action="open" disabled>
+          View proposal
+        </OsActionButton>
+        <span className="max-w-48 text-xs text-muted-foreground">
+          {["DRAFT", "IN_REVIEW"].includes(version.status)
+            ? "Available after approval."
+            : "Open an approved, sent, or accepted version."}
+        </span>
+      </span>
+    );
   return (
-    <Link to="/os/proposal/$versionId" params={{ versionId: version.id }}>
-      <OsButton variant="ghost">Proposal</OsButton>
-    </Link>
+    <OsActionLink to="/os/proposal/$versionId" params={{ versionId: version.id }}>
+      View proposal
+    </OsActionLink>
   );
 }

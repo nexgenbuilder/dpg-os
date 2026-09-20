@@ -1,3 +1,4 @@
+import { ProposalBrandingSettings } from "@/components/os/proposal-branding-settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,14 +33,30 @@ const SETTING_GROUPS: { key: string; label: string }[] = [
 ];
 
 const INTEGRATIONS = [
-  { name: "DPG public website", detail: "Lead intake and published blog content", status: "Connected" },
-  { name: "Email provider", detail: "Sending customer email from DPG OS", status: "Not configured" },
+  {
+    name: "DPG public website",
+    detail: "Lead intake and published blog content",
+    status: "Connected",
+  },
+  {
+    name: "Email provider",
+    detail: "Sending customer email from DPG OS",
+    status: "Not configured",
+  },
   { name: "SMS provider", detail: "Text messages and confirmations", status: "Not configured" },
   { name: "Calendar", detail: "Meetings and site visits", status: "Not configured" },
-  { name: "Accounting software", detail: "Export of invoices and payments", status: "Not configured" },
+  {
+    name: "Accounting software",
+    detail: "Export of invoices and payments",
+    status: "Not configured",
+  },
   { name: "Cloud file storage", detail: "Plans, contracts and photos", status: "Not configured" },
   { name: "AI provider", detail: "Summaries, drafting and Ask DPG", status: "Not configured" },
-  { name: "Visualization tools", detail: "Renderings and concept versions", status: "Not configured" },
+  {
+    name: "Visualization tools",
+    detail: "Renderings and concept versions",
+    status: "Not configured",
+  },
 ];
 
 function useAdminData() {
@@ -47,12 +64,20 @@ function useAdminData() {
     queryKey: ["os-admin"],
     queryFn: async () => {
       const [profiles, roles, settings, audit] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email, title, is_active, last_login_at").order("full_name"),
+        supabase
+          .from("profiles")
+          .select("id, full_name, email, title, is_active, last_login_at")
+          .order("full_name"),
         supabase.from("user_roles").select("user_id, role"),
-        supabase.from("settings_options").select("id, group_key, value, label, is_active, sort_order").order("sort_order"),
+        supabase
+          .from("settings_options")
+          .select("id, group_key, value, label, is_active, sort_order")
+          .order("sort_order"),
         supabase
           .from("audit_events")
-          .select("id, actor_name, action, record_type, record_label, previous_value, new_value, created_at")
+          .select(
+            "id, actor_name, action, record_type, record_label, previous_value, new_value, created_at",
+          )
           .order("created_at", { ascending: false })
           .limit(50),
       ]);
@@ -87,7 +112,10 @@ function AdminPage() {
 
   const toggleActive = useMutation({
     mutationFn: async ({ userId, isActive }: { userId: string; isActive: boolean }) => {
-      const { error } = await supabase.from("profiles").update({ is_active: isActive }).eq("id", userId);
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_active: isActive })
+        .eq("id", userId);
       if (error) throw error;
     },
     onSuccess: invalidate,
@@ -95,7 +123,10 @@ function AdminPage() {
 
   const toggleOption = useMutation({
     mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
-      const { error } = await supabase.from("settings_options").update({ is_active: isActive }).eq("id", id);
+      const { error } = await supabase
+        .from("settings_options")
+        .update({ is_active: isActive })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: invalidate,
@@ -173,13 +204,17 @@ function AdminPage() {
                     <tr key={p.id} className="border-t border-[var(--os-border)]">
                       <td className="px-5 py-3 text-foreground">
                         {p.full_name}
-                        {p.title ? <span className="block text-xs text-muted-foreground">{p.title}</span> : null}
+                        {p.title ? (
+                          <span className="block text-xs text-muted-foreground">{p.title}</span>
+                        ) : null}
                       </td>
                       <td className="px-5 py-3 text-muted-foreground">{p.email}</td>
                       <td className="px-5 py-3">
                         <select
                           value={userRoles[0] ?? ""}
-                          onChange={(e) => setRole.mutate({ userId: p.id, role: e.target.value as AppRole })}
+                          onChange={(e) =>
+                            setRole.mutate({ userId: p.id, role: e.target.value as AppRole })
+                          }
                           className="rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-2 py-1.5 text-xs text-foreground"
                         >
                           <option value="">No role</option>
@@ -191,12 +226,19 @@ function AdminPage() {
                         </select>
                       </td>
                       <td className="px-5 py-3">
-                        <OsPill label={p.is_active ? "Active" : "Deactivated"} tone={p.is_active ? "good" : "warn"} />
+                        <OsPill
+                          label={p.is_active ? "Active" : "Deactivated"}
+                          tone={p.is_active ? "good" : "warn"}
+                        />
                       </td>
-                      <td className="px-5 py-3 text-muted-foreground">{shortDate(p.last_login_at)}</td>
+                      <td className="px-5 py-3 text-muted-foreground">
+                        {shortDate(p.last_login_at)}
+                      </td>
                       <td className="px-5 py-3 text-right">
                         <button
-                          onClick={() => toggleActive.mutate({ userId: p.id, isActive: !p.is_active })}
+                          onClick={() =>
+                            toggleActive.mutate({ userId: p.id, isActive: !p.is_active })
+                          }
                           className="rounded-sm border border-[var(--os-border)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
                         >
                           {p.is_active ? "Deactivate" : "Activate"}
@@ -225,7 +267,13 @@ function AdminPage() {
                   <ul className="space-y-1.5">
                     {options.map((o) => (
                       <li key={o.id} className="flex items-center justify-between gap-3">
-                        <span className={o.is_active ? "text-sm text-foreground" : "text-sm text-muted-foreground line-through"}>
+                        <span
+                          className={
+                            o.is_active
+                              ? "text-sm text-foreground"
+                              : "text-sm text-muted-foreground line-through"
+                          }
+                        >
                           {o.label}
                         </span>
                         <button
@@ -250,7 +298,9 @@ function AdminPage() {
                 >
                   <input
                     value={newOption[group.key] ?? ""}
-                    onChange={(e) => setNewOption((prev) => ({ ...prev, [group.key]: e.target.value }))}
+                    onChange={(e) =>
+                      setNewOption((prev) => ({ ...prev, [group.key]: e.target.value }))
+                    }
                     placeholder={`Add ${group.label.toLowerCase().replace(/s$/, "")}`}
                     className="h-9 flex-1 rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-accent"
                   />
@@ -280,8 +330,8 @@ function AdminPage() {
             ))}
           </ul>
           <p className="mt-4 text-xs text-muted-foreground">
-            Nothing is sent or synced until a connection is configured. DPG OS never reports success for a service that
-            is not connected.
+            Nothing is sent or synced until a connection is configured. DPG OS never reports success
+            for a service that is not connected.
           </p>
         </OsCard>
       ) : tab === "audit" ? (
@@ -312,7 +362,9 @@ function AdminPage() {
                       <td className="px-5 py-3 text-muted-foreground">{labelize(a.action)}</td>
                       <td className="px-5 py-3 text-foreground">
                         {a.record_label ?? "—"}
-                        <span className="block text-xs text-muted-foreground">{labelize(a.record_type)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {labelize(a.record_type)}
+                        </span>
                       </td>
                       <td className="px-5 py-3 text-xs text-muted-foreground">
                         {a.previous_value ? `${a.previous_value} → ` : ""}
@@ -327,19 +379,26 @@ function AdminPage() {
         </OsCard>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
+          <ProposalBrandingSettings />
           <OsCard>
             <OsSectionTitle>Company</OsSectionTitle>
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Business</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                  Business
+                </dt>
                 <dd className="text-foreground">DPG Outdoor Living</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Service area</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                  Service area
+                </dt>
                 <dd className="text-foreground">San Francisco Bay Area</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Operating system</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                  Operating system
+                </dt>
                 <dd className="text-foreground">DPG OS 1.0</dd>
               </div>
             </dl>

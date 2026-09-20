@@ -1,3 +1,6 @@
+import { OsTable } from "@/components/os/os-form";
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -39,7 +42,10 @@ export function useLeads() {
         supabase.from("profiles").select("id, full_name"),
       ]);
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
-      return (leads.data ?? []).map((l) => ({ ...l, assignee: l.assigned_to ? names.get(l.assigned_to) ?? null : null }));
+      return (leads.data ?? []).map((l) => ({
+        ...l,
+        assignee: l.assigned_to ? (names.get(l.assigned_to) ?? null) : null,
+      }));
     },
   });
 }
@@ -56,13 +62,14 @@ function LeadsPage() {
 
   const now = Date.now();
   type Lead = (typeof leads)[number];
-  const filters: Record<"all" | "mine" | "unassigned" | "new" | "followup", (l: Lead) => boolean> = {
-    all: () => true,
-    mine: (l) => l.assigned_to === session?.userId,
-    unassigned: (l) => !l.assigned_to,
-    new: (l) => l.status === "NEW",
-    followup: (l) => !!l.next_action_at && new Date(l.next_action_at).getTime() <= now,
-  };
+  const filters: Record<"all" | "mine" | "unassigned" | "new" | "followup", (l: Lead) => boolean> =
+    {
+      all: () => true,
+      mine: (l) => l.assigned_to === session?.userId,
+      unassigned: (l) => !l.assigned_to,
+      new: (l) => l.status === "NEW",
+      followup: (l) => !!l.next_action_at && new Date(l.next_action_at).getTime() <= now,
+    };
 
   const visible = leads.filter(filters[view as keyof typeof filters] ?? filters.all);
   const openLeads = leads.filter((l) => !["CONVERTED", "LOST", "UNQUALIFIED"].includes(l.status));
@@ -79,7 +86,11 @@ function LeadsPage() {
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OsMetric label="Open leads" value={String(openLeads.length)} accent />
         <OsMetric label="Estimated value" value={money(pipelineValue)} />
-        <OsMetric label="Unassigned" value={String(leads.filter((l) => !l.assigned_to).length)} hint="Needs an owner" />
+        <OsMetric
+          label="Unassigned"
+          value={String(leads.filter((l) => !l.assigned_to).length)}
+          hint="Needs an owner"
+        />
         <OsMetric
           label="Follow-up due"
           value={String(leads.filter(filters.followup).length)}
@@ -94,9 +105,17 @@ function LeadsPage() {
           options={[
             { id: "all", label: "All", count: leads.length },
             { id: "mine", label: "My leads", count: leads.filter(filters.mine).length },
-            { id: "unassigned", label: "Unassigned", count: leads.filter(filters.unassigned).length },
+            {
+              id: "unassigned",
+              label: "Unassigned",
+              count: leads.filter(filters.unassigned).length,
+            },
             { id: "new", label: "New", count: leads.filter(filters.new).length },
-            { id: "followup", label: "Follow-up due", count: leads.filter(filters.followup).length },
+            {
+              id: "followup",
+              label: "Follow-up due",
+              count: leads.filter(filters.followup).length,
+            },
           ]}
         />
         <OsFilterBar
@@ -115,49 +134,66 @@ function LeadsPage() {
         </OsCard>
       ) : layout === "table" ? (
         <OsCard className="overflow-x-auto p-0">
-          <table className="w-full min-w-[840px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--os-border)] text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                <th className="px-4 py-3 font-semibold">Lead</th>
-                <th className="px-4 py-3 font-semibold">Scope</th>
-                <th className="px-4 py-3 font-semibold">Budget</th>
-                <th className="px-4 py-3 font-semibold">Source</th>
-                <th className="px-4 py-3 font-semibold">Owner</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Next action</th>
+          <OsTable
+            head={[
+              "Lead",
+              "Scope",
+              "Budget",
+              "Source",
+              "Owner",
+              "Status",
+              "Next action",
+              "Actions",
+            ]}
+          >
+            {visible.map((l) => (
+              <tr
+                key={l.id}
+                className="border-b border-[var(--os-border)]/60 hover:bg-[var(--os-surface)]"
+              >
+                <td className="px-4 py-3">
+                  <Link
+                    to="/os/leads/$id"
+                    params={{ id: l.id }}
+                    className="font-medium text-foreground hover:text-accent"
+                  >
+                    {l.first_name} {l.last_name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {l.lead_code} · {l.city ?? "—"}
+                  </p>
+                </td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">
+                  {(l.project_types ?? []).map((t) => labelize(t)).join(", ") || "—"}
+                </td>
+                <td className="px-4 py-3">
+                  {l.estimated_budget ? money(Number(l.estimated_budget)) : "—"}
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{l.source ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{l.assignee ?? "Unassigned"}</td>
+                <td className="px-4 py-3">
+                  <div className="flex gap-1.5">
+                    <OsPill label={labelize(l.status)} />
+                    <OsPill label={labelize(l.priority)} tone={priorityTone(l.priority)} />
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">
+                  {l.next_action ?? "—"}
+                  {l.next_action_at ? (
+                    <span className="block">{shortDate(l.next_action_at)}</span>
+                  ) : null}
+                </td>
+                <td className="os-actions-cell">
+                  <OsActions>
+                    <OsActionLink to="/os/leads/$id" params={{ id: l.id }}>
+                      Open lead
+                    </OsActionLink>
+                    <OsEditRecordButton table="leads" id={l.id} label="Edit" />
+                  </OsActions>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {visible.map((l) => (
-                <tr key={l.id} className="border-b border-[var(--os-border)]/60 hover:bg-[var(--os-surface)]">
-                  <td className="px-4 py-3">
-                    <Link to="/os/leads/$id" params={{ id: l.id }} className="font-medium text-foreground hover:text-accent">
-                      {l.first_name} {l.last_name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {l.lead_code} · {l.city ?? "—"}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {(l.project_types ?? []).map((t) => labelize(t)).join(", ") || "—"}
-                  </td>
-                  <td className="px-4 py-3">{l.estimated_budget ? money(Number(l.estimated_budget)) : "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{l.source ?? "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{l.assignee ?? "Unassigned"}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-1.5">
-                      <OsPill label={labelize(l.status)} />
-                      <OsPill label={labelize(l.priority)} tone={priorityTone(l.priority)} />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {l.next_action ?? "—"}
-                    {l.next_action_at ? <span className="block">{shortDate(l.next_action_at)}</span> : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </OsTable>
           {visible.length === 0 ? <OsEmpty message="No leads in this view." /> : null}
         </OsCard>
       ) : (
@@ -165,7 +201,10 @@ function LeadsPage() {
           {STAGES.map((stage) => {
             const column = visible.filter((l) => l.status === stage);
             return (
-              <div key={stage} className="rounded-sm border border-[var(--os-border)] bg-[var(--os-panel)] p-3">
+              <div
+                key={stage}
+                className="rounded-sm border border-[var(--os-border)] bg-[var(--os-panel)] p-3"
+              >
                 <OsSectionTitle>
                   {labelize(stage)} · {column.length}
                 </OsSectionTitle>
@@ -184,9 +223,14 @@ function LeadsPage() {
                       <p className="mt-2 text-xs text-accent">
                         {l.estimated_budget ? money(Number(l.estimated_budget)) : "Budget TBD"}
                       </p>
+                      <span className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-xs font-medium text-foreground">
+                        Open lead →
+                      </span>
                     </Link>
                   ))}
-                  {column.length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">Empty</p> : null}
+                  {column.length === 0 ? (
+                    <p className="py-3 text-center text-xs text-muted-foreground">Empty</p>
+                  ) : null}
                 </div>
               </div>
             );

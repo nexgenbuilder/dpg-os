@@ -1,3 +1,6 @@
+import { OsTable } from "@/components/os/os-form";
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -36,8 +39,8 @@ function useContacts() {
       const owners = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       return (contacts.data ?? []).map((c) => ({
         ...c,
-        companyName: c.company_id ? companyNames.get(c.company_id) ?? null : null,
-        ownerName: c.owner_id ? owners.get(c.owner_id) ?? null : null,
+        companyName: c.company_id ? (companyNames.get(c.company_id) ?? null) : null,
+        ownerName: c.owner_id ? (owners.get(c.owner_id) ?? null) : null,
       }));
     },
   });
@@ -55,15 +58,26 @@ function ContactsPage() {
 
   return (
     <>
-      <OsPageHeader eyebrow="CRM" title="Contacts" subtitle="Every person DPG works with, in one place." />
+      <OsPageHeader
+        eyebrow="CRM"
+        title="Contacts"
+        subtitle="Every person DPG works with, in one place."
+        actions={<OsEditRecordButton table="contacts" />}
+      />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <OsMetric label="Total contacts" value={String(contacts.length)} accent />
         <OsMetric
           label="Homeowners"
-          value={String(contacts.filter((c) => c.contact_type === "CUSTOMER" || c.contact_type === "HOMEOWNER").length)}
+          value={String(
+            contacts.filter((c) => c.contact_type === "CUSTOMER" || c.contact_type === "HOMEOWNER")
+              .length,
+          )}
         />
-        <OsMetric label="Partner contacts" value={String(contacts.filter((c) => c.company_id).length)} />
+        <OsMetric
+          label="Partner contacts"
+          value={String(contacts.filter((c) => c.company_id).length)}
+        />
       </div>
 
       <input
@@ -74,39 +88,48 @@ function ContactsPage() {
       />
 
       <OsCard className="overflow-x-auto p-0">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-[var(--os-border)] text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              <th className="px-4 py-3 font-semibold">Name</th>
-              <th className="px-4 py-3 font-semibold">Company</th>
-              <th className="px-4 py-3 font-semibold">Type</th>
-              <th className="px-4 py-3 font-semibold">Phone</th>
-              <th className="px-4 py-3 font-semibold">Owner</th>
-              <th className="px-4 py-3 font-semibold">Last interaction</th>
+        <OsTable
+          head={["Name", "Company", "Type", "Phone", "Owner", "Last interaction", "Actions"]}
+        >
+          {visible.map((c) => (
+            <tr
+              key={c.id}
+              className="border-b border-[var(--os-border)]/60 hover:bg-[var(--os-surface)]"
+            >
+              <td className="px-4 py-3">
+                <Link
+                  to="/os/contacts/$id"
+                  params={{ id: c.id }}
+                  className="font-medium text-foreground hover:text-accent"
+                >
+                  {c.first_name} {c.last_name}
+                </Link>
+                <p className="text-xs text-muted-foreground">{c.role_title ?? c.city ?? "—"}</p>
+              </td>
+              <td className="px-4 py-3 text-muted-foreground">{c.companyName ?? "—"}</td>
+              <td className="px-4 py-3">
+                <OsPill label={labelize(c.contact_type)} />
+              </td>
+              <td className="px-4 py-3 text-muted-foreground">{c.phone ?? "—"}</td>
+              <td className="px-4 py-3 text-muted-foreground">{c.ownerName ?? "—"}</td>
+              <td className="px-4 py-3 text-xs text-muted-foreground">
+                {relativeDays(c.last_interaction_at)}
+              </td>
+              <td className="os-actions-cell">
+                <OsActions>
+                  <OsActionLink to="/os/contacts/$id" params={{ id: c.id }}>
+                    Open contact
+                  </OsActionLink>
+                  <OsEditRecordButton table="contacts" id={c.id} label="Edit" />
+                </OsActions>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {visible.map((c) => (
-              <tr key={c.id} className="border-b border-[var(--os-border)]/60 hover:bg-[var(--os-surface)]">
-                <td className="px-4 py-3">
-                  <Link to="/os/contacts/$id" params={{ id: c.id }} className="font-medium text-foreground hover:text-accent">
-                    {c.first_name} {c.last_name}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">{c.role_title ?? c.city ?? "—"}</p>
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{c.companyName ?? "—"}</td>
-                <td className="px-4 py-3">
-                  <OsPill label={labelize(c.contact_type)} />
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{c.phone ?? "—"}</td>
-                <td className="px-4 py-3 text-muted-foreground">{c.ownerName ?? "—"}</td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">{relativeDays(c.last_interaction_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </OsTable>
         {isLoading ? <OsEmpty message="Loading contacts…" /> : null}
-        {!isLoading && visible.length === 0 ? <OsEmpty message="No contacts match that search." /> : null}
+        {!isLoading && visible.length === 0 ? (
+          <OsEmpty message="No contacts match that search." />
+        ) : null}
       </OsCard>
     </>
   );

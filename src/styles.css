@@ -340,3 +340,24 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
   @page { margin: 14mm; }
 }
 
+
+/* Consistent, visible record controls across the CRM. */
+.os-record-table th { background: var(--os-surface); }
+.os-record-table td { padding: 1rem .75rem; vertical-align: middle; }
+.os-record-table tbody tr:hover { background: color-mix(in oklab, var(--accent) 3%, transparent); }
+.os-record-table td[data-label="Actions"] { min-width: 10rem; }
+.os-record-table td:first-child { color: var(--foreground); font-weight: 500; }
+.os-record-table td { overflow-wrap: anywhere; }
+.os-root .os-panel { box-shadow: 0 3px 14px #00000015; }
+.os-home-hero { background-position: center 58%; background-size: cover; }
+@media (max-width: 767px) {
+  .os-record-table { display: block; min-width: 0; }
+  .os-record-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .os-record-table tbody { display: block; }
+  .os-record-table tbody tr { display: block; margin-bottom: .75rem; padding: .75rem; border: 1px solid var(--os-border); border-radius: .75rem; background: var(--os-surface); }
+  .os-record-table td { display: grid; grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr); align-items: start; gap: .5rem; padding: .45rem 0; }
+  .os-record-table td::before { content: attr(data-label); color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
+  .os-record-table td:first-child, .os-record-table td[colspan], .os-record-table td[data-label="Actions"] { display: block; }
+  .os-record-table td:first-child::before, .os-record-table td[colspan]::before, .os-record-table td[data-label="Actions"]::before { display: none; }
+  .os-record-table td[data-label="Actions"] { margin-top: .5rem; padding-top: .75rem; border-top: 1px solid var(--os-border); }
+}

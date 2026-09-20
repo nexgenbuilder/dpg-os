@@ -1,3 +1,4 @@
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,7 +20,9 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/opportunities/$id")({
-  head: () => ({ meta: [{ title: "Opportunity — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Opportunity — DPG OS" }, { name: "robots", content: "noindex" }],
+  }),
   component: OpportunityDetail,
 });
 
@@ -47,7 +50,11 @@ function OpportunityDetail() {
     queryFn: async () => {
       const [opp, scopes, profiles, activities, comms, tasks] = await Promise.all([
         supabase.from("opportunities").select("*").eq("id", id).maybeSingle(),
-        supabase.from("opportunity_scopes").select("*").eq("opportunity_id", id).order("sort_order"),
+        supabase
+          .from("opportunity_scopes")
+          .select("*")
+          .eq("opportunity_id", id)
+          .order("sort_order"),
         supabase.from("profiles").select("id, full_name"),
         supabase
           .from("activities")
@@ -98,7 +105,7 @@ function OpportunityDetail() {
       return {
         record,
         scopes: scopes.data ?? [],
-        rep: record?.assigned_to ? reps.get(record.assigned_to) ?? null : null,
+        rep: record?.assigned_to ? (reps.get(record.assigned_to) ?? null) : null,
         contactName,
         companyName,
         project,
@@ -112,8 +119,8 @@ function OpportunityDetail() {
   const setStage = useMutation({
     mutationFn: async (stage: string) => {
       const patch: Record<string, unknown> = { stage };
-      if (stage === "WON") patch['won_at'] = new Date().toISOString();
-      if (stage === "PROPOSAL") patch['proposal_sent_at'] = new Date().toISOString();
+      if (stage === "WON") patch["won_at"] = new Date().toISOString();
+      if (stage === "PROPOSAL") patch["proposal_sent_at"] = new Date().toISOString();
       const { error } = await supabase
         .from("opportunities")
         .update(patch as never)
@@ -227,6 +234,7 @@ function OpportunityDetail() {
         subtitle={[data?.companyName, data?.contactName, o.city].filter(Boolean).join(" · ")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <OsEditRecordButton table="opportunities" id={o.id} />
             <select
               value={o.stage}
               onChange={(e) => setStage.mutate(e.target.value)}
@@ -269,8 +277,8 @@ function OpportunityDetail() {
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Create the project and every scope, value, owner and relationship carries forward — nothing
-                  is re-entered.
+                  Create the project and every scope, value, owner and relationship carries forward
+                  — nothing is re-entered.
                 </p>
               )}
             </div>
@@ -300,14 +308,18 @@ function OpportunityDetail() {
           </p>
         </OsCard>
         <OsCard className="p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Stage</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Stage
+          </p>
           <div className="mt-2">
             <OsPill label={labelize(o.stage)} tone={o.stage === "WON" ? "good" : "accent"} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{o.probability}% probability</p>
         </OsCard>
         <OsCard className="p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Owner</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Owner
+          </p>
           <p className="mt-2 text-sm text-foreground">{data?.rep ?? "Unassigned"}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             Proposal sent {shortDate(o.proposal_sent_at)}
@@ -318,7 +330,9 @@ function OpportunityDetail() {
             Expected close
           </p>
           <p className="mt-2 text-sm text-foreground">{shortDate(o.expected_close_date)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{o.next_action ?? "No next action set"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {o.next_action ?? "No next action set"}
+          </p>
         </OsCard>
       </div>
 
@@ -343,7 +357,10 @@ function OpportunityDetail() {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <OsField label="Property address" value={o.property_address ?? "—"} />
               <OsField label="City" value={o.city ?? "—"} />
-              <OsField label="Scopes" value={(o.project_types ?? []).map(labelize).join(", ") || "—"} />
+              <OsField
+                label="Scopes"
+                value={(o.project_types ?? []).map(labelize).join(", ") || "—"}
+              />
               <OsField label="Created" value={shortDate(o.created_at)} />
             </div>
           </OsCard>
@@ -356,7 +373,11 @@ function OpportunityDetail() {
                   label="Originating lead"
                   value={
                     o.lead_id ? (
-                      <Link to="/os/leads/$id" params={{ id: o.lead_id }} className="text-accent hover:underline">
+                      <Link
+                        to="/os/leads/$id"
+                        params={{ id: o.lead_id }}
+                        className="text-accent hover:underline"
+                      >
                         View lead
                       </Link>
                     ) : (
@@ -424,16 +445,25 @@ function OpportunityDetail() {
             <tbody>
               {(data?.scopes ?? []).map((s) => (
                 <tr key={s.id} className="border-b border-[var(--os-border)]">
-                  <td className="px-4 py-3 text-foreground">{s.label ?? labelize(s.project_type)}</td>
+                  <td className="px-4 py-3 text-foreground">
+                    {s.label ?? labelize(s.project_type)}
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground">{s.notes ?? "—"}</td>
-                  <td className="px-4 py-3 text-right text-foreground">{money(Number(s.value ?? 0))}</td>
+                  <td className="px-4 py-3 text-right text-foreground">
+                    {money(Number(s.value ?? 0))}
+                  </td>
                 </tr>
               ))}
               <tr>
-                <td className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-muted-foreground" colSpan={2}>
+                <td
+                  className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-muted-foreground"
+                  colSpan={2}
+                >
                   Total
                 </td>
-                <td className="display px-4 py-3 text-right text-lg text-accent">{money(scopeTotal)}</td>
+                <td className="display px-4 py-3 text-right text-lg text-accent">
+                  {money(scopeTotal)}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -470,7 +500,9 @@ function OpportunityDetail() {
                 <li key={c.id} className="border-b border-[var(--os-border)] pb-3 last:border-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <OsPill label={labelize(c.comm_type)} />
-                    <span className="text-xs text-muted-foreground">{shortDate(c.occurred_at)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {shortDate(c.occurred_at)}
+                    </span>
                   </div>
                   <p className="mt-2 text-sm text-foreground">{c.subject ?? "—"}</p>
                   {c.body ? <p className="mt-1 text-xs text-muted-foreground">{c.body}</p> : null}
@@ -488,12 +520,18 @@ function OpportunityDetail() {
           ) : (
             <ul className="space-y-3">
               {(data?.tasks ?? []).map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 border-b border-[var(--os-border)] pb-3 last:border-0">
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 border-b border-[var(--os-border)] pb-3 last:border-0"
+                >
                   <div>
                     <p className="text-sm text-foreground">{t.title}</p>
                     <p className="text-xs text-muted-foreground">Due {shortDate(t.due_at)}</p>
                   </div>
-                  <OsPill label={labelize(t.status)} tone={t.status === "COMPLETED" ? "good" : "muted"} />
+                  <OsPill
+                    label={labelize(t.status)}
+                    tone={t.status === "COMPLETED" ? "good" : "muted"}
+                  />
                 </li>
               ))}
             </ul>
@@ -505,8 +543,8 @@ function OpportunityDetail() {
         <OsCard>
           <OsSectionTitle>Visualizations</OsSectionTitle>
           <p className="text-sm text-muted-foreground">
-            Concept versions, internal review and client approval tracking for this deal arrive with the
-            visualization workflow. No rendering automation is part of version 1.
+            Concept versions, internal review and client approval tracking for this deal arrive with
+            the visualization workflow. No rendering automation is part of version 1.
           </p>
         </OsCard>
       ) : null}
