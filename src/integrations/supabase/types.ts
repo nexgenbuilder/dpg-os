@@ -1125,6 +1125,7 @@ export type Database = {
           execution_method: string
           id: string
           internal_notes: string | null
+          is_selected: boolean
           name: string
           project_type: Database["public"]["Enums"]["project_type"] | null
           quantity: number
@@ -1141,6 +1142,7 @@ export type Database = {
           execution_method?: string
           id?: string
           internal_notes?: string | null
+          is_selected?: boolean
           name: string
           project_type?: Database["public"]["Enums"]["project_type"] | null
           quantity?: number
@@ -1157,6 +1159,7 @@ export type Database = {
           execution_method?: string
           id?: string
           internal_notes?: string | null
+          is_selected?: boolean
           name?: string
           project_type?: Database["public"]["Enums"]["project_type"] | null
           quantity?: number
@@ -1191,6 +1194,7 @@ export type Database = {
           projected_margin: number
           projected_markup: number
           projected_profit: number
+          proposal_branding: Json | null
           revision_reason: string | null
           selling_price: number
           sent_at: string | null
@@ -1214,6 +1218,7 @@ export type Database = {
           projected_margin?: number
           projected_markup?: number
           projected_profit?: number
+          proposal_branding?: Json | null
           revision_reason?: string | null
           selling_price?: number
           sent_at?: string | null
@@ -1237,6 +1242,7 @@ export type Database = {
           projected_margin?: number
           projected_markup?: number
           projected_profit?: number
+          proposal_branding?: Json | null
           revision_reason?: string | null
           selling_price?: number
           sent_at?: string | null
@@ -3665,7 +3671,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assert_estimate_editable: {
+        Args: { _version_id: string }
+        Returns: undefined
+      }
       can_write: { Args: { _module: string }; Returns: boolean }
+      clone_estimate_revision: {
+        Args: { _revision_reason?: string; _source_version_id: string }
+        Returns: string
+      }
       estimate_version_is_locked: {
         Args: { _version_id: string }
         Returns: boolean

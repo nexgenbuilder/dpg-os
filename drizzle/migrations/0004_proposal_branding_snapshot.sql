@@ -1,0 +1,2 @@
+ALTER TABLE public.estimate_versions ADD COLUMN IF NOT EXISTS proposal_branding jsonb;
+COMMENT ON COLUMN public.estimate_versions.proposal_branding IS 'Frozen customer-facing branding (company name, logo, contact details, terms) captured when the version was approved, so reprints match what the customer received.';
