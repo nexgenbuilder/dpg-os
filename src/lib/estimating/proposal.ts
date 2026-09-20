@@ -42,6 +42,7 @@ export type Proposal = {
   /** Base contract price plus any options selected into this presentation. */
   totalPresentedPrice: number;
   branding: {
+    logoUrl?: string;
     companyName: string;
     license: string;
     phone: string;
@@ -68,7 +69,11 @@ export type ProposalMeta = {
 };
 
 /** The selling price a given direct cost carries at the estimate's markup. */
-export function priceForCost(directCost: number, projectFactors: FactorInput[], markupPercent: number): number {
+export function priceForCost(
+  directCost: number,
+  projectFactors: FactorInput[],
+  markupPercent: number,
+): number {
   const withFactors = applyFactors(round2(directCost), projectFactors).amount;
   return priceFromMarkup(withFactors, markupPercent);
 }
@@ -76,6 +81,62 @@ export function priceForCost(directCost: number, projectFactors: FactorInput[], 
 function brandingString(branding: Record<string, unknown>, key: string, fallback: string): string {
   const value = branding[key];
   return typeof value === "string" && value.trim() ? value : fallback;
+}
+
+/** Only HTTPS and same-origin asset paths may appear on a proposal. */
+export function proposalLogoUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const url = value.trim();
+  if (/^\/(?!\/)[^\\\s]*$/.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password
+      ? parsed.href
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Capture the resolved, whitelisted values at approval, including the logo URL. */
+export function snapshotProposalBranding(
+  branding: Record<string, unknown>,
+  fallbackLogo = "",
+): Record<string, unknown> {
+  const resolved = resolveBranding(branding);
+  return {
+    company_name: resolved.companyName,
+    license_number: resolved.license,
+    phone: resolved.phone,
+    email: resolved.email,
+    website: resolved.website,
+    address: resolved.address,
+    terms: resolved.terms,
+    payment_terms: resolved.paymentTerms,
+    validity_days: resolved.validityDays,
+    logo_url: resolved.logoUrl ?? proposalLogoUrl(fallbackLogo) ?? "",
+  };
+}
+
+function resolveBranding(branding: Record<string, unknown>): Proposal["branding"] {
+  const logoUrl = proposalLogoUrl(branding["logo_url"]);
+  const validity = Number(branding["validity_days"] ?? 30);
+  return {
+    ...(logoUrl ? { logoUrl } : {}),
+    companyName: brandingString(branding, "company_name", "DPG Outdoor Living"),
+    license: brandingString(branding, "license_number", "License number — set in Admin settings"),
+    phone: brandingString(branding, "phone", "Phone — set in Admin settings"),
+    email: brandingString(branding, "email", "Email — set in Admin settings"),
+    website: brandingString(branding, "website", "dpgoutdoorliving.com"),
+    address: brandingString(branding, "address", "Address — set in Admin settings"),
+    terms: brandingString(branding, "terms", "Terms and conditions — set in Admin settings."),
+    paymentTerms: brandingString(
+      branding,
+      "payment_terms",
+      "Payment terms — set in Admin settings.",
+    ),
+    validityDays: Number.isFinite(validity) && validity > 0 ? validity : 30,
+  };
 }
 
 /**
@@ -94,11 +155,17 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
   const cents = Math.round(result.sellingPrice * 100);
   const allocations = priced.map((item, index) => {
     const exact = cents * (totalWeight > 0 ? item.dpgCost / totalWeight : 1 / priced.length);
-    return { id: item.scope.id, index, cents: Math.floor(exact), remainder: exact - Math.floor(exact) };
+    return {
+      id: item.scope.id,
+      index,
+      cents: Math.floor(exact),
+      remainder: exact - Math.floor(exact),
+    };
   });
   const remainder = cents - allocations.reduce((sum, item) => sum + item.cents, 0);
   const ordered = [...allocations].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-  for (let index = 0; index < remainder && ordered.length; index++) ordered[index % ordered.length]!.cents++;
+  for (let index = 0; index < remainder && ordered.length; index++)
+    ordered[index % ordered.length]!.cents++;
   const allocatedPrices = new Map(allocations.map((item) => [item.id, item.cents / 100]));
   const priceOf = (scopeId: string) => {
     const allocated = allocatedPrices.get(scopeId);
@@ -122,13 +189,16 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
     };
   };
 
-  const byClass = (klass: string) => input.scopes.filter((s) => s.commercialClass === klass).map((s) => toProposalScope(s.id));
+  const byClass = (klass: string) =>
+    input.scopes.filter((s) => s.commercialClass === klass).map((s) => toProposalScope(s.id));
 
   const baseScopes = byClass("BASE");
   const baseContractPrice = round2(baseScopes.reduce((sum, scope) => sum + scope.price, 0));
   const options = byClass("OPTIONAL");
   const alternates = byClass("ALTERNATE");
-  const exclusions = input.scopes.filter((s) => s.commercialClass === "EXCLUDED").map((s) => s.name);
+  const exclusions = input.scopes
+    .filter((s) => s.commercialClass === "EXCLUDED")
+    .map((s) => s.name);
 
   const scopeNames = new Map(input.scopes.map((s) => [s.id, s.name]));
   const allowances: ProposalAllowance[] = meta.allowanceDescriptions.map((a) => ({
@@ -137,7 +207,9 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
     amount: round2(a.amount),
   }));
 
-  const selectedOptionPrices = [...options, ...alternates].filter((o) => included.includes(o.id)).reduce((total, o) => total + o.price, 0);
+  const selectedOptionPrices = [...options, ...alternates]
+    .filter((o) => included.includes(o.id))
+    .reduce((total, o) => total + o.price, 0);
 
   return {
     estimateCode: meta.estimateCode,
@@ -155,17 +227,6 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
     allowances,
     selectedOptionIds: included,
     totalPresentedPrice: round2(baseContractPrice + selectedOptionPrices),
-    branding: {
-      companyName: brandingString(meta.branding, "company_name", "DPG Outdoor Living"),
-      license: brandingString(meta.branding, "license_number", "License number — set in Admin settings"),
-      phone: brandingString(meta.branding, "phone", "Phone — set in Admin settings"),
-      email: brandingString(meta.branding, "email", "Email — set in Admin settings"),
-      website: brandingString(meta.branding, "website", "dpgoutdoorliving.com"),
-      address: brandingString(meta.branding, "address", "Address — set in Admin settings"),
-      terms: brandingString(meta.branding, "terms", "Terms and conditions — set in Admin settings."),
-      paymentTerms: brandingString(meta.branding, "payment_terms", "Payment terms — set in Admin settings."),
-      validityDays: Number(meta.branding["validity_days"] ?? 30) || 30,
-    },
+    branding: resolveBranding(meta.branding),
   };
 }
-

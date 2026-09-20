@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { canProposal } from "@/components/os/estimate-version-history";
+import { useCanWrite } from "@/lib/os-permissions";
 import { useOsSession } from "@/lib/os-session";
 import { nextEstimateCode } from "@/lib/estimating/data";
 import { VERSION_STATUS_LABELS } from "@/lib/estimating/types";
@@ -47,7 +50,7 @@ function useEstimates() {
         supabase.from("opportunities").select("id, opportunity_code, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
         supabase.from("companies").select("id, name"),
-        supabase.from("properties").select("id, address, city"),
+        supabase.from("properties").select("id, address, city").eq("is_archived", false),
       ]);
       for (const result of [estimates, versions, opps, contacts, companies, properties]) {
         if (result.error) throw result.error;
@@ -90,6 +93,7 @@ function EstimatingIndex() {
   const { data, isLoading, error, refetch } = useEstimates();
   const { data: session } = useOsSession();
   const client = useQueryClient();
+  const { data: canWrite = false } = useCanWrite("estimating");
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -154,7 +158,9 @@ function EstimatingIndex() {
         eyebrow="Estimating"
         title="Estimates"
         subtitle="Build a price, review the details, and prepare a proposal."
-        actions={<OsButton onClick={() => setOpen(true)}>New estimate</OsButton>}
+        actions={
+          canWrite ? <OsButton onClick={() => setOpen(true)}>New estimate</OsButton> : undefined
+        }
       />
 
       {data ? (
@@ -238,6 +244,7 @@ function EstimatingIndex() {
                 "Quoted price",
                 ...(showFinancials ? ["Projected cost", "Margin"] : []),
                 "Created",
+                "Actions",
               ]}
             >
               {matchingRows.map((estimate) => (
@@ -294,6 +301,21 @@ function EstimatingIndex() {
                   ) : null}
                   <td className="px-2 py-4 text-xs text-muted-foreground">
                     {shortDate(estimate.created_at)}
+                  </td>
+                  <td>
+                    <OsActions label={`Actions for ${estimate.name}`}>
+                      <OsActionLink to="/os/estimating/$id" params={{ id: estimate.id }}>
+                        Open estimate
+                      </OsActionLink>
+                      {estimate.latest && canProposal(estimate.latest.status) ? (
+                        <OsActionLink
+                          to="/os/proposal/$versionId"
+                          params={{ versionId: estimate.latest.id }}
+                        >
+                          View proposal
+                        </OsActionLink>
+                      ) : null}
+                    </OsActions>
                   </td>
                 </tr>
               ))}

@@ -1,3 +1,4 @@
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -28,19 +29,32 @@ function useCompany(id: string) {
   return useQuery({
     queryKey: ["os-company", id],
     queryFn: async () => {
-      const [company, contacts, relationships, opportunities, projects, activities] = await Promise.all([
-        supabase.from("companies").select("*").eq("id", id).maybeSingle(),
-        supabase.from("contacts").select("id, first_name, last_name, role_title, email, phone").eq("company_id", id),
-        supabase.from("relationships").select("id, relationship_type, tier, introductions, notes, last_interaction_at").eq("company_id", id),
-        supabase.from("opportunities").select("id, opportunity_code, name, stage, estimated_value, created_at").eq("company_id", id),
-        supabase.from("projects").select("id, project_code, name, status, progress, contract_value").eq("company_id", id),
-        supabase
-          .from("activities")
-          .select("id, title, body, created_at")
-          .eq("related_type", "company")
-          .eq("related_id", id)
-          .order("created_at", { ascending: false }),
-      ]);
+      const [company, contacts, relationships, opportunities, projects, activities] =
+        await Promise.all([
+          supabase.from("companies").select("*").eq("id", id).maybeSingle(),
+          supabase
+            .from("contacts")
+            .select("id, first_name, last_name, role_title, email, phone")
+            .eq("company_id", id),
+          supabase
+            .from("relationships")
+            .select("id, relationship_type, tier, introductions, notes, last_interaction_at")
+            .eq("company_id", id),
+          supabase
+            .from("opportunities")
+            .select("id, opportunity_code, name, stage, estimated_value, created_at")
+            .eq("company_id", id),
+          supabase
+            .from("projects")
+            .select("id, project_code, name, status, progress, contract_value")
+            .eq("company_id", id),
+          supabase
+            .from("activities")
+            .select("id, title, body, created_at")
+            .eq("related_type", "company")
+            .eq("related_id", id)
+            .order("created_at", { ascending: false }),
+        ]);
       return {
         company: company.data,
         contacts: contacts.data ?? [],
@@ -81,7 +95,12 @@ function CompanyDetail() {
         eyebrow={labelize(co.company_type)}
         title={co.name}
         subtitle={[co.city, co.state].filter(Boolean).join(", ") || co.website || "—"}
-        actions={<OsPill label={labelize(co.relationship_tier)} tone="accent" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OsEditRecordButton table="companies" id={co.id} />
+            <OsPill label={labelize(co.relationship_tier)} tone="accent" />
+          </div>
+        }
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -128,12 +147,18 @@ function CompanyDetail() {
                   <li key={r.id} className="rounded-sm border border-[var(--os-border)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-medium text-foreground">{r.relationship_type}</p>
-                      <OsPill label={labelize(r.tier)} tone={r.tier === "STRATEGIC" ? "accent" : "muted"} />
+                      <OsPill
+                        label={labelize(r.tier)}
+                        tone={r.tier === "STRATEGIC" ? "accent" : "muted"}
+                      />
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {r.introductions} introductions · last contact {relativeDays(r.last_interaction_at)}
+                      {r.introductions} introductions · last contact{" "}
+                      {relativeDays(r.last_interaction_at)}
                     </p>
-                    {r.notes ? <p className="mt-2 text-sm text-muted-foreground">{r.notes}</p> : null}
+                    {r.notes ? (
+                      <p className="mt-2 text-sm text-muted-foreground">{r.notes}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

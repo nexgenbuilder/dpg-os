@@ -1,3 +1,6 @@
+import { OsTable } from "@/components/os/os-form";
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -33,8 +36,8 @@ export function useInventory() {
         ...i,
         available: Number(i.quantity_on_hand ?? 0) - Number(i.quantity_allocated ?? 0),
         value: Number(i.quantity_on_hand ?? 0) * Number(i.average_unit_cost ?? 0),
-        locationName: i.location_id ? locs.get(i.location_id) ?? null : null,
-        supplierName: i.supplier_id ? sups.get(i.supplier_id) ?? null : null,
+        locationName: i.location_id ? (locs.get(i.location_id) ?? null) : null,
+        supplierName: i.supplier_id ? (sups.get(i.supplier_id) ?? null) : null,
       }));
     },
   });
@@ -48,11 +51,15 @@ function InventoryPage() {
   const categories = Array.from(new Set(items.map((i) => i.category))).sort();
   const lowStock = items.filter((i) => i.available <= Number(i.reorder_threshold ?? 0));
   const visible = items
-    .filter((i) => (category === "all" ? true : category === "low" ? lowStock.includes(i) : i.category === category))
     .filter((i) =>
-      search.length < 2
+      category === "all"
         ? true
-        : `${i.name} ${i.sku}`.toLowerCase().includes(search.toLowerCase()),
+        : category === "low"
+          ? lowStock.includes(i)
+          : i.category === category,
+    )
+    .filter((i) =>
+      search.length < 2 ? true : `${i.name} ${i.sku}`.toLowerCase().includes(search.toLowerCase()),
     );
 
   return (
@@ -73,11 +80,18 @@ function InventoryPage() {
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OsMetric label="Items tracked" value={String(items.length)} />
-        <OsMetric label="Inventory value" value={money(items.reduce((s, i) => s + i.value, 0))} accent />
+        <OsMetric
+          label="Inventory value"
+          value={money(items.reduce((s, i) => s + i.value, 0))}
+          accent
+        />
         <OsMetric
           label="Allocated to projects"
           value={money(
-            items.reduce((s, i) => s + Number(i.quantity_allocated ?? 0) * Number(i.average_unit_cost ?? 0), 0),
+            items.reduce(
+              (s, i) => s + Number(i.quantity_allocated ?? 0) * Number(i.average_unit_cost ?? 0),
+              0,
+            ),
           )}
         />
         <OsMetric label="At or below reorder" value={String(lowStock.length)} />
@@ -96,7 +110,11 @@ function InventoryPage() {
         options={[
           { id: "all", label: "All", count: items.length },
           { id: "low", label: "Low stock", count: lowStock.length },
-          ...categories.map((c) => ({ id: c, label: c, count: items.filter((i) => i.category === c).length })),
+          ...categories.map((c) => ({
+            id: c,
+            label: c,
+            count: items.filter((i) => i.category === c).length,
+          })),
         ]}
         active={category}
         onChange={setCategory}
@@ -105,54 +123,60 @@ function InventoryPage() {
       {isLoading ? <OsEmpty message="Loading inventory…" /> : null}
 
       <OsCard className="overflow-x-auto p-0">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead>
-            <tr className="border-b border-[var(--os-border)] text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              <th className="px-4 py-3">Item</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3 text-right">On hand</th>
-              <th className="px-4 py-3 text-right">Allocated</th>
-              <th className="px-4 py-3 text-right">Available</th>
-              <th className="px-4 py-3 text-right">Value</th>
-              <th className="px-4 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((i) => {
-              const low = i.available <= Number(i.reorder_threshold ?? 0);
-              return (
-                <tr key={i.id} className="border-b border-[var(--os-border)] last:border-0">
-                  <td className="px-4 py-3">
-                    <Link
-                      to="/os/inventory/$id"
-                      params={{ id: i.id }}
-                      className="font-medium text-foreground hover:text-accent"
-                    >
-                      {i.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {i.sku} · {i.locationName ?? "No location"}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{i.category}</td>
-                  <td className="px-4 py-3 text-right text-foreground">
-                    {Number(i.quantity_on_hand).toLocaleString()} {i.unit}
-                  </td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">
-                    {Number(i.quantity_allocated).toLocaleString()}
-                  </td>
-                  <td className={`px-4 py-3 text-right ${low ? "text-accent" : "text-foreground"}`}>
-                    {i.available.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{money(i.value)}</td>
-                  <td className="px-4 py-3">
-                    <OsPill label={low ? "Reorder" : "In stock"} tone={low ? "warn" : "good"} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <OsTable
+          head={[
+            "Item",
+            "Category",
+            "On hand",
+            "Allocated",
+            "Available",
+            "Value",
+            "Status",
+            "Actions",
+          ]}
+        >
+          {visible.map((i) => {
+            const low = i.available <= Number(i.reorder_threshold ?? 0);
+            return (
+              <tr key={i.id} className="border-b border-[var(--os-border)] last:border-0">
+                <td className="px-4 py-3">
+                  <Link
+                    to="/os/inventory/$id"
+                    params={{ id: i.id }}
+                    className="font-medium text-foreground hover:text-accent"
+                  >
+                    {i.name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {i.sku} · {i.locationName ?? "No location"}
+                  </p>
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{i.category}</td>
+                <td className="px-4 py-3 text-right text-foreground">
+                  {Number(i.quantity_on_hand).toLocaleString()} {i.unit}
+                </td>
+                <td className="px-4 py-3 text-right text-muted-foreground">
+                  {Number(i.quantity_allocated).toLocaleString()}
+                </td>
+                <td className={`px-4 py-3 text-right ${low ? "text-accent" : "text-foreground"}`}>
+                  {i.available.toLocaleString()}
+                </td>
+                <td className="px-4 py-3 text-right text-muted-foreground">{money(i.value)}</td>
+                <td className="px-4 py-3">
+                  <OsPill label={low ? "Reorder" : "In stock"} tone={low ? "warn" : "good"} />
+                </td>
+                <td className="os-actions-cell">
+                  <OsActions>
+                    <OsActionLink to="/os/inventory/$id" params={{ id: i.id }}>
+                      Open item
+                    </OsActionLink>
+                    <OsEditRecordButton table="inventory_items" id={i.id} label="Edit" />
+                  </OsActions>
+                </td>
+              </tr>
+            );
+          })}
+        </OsTable>
         {!isLoading && visible.length === 0 ? <OsEmpty message="No items in this view." /> : null}
       </OsCard>
     </>

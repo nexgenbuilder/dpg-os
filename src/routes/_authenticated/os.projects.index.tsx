@@ -1,3 +1,5 @@
+import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -56,8 +58,8 @@ export function useProjects() {
           invoiced,
           collected,
           outstanding: invoiced - collected,
-          pm: p.project_manager_id ? names.get(p.project_manager_id) ?? null : null,
-          rep: p.sales_rep_id ? names.get(p.sales_rep_id) ?? null : null,
+          pm: p.project_manager_id ? (names.get(p.project_manager_id) ?? null) : null,
+          rep: p.sales_rep_id ? (names.get(p.sales_rep_id) ?? null) : null,
         };
       });
     },
@@ -83,8 +85,10 @@ function ProjectsPage() {
     attention: (p) => p.status === "ON_HOLD" || p.outstanding > 0,
     mine: (p) => p.project_manager_id === session?.userId || p.sales_rep_id === session?.userId,
   };
-  const visible = projects.filter(filters[view] ?? filters['all']!);
-  const active = projects.filter((p) => p.status === "ACTIVE" || p.status === "PRECONSTRUCTION" || p.status === "SCHEDULED");
+  const visible = projects.filter(filters[view] ?? filters["all"]!);
+  const active = projects.filter(
+    (p) => p.status === "ACTIVE" || p.status === "PRECONSTRUCTION" || p.status === "SCHEDULED",
+  );
 
   return (
     <>
@@ -102,16 +106,27 @@ function ProjectsPage() {
           hint="Including approved change orders"
         />
         <OsMetric label="Collected" value={money(projects.reduce((s, p) => s + p.collected, 0))} />
-        <OsMetric label="Outstanding" value={money(projects.reduce((s, p) => s + p.outstanding, 0))} />
+        <OsMetric
+          label="Outstanding"
+          value={money(projects.reduce((s, p) => s + p.outstanding, 0))}
+        />
       </div>
 
       <OsFilterBar
         options={[
           { id: "all", label: "All", count: projects.length },
-          { id: "active", label: "Active", count: projects.filter(filters['active']!).length },
-          { id: "preconstruction", label: "Upcoming", count: projects.filter(filters['preconstruction']!).length },
-          { id: "attention", label: "Needs attention", count: projects.filter(filters['attention']!).length },
-          { id: "mine", label: "My projects", count: projects.filter(filters['mine']!).length },
+          { id: "active", label: "Active", count: projects.filter(filters["active"]!).length },
+          {
+            id: "preconstruction",
+            label: "Upcoming",
+            count: projects.filter(filters["preconstruction"]!).length,
+          },
+          {
+            id: "attention",
+            label: "Needs attention",
+            count: projects.filter(filters["attention"]!).length,
+          },
+          { id: "mine", label: "My projects", count: projects.filter(filters["mine"]!).length },
         ]}
         active={view}
         onChange={setView}
@@ -122,7 +137,7 @@ function ProjectsPage() {
 
       <div className="grid gap-3 lg:grid-cols-2">
         {visible.map((p) => (
-          <Link key={p.id} to="/os/projects/$id" params={{ id: p.id }} className="block">
+          <article key={p.id}>
             <OsCard className="h-full transition-colors hover:border-accent/60">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -147,33 +162,53 @@ function ProjectsPage() {
 
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Contract</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Contract
+                  </p>
                   <p className="text-sm text-foreground">{money(p.currentContract)}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Collected</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Collected
+                  </p>
                   <p className="text-sm text-foreground">{money(p.collected)}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Outstanding</p>
-                  <p className={p.outstanding > 0 ? "text-sm text-accent" : "text-sm text-foreground"}>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Outstanding
+                  </p>
+                  <p
+                    className={
+                      p.outstanding > 0 ? "text-sm text-accent" : "text-sm text-foreground"
+                    }
+                  >
                     {money(p.outstanding)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Target</p>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Target
+                  </p>
                   <p className="text-sm text-foreground">{shortDate(p.target_completion)}</p>
                 </div>
               </div>
 
               <p className="mt-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                PM {p.pm ?? "Unassigned"} · Rep {p.rep ?? "Unassigned"} · Source {p.lead_source ?? "—"}
+                PM {p.pm ?? "Unassigned"} · Rep {p.rep ?? "Unassigned"} · Source{" "}
+                {p.lead_source ?? "—"}
               </p>
+              <div className="mt-5 border-t border-[var(--os-border)] pt-4">
+                <OsActions>
+                  <OsActionLink to="/os/projects/$id" params={{ id: p.id }}>
+                    Open project
+                  </OsActionLink>
+                  <OsEditRecordButton table="projects" id={p.id} label="Edit" />
+                </OsActions>
+              </div>
             </OsCard>
-          </Link>
+          </article>
         ))}
       </div>
     </>
   );
 }
-

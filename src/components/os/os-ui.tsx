@@ -32,7 +32,7 @@ export function OsCard({ className, children }: { className?: string; children: 
   return (
     <div
       className={cn(
-        "rounded-xl border border-[var(--os-border)] bg-[var(--os-card)] p-5",
+        "os-panel rounded-xl border border-[var(--os-border)] bg-[var(--os-card)] p-5",
         className,
       )}
     >
@@ -46,15 +46,29 @@ export function OsMetric({
   value,
   hint,
   accent,
+  icon,
+  action,
 }: {
   label: string;
   value: string;
   hint?: string;
   accent?: boolean;
+  icon?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <OsCard className="p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        {icon ? (
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent"
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        ) : null}
+      </div>
       <p
         className={cn(
           "mt-2 text-2xl font-semibold tabular-nums leading-tight",
@@ -64,6 +78,7 @@ export function OsMetric({
         {value}
       </p>
       {hint ? <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p> : null}
+      {action ? <div className="mt-4 border-t border-[var(--os-border)] pt-3">{action}</div> : null}
     </OsCard>
   );
 }

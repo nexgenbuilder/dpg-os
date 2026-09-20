@@ -1,4 +1,11 @@
-import type { ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -13,7 +20,15 @@ export function OsInput({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
   return (
-    <label className="block min-w-0">
+    <label
+      className={cn(
+        "block min-w-0",
+        className
+          ?.split(/\s+/)
+          .filter((name) => /(^|:)col-span-/.test(name))
+          .join(" "),
+      )}
+    >
       {label ? (
         <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
       ) : null}
@@ -29,7 +44,15 @@ export function OsSelect({
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string; children: ReactNode }) {
   return (
-    <label className="block min-w-0">
+    <label
+      className={cn(
+        "block min-w-0",
+        className
+          ?.split(/\s+/)
+          .filter((name) => /(^|:)col-span-/.test(name))
+          .join(" "),
+      )}
+    >
       {label ? (
         <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
       ) : null}
@@ -46,7 +69,15 @@ export function OsTextarea({
   ...props
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
   return (
-    <label className="block min-w-0">
+    <label
+      className={cn(
+        "block min-w-0",
+        className
+          ?.split(/\s+/)
+          .filter((name) => /(^|:)col-span-/.test(name))
+          .join(" "),
+      )}
+    >
       {label ? (
         <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
       ) : null}
@@ -105,19 +136,43 @@ export function OsDialog({
 }
 
 export function OsTable({ head, children }: { head: string[]; children: ReactNode }) {
+  function flatten(nodes: ReactNode): ReactNode[] {
+    return Children.toArray(nodes).flatMap((node) =>
+      isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment
+        ? flatten(node.props.children)
+        : [node],
+    );
+  }
+  const rows = flatten(children).map((row, rowIndex) => {
+    if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== "tr") return row;
+    const cells = flatten(row.props.children).map((cell, index) => {
+      if (!isValidElement<{ colSpan?: number }>(cell) || cell.type !== "td") return cell;
+      return cloneElement(cell as ReactElement<Record<string, unknown>>, {
+        key: cell.key ?? index,
+        "data-label": cell.props.colSpan ? undefined : head[index],
+      });
+    });
+    return cloneElement(row, { key: row.key ?? rowIndex }, cells);
+  });
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
+      <table className="os-record-table w-full min-w-[640px] text-left text-sm">
         <thead>
           <tr className="border-b border-[var(--os-border)]">
             {head.map((h) => (
-              <th key={h} className="px-2 py-3 text-xs font-medium text-muted-foreground">
+              <th
+                key={h}
+                className={cn(
+                  "px-3 py-3 text-xs font-medium text-muted-foreground",
+                  h === "Actions" && "os-actions-cell",
+                )}
+              >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>{rows}</tbody>
       </table>
     </div>
   );

@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { Check, Plus } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { useCanWrite } from "@/lib/os-permissions";
+import { OsActionButton, OsActions, OsConfirmAction } from "@/components/os/os-actions";
+import { OsButton, OsDialog, OsInput, OsSelect } from "@/components/os/os-form";
 import { useOsSession } from "@/lib/os-session";
 import {
   labelize,
@@ -51,6 +54,8 @@ function useTasks() {
         supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }),
         supabase.from("profiles").select("id, full_name").eq("is_active", true).order("full_name"),
       ]);
+      if (tasks.error) throw tasks.error;
+      if (staff.error) throw staff.error;
       return { tasks: tasks.data ?? [], staff: staff.data ?? [] };
     },
   });
@@ -65,7 +70,10 @@ function startOfToday() {
 function TasksPage() {
   const qc = useQueryClient();
   const { data: session } = useOsSession();
-  const { data, isLoading } = useTasks();
+  const { data, isLoading, error } = useTasks();
+  const { data: canWrite = false } = useCanWrite("work");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const { view: requestedView } = Route.useSearch();
   const [view, setView] = useState(requestedView ?? "mine");
   useEffect(() => {
@@ -102,34 +110,48 @@ function TasksPage() {
 
   const complete = useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
+      if (!canWrite) throw new Error("You do not have permission to update tasks.");
       const { error } = await supabase
         .from("tasks")
         .update({
           status: done ? "COMPLETED" : "OPEN",
           completed_at: done ? new Date().toISOString() : null,
         })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id")
+        .single();
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["os-tasks"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["os-tasks"] });
+      qc.invalidateQueries({ queryKey: ["os-command-center"] });
+      qc.invalidateQueries({ queryKey: ["os-my-work"] });
+    },
   });
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("tasks").insert({
+      if (!canWrite || !form.title.trim())
+        throw new Error("Enter a title and ensure you have permission to save tasks.");
+      const payload = {
         title: form.title.trim(),
         description: form.description.trim() || null,
         task_type: form.task_type,
         priority: form.priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
         due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
-        assigned_to: form.assigned_to || session?.userId || null,
-        created_by: session?.userId ?? null,
-      });
+        assigned_to: form.assigned_to || (editId ? null : session?.userId) || null,
+      };
+      const { error } = editId
+        ? await supabase.from("tasks").update(payload).eq("id", editId).select("id").single()
+        : await supabase.from("tasks").insert({ ...payload, created_by: session?.userId ?? null });
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["os-tasks"] });
       setShowForm(false);
+      setEditId(null);
+      qc.invalidateQueries({ queryKey: ["os-command-center"] });
+      qc.invalidateQueries({ queryKey: ["os-my-work"] });
       setForm({
         title: "",
         description: "",
@@ -138,6 +160,25 @@ function TasksPage() {
         due_at: "",
         assigned_to: "",
       });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: async () => {
+      if (!canWrite || !pendingDelete) throw new Error("You cannot delete this task.");
+      const result = await supabase
+        .from("tasks")
+        .delete()
+        .eq("id", pendingDelete.id)
+        .select("id")
+        .single();
+      if (result.error) throw result.error;
+    },
+    onSuccess: () => {
+      setPendingDelete(null);
+      qc.invalidateQueries({ queryKey: ["os-tasks"] });
+      qc.invalidateQueries({ queryKey: ["os-command-center"] });
+      qc.invalidateQueries({ queryKey: ["os-my-work"] });
     },
   });
 
@@ -152,15 +193,34 @@ function TasksPage() {
         title="Tasks"
         subtitle="One task system attached to every record in DPG OS."
         actions={
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="inline-flex h-9 items-center gap-2 rounded-sm bg-accent px-3 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground"
+          <OsActionButton
+            action="add"
+            variant="primary"
+            disabled={!canWrite}
+            onClick={() => {
+              create.reset();
+              setEditId(null);
+              setForm({
+                title: "",
+                description: "",
+                task_type: "CALL",
+                priority: "MEDIUM",
+                due_at: "",
+                assigned_to: "",
+              });
+              setShowForm(true);
+            }}
           >
-            <Plus className="h-3.5 w-3.5" /> New task
-          </button>
+            New task
+          </OsActionButton>
         }
       />
 
+      {error || complete.error ? (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {error?.message ?? complete.error?.message}
+        </p>
+      ) : null}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <OsMetric label="My open tasks" value={String(buckets.mine.length)} accent />
         <OsMetric label="Due today" value={String(buckets.today.length)} />
@@ -169,16 +229,22 @@ function TasksPage() {
       </div>
 
       {showForm ? (
-        <OsCard className="mb-5">
+        <OsDialog
+          title={editId ? "Edit task" : "New task"}
+          onClose={() => {
+            if (!create.isPending) setShowForm(false);
+          }}
+        >
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              className={input}
+            <OsInput
+              label="Task title"
+              required
               placeholder="Task title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
-            <select
-              className={input}
+            <OsSelect
+              label="Task type"
               value={form.task_type}
               onChange={(e) => setForm({ ...form, task_type: e.target.value })}
             >
@@ -187,9 +253,9 @@ function TasksPage() {
                   {labelize(t)}
                 </option>
               ))}
-            </select>
-            <select
-              className={input}
+            </OsSelect>
+            <OsSelect
+              label="Priority"
               value={form.priority}
               onChange={(e) => setForm({ ...form, priority: e.target.value })}
             >
@@ -198,40 +264,53 @@ function TasksPage() {
                   {labelize(p)} priority
                 </option>
               ))}
-            </select>
-            <input
-              className={input}
+            </OsSelect>
+            <OsInput
+              label="Due date and time"
               type="datetime-local"
               value={form.due_at}
               onChange={(e) => setForm({ ...form, due_at: e.target.value })}
             />
-            <select
-              className={input}
+            <OsSelect
+              label="Assigned to"
               value={form.assigned_to}
               onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
             >
-              <option value="">Assign to me</option>
+              <option value="">{editId ? "Unassigned" : "Assign to me"}</option>
               {staff.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.full_name}
                 </option>
               ))}
-            </select>
-            <input
-              className={input}
-              placeholder="Description (optional)"
+            </OsSelect>
+            <OsInput
+              label="Description (optional)"
+              placeholder="Description"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </div>
-          <button
-            disabled={!form.title.trim() || create.isPending}
-            onClick={() => create.mutate()}
-            className="mt-4 rounded-sm bg-accent px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-40"
-          >
-            Create task
-          </button>
-        </OsCard>
+          {create.error ? (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {create.error.message}
+            </p>
+          ) : null}
+          <div className="mt-5 flex justify-end gap-2">
+            <OsButton
+              variant="ghost"
+              disabled={create.isPending}
+              onClick={() => setShowForm(false)}
+            >
+              Cancel
+            </OsButton>
+            <OsButton
+              disabled={!form.title.trim() || create.isPending}
+              onClick={() => create.mutate()}
+            >
+              {create.isPending ? "Saving…" : editId ? "Save task" : "Create task"}
+            </OsButton>
+          </div>
+        </OsDialog>
       ) : null}
 
       <OsFilterBar
@@ -258,17 +337,6 @@ function TasksPage() {
               const overdue = t.status !== "COMPLETED" && t.due_at && new Date(t.due_at) < today;
               return (
                 <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <button
-                    aria-label="Toggle complete"
-                    onClick={() => complete.mutate({ id: t.id, done: t.status !== "COMPLETED" })}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
-                      t.status === "COMPLETED"
-                        ? "border-accent bg-accent text-accent-foreground"
-                        : "border-[var(--os-border)] text-transparent hover:border-accent"
-                    }`}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
                   <div className="min-w-0 flex-1">
                     <p
                       className={`text-sm ${t.status === "COMPLETED" ? "text-muted-foreground line-through" : "text-foreground"}`}
@@ -280,6 +348,46 @@ function TasksPage() {
                       {t.related_label ? ` · ${t.related_label}` : ""}
                     </p>
                   </div>
+                  <OsActions label={`Actions for ${t.title}`}>
+                    <OsActionButton
+                      action={t.status === "COMPLETED" ? "restore" : "save"}
+                      disabled={!canWrite || complete.isPending}
+                      onClick={() => complete.mutate({ id: t.id, done: t.status !== "COMPLETED" })}
+                    >
+                      {t.status === "COMPLETED" ? "Reopen" : "Complete"}
+                    </OsActionButton>
+                    <OsActionButton
+                      action="edit"
+                      disabled={!canWrite}
+                      onClick={() => {
+                        create.reset();
+                        setEditId(t.id);
+                        const date = t.due_at ? new Date(t.due_at) : null;
+                        const localDate = date
+                          ? new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+                              .toISOString()
+                              .slice(0, 16)
+                          : "";
+                        setForm({
+                          title: t.title,
+                          description: t.description ?? "",
+                          task_type: t.task_type,
+                          priority: t.priority,
+                          assigned_to: t.assigned_to ?? "",
+                          due_at: localDate,
+                        });
+                        setShowForm(true);
+                      }}
+                    />
+                    <OsActionButton
+                      action="delete"
+                      disabled={!canWrite}
+                      onClick={() => {
+                        remove.reset();
+                        setPendingDelete({ id: t.id, title: t.title });
+                      }}
+                    />
+                  </OsActions>
                   <span className="text-xs text-muted-foreground">{shortDate(t.due_at)}</span>
                   <OsPill
                     label={overdue ? "Overdue" : labelize(t.priority)}
@@ -297,6 +405,18 @@ function TasksPage() {
           </ul>
         )}
       </OsCard>
+      {pendingDelete ? (
+        <OsConfirmAction
+          title="Delete task?"
+          description={`“${pendingDelete.title}” will be permanently removed. This cannot be undone.`}
+          confirmLabel="Delete task"
+          destructive
+          pending={remove.isPending}
+          error={remove.error?.message}
+          onConfirm={() => remove.mutate()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      ) : null}
     </>
   );
 }

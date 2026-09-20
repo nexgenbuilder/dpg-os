@@ -1,3 +1,4 @@
+import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -23,7 +24,15 @@ export const Route = createFileRoute("/_authenticated/os/leads/$id")({
   component: LeadDetail,
 });
 
-const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFYING", "QUALIFIED", "UNQUALIFIED", "CONVERTED", "LOST"] as const;
+const LEAD_STATUSES = [
+  "NEW",
+  "CONTACTED",
+  "QUALIFYING",
+  "QUALIFIED",
+  "UNQUALIFIED",
+  "CONVERTED",
+  "LOST",
+] as const;
 
 function useLead(id: string) {
   return useQuery({
@@ -31,7 +40,11 @@ function useLead(id: string) {
     queryFn: async () => {
       const [lead, profiles] = await Promise.all([
         supabase.from("leads").select("*").eq("id", id).maybeSingle(),
-        supabase.from("profiles").select("id, full_name, title").eq("is_active", true).order("full_name"),
+        supabase
+          .from("profiles")
+          .select("id, full_name, title")
+          .eq("is_active", true)
+          .order("full_name"),
       ]);
       return { lead: lead.data, staff: profiles.data ?? [] };
     },
@@ -63,7 +76,11 @@ function useLeadThread(id: string, label: string) {
           .order("occurred_at", { ascending: false }),
       ]);
       void label;
-      return { activities: activities.data ?? [], tasks: tasks.data ?? [], comms: comms.data ?? [] };
+      return {
+        activities: activities.data ?? [],
+        tasks: tasks.data ?? [],
+        comms: comms.data ?? [],
+      };
     },
   });
 }
@@ -114,7 +131,10 @@ function LeadDetail() {
 
   return (
     <>
-      <Link to="/os/leads" className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-accent">
+      <Link
+        to="/os/leads"
+        className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-accent"
+      >
         <ArrowLeft className="h-3.5 w-3.5" /> All leads
       </Link>
 
@@ -124,6 +144,7 @@ function LeadDetail() {
         subtitle={[lead.city, lead.state].filter(Boolean).join(", ") || "Location not provided"}
         actions={
           <div className="flex flex-wrap gap-2">
+            <OsEditRecordButton table="leads" id={lead.id} />
             <select
               value={lead.status}
               onChange={(e) => patch.mutate({ status: e.target.value })}
@@ -192,7 +213,10 @@ function LeadDetail() {
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <OsField label="Property address" value={lead.property_address ?? "—"} />
-              <OsField label="Estimated budget" value={lead.estimated_budget ? money(Number(lead.estimated_budget)) : "—"} />
+              <OsField
+                label="Estimated budget"
+                value={lead.estimated_budget ? money(Number(lead.estimated_budget)) : "—"}
+              />
               <OsField label="Desired start" value={shortDate(lead.desired_start_date)} />
               <OsField label="Desired completion" value={shortDate(lead.desired_completion_date)} />
               <OsField label="Campaign" value={lead.campaign ?? "—"} />
@@ -204,8 +228,30 @@ function LeadDetail() {
             <OsCard>
               <OsSectionTitle>Contact</OsSectionTitle>
               <div className="space-y-3">
-                <OsField label="Phone" value={lead.phone ? <a href={`tel:${lead.phone}`} className="hover:text-accent">{lead.phone}</a> : "—"} />
-                <OsField label="Email" value={lead.email ? <a href={`mailto:${lead.email}`} className="hover:text-accent">{lead.email}</a> : "—"} />
+                <OsField
+                  label="Phone"
+                  value={
+                    lead.phone ? (
+                      <a href={`tel:${lead.phone}`} className="hover:text-accent">
+                        {lead.phone}
+                      </a>
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
+                <OsField
+                  label="Email"
+                  value={
+                    lead.email ? (
+                      <a href={`mailto:${lead.email}`} className="hover:text-accent">
+                        {lead.email}
+                      </a>
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
                 <OsField label="Last contact" value={shortDate(lead.last_contact_at)} />
                 <OsField label="Next action" value={lead.next_action ?? "—"} />
                 <OsField label="Next action date" value={shortDate(lead.next_action_at)} />
@@ -271,7 +317,10 @@ function LeadDetail() {
                       {labelize(t.task_type)} · due {shortDate(t.due_at)}
                     </p>
                   </div>
-                  <OsPill label={labelize(t.status)} tone={t.status === "COMPLETED" ? "good" : "muted"} />
+                  <OsPill
+                    label={labelize(t.status)}
+                    tone={t.status === "COMPLETED" ? "good" : "muted"}
+                  />
                 </li>
               ))}
             </ul>
@@ -289,9 +338,13 @@ function LeadDetail() {
                 <li key={c.id} className="border-l-2 border-[var(--os-border)] pl-4">
                   <div className="flex items-center gap-2">
                     <OsPill label={labelize(c.comm_type)} />
-                    <span className="text-xs text-muted-foreground">{shortDate(c.occurred_at)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {shortDate(c.occurred_at)}
+                    </span>
                   </div>
-                  {c.subject ? <p className="mt-1 text-sm font-medium text-foreground">{c.subject}</p> : null}
+                  {c.subject ? (
+                    <p className="mt-1 text-sm font-medium text-foreground">{c.subject}</p>
+                  ) : null}
                   {c.body ? <p className="text-sm text-muted-foreground">{c.body}</p> : null}
                 </li>
               ))}
