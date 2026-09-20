@@ -365,6 +365,8 @@ function BidWorkspace() {
         ) : null}
       </OsCard>
 
+      <EstimateVersionHistory versions={versions} currentVersionId={version?.id} onOpenVersion={setVersionId} />
+
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         {/* Scopes */}
         <div className="space-y-4">
