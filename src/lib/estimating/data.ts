@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import type { CommercialClass, CostLineInput, ExecutionMethod, FactorInput, LineType, Responsibility, ScopeInput, TargetEconomics } from "./types";
+import type { TargetEconomics } from "./types";
+export { buildEstimateInput } from "./input";
 
 export function useEstimatingCatalog() {
   return useQuery({
@@ -13,13 +14,16 @@ export function useEstimatingCatalog() {
         supabase.from("material_classes").select("*").order("sort_order"),
         supabase.from("materials").select("*").eq("is_active", true).order("name"),
         supabase.from("vendors").select("*").eq("is_active", true).order("name"),
-        supabase.from("vendor_material_rates").select("*").eq("is_current", true),
+        supabase.from("vendor_material_rates").select("*").eq("is_current", true).lte("effective_date", new Date().toISOString().slice(0, 10)).or(`expiration_date.is.null,expiration_date.gte.${new Date().toISOString().slice(0, 10)}`),
         supabase.from("labor_classes").select("*").eq("is_active", true).order("sort_order"),
         supabase.from("subcontractors").select("*").order("name"),
         supabase.from("factors").select("*").eq("is_active", true).order("sort_order"),
         supabase.from("cost_categories").select("*").eq("is_active", true).order("sort_order"),
         supabase.from("company_settings").select("setting_key, setting_value"),
       ]);
+      for (const response of [units, classes, materials, vendors, rates, labor, subs, factors, categories, settings]) {
+        if (response.error) throw response.error;
+      }
       const settingMap = Object.fromEntries((settings.data ?? []).map((s) => [s.setting_key, s.setting_value]));
       return {
         units: units.data ?? [],
@@ -66,11 +70,12 @@ export function useEstimate(estimateId: string) {
         .eq("id", estimateId)
         .maybeSingle();
       if (error) throw error;
-      const { data: versions } = await supabase
+      const { data: versions, error: versionsError } = await supabase
         .from("estimate_versions")
         .select("*")
         .eq("estimate_id", estimateId)
         .order("version_number", { ascending: false });
+      if (versionsError) throw versionsError;
       return { estimate, versions: (versions ?? []) as EstimateVersionRow[] };
     },
     enabled: Boolean(estimateId),
@@ -85,10 +90,13 @@ export function useVersionDetail(versionId: string | undefined) {
         supabase.from("estimate_scopes").select("*").eq("version_id", versionId!).order("sort_order"),
         supabase.from("estimate_factor_applications").select("*").eq("version_id", versionId!).order("sort_order"),
       ]);
+      if (scopes.error) throw scopes.error;
+      if (factorApps.error) throw factorApps.error;
       const scopeIds = (scopes.data ?? []).map((s) => s.id);
       const lines = scopeIds.length
         ? await supabase.from("estimate_cost_lines").select("*").in("scope_id", scopeIds).order("sort_order")
-        : { data: [] as never[] };
+        : { data: [] as never[], error: null };
+      if (lines.error) throw lines.error;
       return {
         scopes: scopes.data ?? [],
         lines: (lines.data ?? []) as EstimateCostLineRow[],
@@ -128,83 +136,6 @@ export type EstimateCostLineRow = {
   sort_order: number;
 };
 
-type ScopeRow = { id: string; name: string; quantity: number; unit_code: string; execution_method: string; commercial_class: string };
-type FactorAppRow = {
-  id: string;
-  scope_id: string | null;
-  cost_line_id: string | null;
-  name: string;
-  factor_type: string;
-  value: number;
-  calculation_mode: string;
-  applies_to: string;
-};
-
-function toFactorInput(row: FactorAppRow): FactorInput {
-  return {
-    id: row.id,
-    name: row.name,
-    factorType: row.factor_type as FactorInput["factorType"],
-    value: Number(row.value),
-    calculationMode: row.calculation_mode as FactorInput["calculationMode"],
-    appliesTo: row.applies_to,
-  };
-}
-
-/** Converts database rows into the pure inputs the calculation engine expects. */
-export function buildEstimateInput(
-  scopes: ScopeRow[],
-  lines: EstimateCostLineRow[],
-  factorApps: FactorAppRow[],
-  sellingPrice: number,
-  includedOptionalScopeIds: string[],
-) {
-  const lineFactors = new Map<string, FactorInput[]>();
-  const scopeFactors = new Map<string, FactorInput[]>();
-  const projectFactors: FactorInput[] = [];
-
-  for (const app of factorApps) {
-    if (app.cost_line_id) {
-      lineFactors.set(app.cost_line_id, [...(lineFactors.get(app.cost_line_id) ?? []), toFactorInput(app)]);
-    } else if (app.scope_id) {
-      scopeFactors.set(app.scope_id, [...(scopeFactors.get(app.scope_id) ?? []), toFactorInput(app)]);
-    } else {
-      projectFactors.push(toFactorInput(app));
-    }
-  }
-
-  const scopeInputs: ScopeInput[] = scopes.map((scope) => ({
-    id: scope.id,
-    name: scope.name,
-    quantity: Number(scope.quantity),
-    unitCode: scope.unit_code,
-    executionMethod: scope.execution_method as ExecutionMethod,
-    commercialClass: scope.commercial_class as CommercialClass,
-    factors: scopeFactors.get(scope.id) ?? [],
-    lines: lines
-      .filter((line) => line.scope_id === scope.id)
-      .map<CostLineInput>((line) => ({
-        id: line.id,
-        lineType: line.line_type as LineType,
-        responsibility: line.responsibility as Responsibility,
-        description: line.description,
-        quantity: Number(line.quantity),
-        unitCode: line.unit_code,
-        unitCost: Number(line.unit_cost),
-        wasteFactor: Number(line.waste_factor),
-        burdenFactor: Number(line.burden_factor),
-        crewSize: Number(line.crew_size),
-        duration: Number(line.duration),
-        allowanceAmount: Number(line.allowance_amount),
-        markupPercent: Number(line.markup_percent),
-        selectedActualCost: line.selected_actual_cost,
-        factors: lineFactors.get(line.id) ?? [],
-      })),
-  }));
-
-  return { scopes: scopeInputs, projectFactors, sellingPrice, includedOptionalScopeIds };
-}
-
 export async function nextEstimateCode(): Promise<string> {
   const { count } = await supabase.from("estimates").select("id", { count: "exact", head: true });
   return `DPG-E-${String((count ?? 0) + 1).padStart(4, "0")}`;
@@ -222,13 +153,15 @@ export function useProposalSource(versionId: string) {
         .maybeSingle();
       if (error) throw error;
       if (!version) return null;
-      const { data: estimate } = await supabase
+      const { data: estimate, error: estimateError } = await supabase
         .from("estimates")
         .select("*, contact:contact_id(first_name, last_name), company:company_id(name), property:property_id(address, city, state, postal_code)")
         .eq("id", version.estimate_id)
         .maybeSingle();
+      if (estimateError) throw estimateError;
       return { version: version as EstimateVersionRow, estimate };
     },
     enabled: Boolean(versionId),
   });
 }
+

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Plus } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,13 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/tasks")({
+  validateSearch: (search: Record<string, unknown>): { view?: string } => {
+    const view = search["view"];
+    return typeof view === "string" &&
+      ["mine", "today", "upcoming", "overdue", "completed", "team"].includes(view)
+      ? { view }
+      : {};
+  },
   head: () => ({ meta: [{ title: "Tasks — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: TasksPage,
 });
@@ -41,10 +48,7 @@ function useTasks() {
     queryKey: ["os-tasks"],
     queryFn: async () => {
       const [tasks, staff] = await Promise.all([
-        supabase
-          .from("tasks")
-          .select("*")
-          .order("due_at", { ascending: true, nullsFirst: false }),
+        supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }),
         supabase.from("profiles").select("id, full_name").eq("is_active", true).order("full_name"),
       ]);
       return { tasks: tasks.data ?? [], staff: staff.data ?? [] };
@@ -62,7 +66,11 @@ function TasksPage() {
   const qc = useQueryClient();
   const { data: session } = useOsSession();
   const { data, isLoading } = useTasks();
-  const [view, setView] = useState("mine");
+  const { view: requestedView } = Route.useSearch();
+  const [view, setView] = useState(requestedView ?? "mine");
+  useEffect(() => {
+    setView(requestedView ?? "mine");
+  }, [requestedView]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -83,7 +91,9 @@ function TasksPage() {
 
   const buckets = {
     mine: open.filter((t) => t.assigned_to === session?.userId),
-    today: open.filter((t) => t.due_at && new Date(t.due_at) >= today && new Date(t.due_at) < tomorrow),
+    today: open.filter(
+      (t) => t.due_at && new Date(t.due_at) >= today && new Date(t.due_at) < tomorrow,
+    ),
     upcoming: open.filter((t) => t.due_at && new Date(t.due_at) >= tomorrow),
     overdue: open.filter((t) => t.due_at && new Date(t.due_at) < today),
     completed: tasks.filter((t) => t.status === "COMPLETED"),
@@ -120,7 +130,14 @@ function TasksPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["os-tasks"] });
       setShowForm(false);
-      setForm({ title: "", description: "", task_type: "CALL", priority: "MEDIUM", due_at: "", assigned_to: "" });
+      setForm({
+        title: "",
+        description: "",
+        task_type: "CALL",
+        priority: "MEDIUM",
+        due_at: "",
+        assigned_to: "",
+      });
     },
   });
 
@@ -253,7 +270,9 @@ function TasksPage() {
                     <Check className="h-3.5 w-3.5" />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-sm ${t.status === "COMPLETED" ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                    <p
+                      className={`text-sm ${t.status === "COMPLETED" ? "text-muted-foreground line-through" : "text-foreground"}`}
+                    >
                       {t.title}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -264,7 +283,13 @@ function TasksPage() {
                   <span className="text-xs text-muted-foreground">{shortDate(t.due_at)}</span>
                   <OsPill
                     label={overdue ? "Overdue" : labelize(t.priority)}
-                    tone={overdue ? "warn" : t.priority === "HIGH" || t.priority === "URGENT" ? "accent" : "muted"}
+                    tone={
+                      overdue
+                        ? "warn"
+                        : t.priority === "HIGH" || t.priority === "URGENT"
+                          ? "accent"
+                          : "muted"
+                    }
                   />
                 </li>
               );

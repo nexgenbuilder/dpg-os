@@ -15,18 +15,27 @@ export function OsPageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1 className="display mt-1 text-2xl leading-none text-foreground sm:text-3xl">{title}</h1>
+        {eyebrow ? (
+          <p className="mb-1 text-xs font-medium text-muted-foreground">{eyebrow}</p>
+        ) : null}
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl">
+          {title}
+        </h1>
         {subtitle ? <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
 }
 
 export function OsCard({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("rounded-sm border border-[var(--os-border)] bg-[var(--os-card)] p-5", className)}>
+    <div
+      className={cn(
+        "rounded-xl border border-[var(--os-border)] bg-[var(--os-card)] p-5",
+        className,
+      )}
+    >
       {children}
     </div>
   );
@@ -45,8 +54,13 @@ export function OsMetric({
 }) {
   return (
     <OsCard className="p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
-      <p className={cn("display mt-2 text-2xl leading-none", accent ? "text-accent" : "text-foreground")}>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p
+        className={cn(
+          "mt-2 text-2xl font-semibold tabular-nums leading-tight",
+          accent ? "text-accent" : "text-foreground",
+        )}
+      >
         {value}
       </p>
       {hint ? <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p> : null}
@@ -55,15 +69,11 @@ export function OsMetric({
 }
 
 export function OsSectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-      {children}
-    </h2>
-  );
+  return <h2 className="mb-3 text-base font-semibold text-foreground">{children}</h2>;
 }
 
 export function OsBar({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
   return (
     <div className="h-1.5 w-full rounded-full bg-[var(--os-surface)]">
       <div className="h-1.5 rounded-full bg-accent" style={{ width: `${pct}%` }} />
@@ -71,7 +81,15 @@ export function OsBar({ value, max }: { value: number; max: number }) {
   );
 }
 
-export function ModulePlaceholder({ title, summary, items }: { title: string; summary: string; items: string[] }) {
+export function ModulePlaceholder({
+  title,
+  summary,
+  items,
+}: {
+  title: string;
+  summary: string;
+  items: string[];
+}) {
   return (
     <>
       <OsPageHeader eyebrow="DPG OS" title={title} subtitle={summary} />
@@ -116,7 +134,7 @@ export function OsPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-sm border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]",
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
         tones[tone],
       )}
     >
@@ -140,8 +158,9 @@ export function OsTabs({
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
+          aria-pressed={active === t.id}
           className={cn(
-            "-mb-px border-b-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors",
+            "-mb-px min-h-10 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
             active === t.id
               ? "border-accent text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -169,15 +188,18 @@ export function OsFilterBar({
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
+          aria-pressed={active === o.id}
           className={cn(
-            "rounded-sm border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors",
+            "min-h-10 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
             active === o.id
               ? "border-accent bg-accent text-accent-foreground"
               : "border-[var(--os-border)] text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
-          {typeof o.count === "number" ? <span className="ml-1.5 opacity-70">{o.count}</span> : null}
+          {typeof o.count === "number" ? (
+            <span className="ml-1.5 opacity-70">{o.count}</span>
+          ) : null}
         </button>
       ))}
     </div>
@@ -187,7 +209,7 @@ export function OsFilterBar({
 export function OsField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <div className="mt-1 text-sm text-foreground">{value ?? "—"}</div>
     </div>
   );
@@ -207,7 +229,11 @@ export function labelize(value: string | null | undefined): string {
 
 export function shortDate(value: string | null | undefined): string {
   if (!value) return "—";
-  return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export function relativeDays(value: string | null | undefined): string {

@@ -1,19 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
-import { ROLE_LABELS } from "@/lib/os-nav";
-import { money, OsBar, OsCard, OsMetric, OsPageHeader, OsSectionTitle } from "@/components/os/os-ui";
+import {
+  labelize,
+  money,
+  OsBar,
+  OsCard,
+  OsEmpty,
+  OsMetric,
+  OsPageHeader,
+  OsSectionTitle,
+} from "@/components/os/os-ui";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
 
 export const Route = createFileRoute("/_authenticated/os/")({
   head: () => ({
-    meta: [
-      { title: "Command Center — DPG OS" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Home — DPG OS" }, { name: "robots", content: "noindex" }],
   }),
   component: CommandCenter,
 });
@@ -29,30 +34,74 @@ function useCommandCenter() {
   return useQuery({
     queryKey: ["os-command-center"],
     queryFn: async () => {
-      const [opps, projects, invoices, payments, items, tasks, summaries, activities] = await Promise.all([
-        supabase.from("opportunities").select("id, name, stage, estimated_value, proposal_sent_at, lead_source, won_at"),
-        supabase.from("projects").select("id, name, project_code, status, progress, contract_value, current_phase"),
-        supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
-        supabase.from("payments").select("amount, payment_date"),
-        supabase.from("inventory_items").select("name, sku, unit, average_unit_cost, quantity_on_hand, quantity_allocated, reorder_threshold"),
-        supabase.from("tasks").select("id, title, status, due_at, priority").eq("status", "OPEN"),
-        supabase.from("ai_summaries").select("summary, related_type").order("created_at", { ascending: false }).limit(4),
-        supabase.from("activities").select("title, body, created_at").order("created_at", { ascending: false }).limit(6),
-      ]);
+      const [opps, projects, invoices, payments, items, tasks, summaries, activities] =
+        await Promise.all([
+          supabase
+            .from("opportunities")
+            .select("id, name, stage, estimated_value, proposal_sent_at, lead_source, won_at"),
+          supabase
+            .from("projects")
+            .select("id, name, project_code, status, progress, contract_value, current_phase"),
+          supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
+          supabase.from("payments").select("amount, payment_date"),
+          supabase
+            .from("inventory_items")
+            .select(
+              "name, sku, unit, average_unit_cost, quantity_on_hand, quantity_allocated, reorder_threshold",
+            ),
+          supabase
+            .from("tasks")
+            .select("id, title, status, due_at, priority")
+            .in("status", ["OPEN", "IN_PROGRESS"])
+            .order("due_at", { ascending: true }),
+          supabase
+            .from("ai_summaries")
+            .select("summary, related_type")
+            .order("created_at", { ascending: false })
+            .limit(4),
+          supabase
+            .from("activities")
+            .select("title, body, created_at")
+            .order("created_at", { ascending: false })
+            .limit(6),
+        ]);
+
+      for (const result of [
+        opps,
+        projects,
+        invoices,
+        payments,
+        items,
+        tasks,
+        summaries,
+        activities,
+      ]) {
+        if (result.error) throw result.error;
+      }
 
       const opportunities = opps.data ?? [];
-      const openStages = ["QUALIFIED", "SITE_VISIT", "DESIGN_SCOPE", "ESTIMATE", "PROPOSAL", "NEGOTIATION"];
+      const openStages = [
+        "QUALIFIED",
+        "SITE_VISIT",
+        "DESIGN_SCOPE",
+        "ESTIMATE",
+        "PROPOSAL",
+        "NEGOTIATION",
+      ];
       const pipeline = opportunities.filter((o) => openStages.includes(o.stage));
       const activePipeline = pipeline.reduce((sum, o) => sum + Number(o.estimated_value), 0);
 
       const monthStart = new Date();
       monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
       const wonThisMonth = opportunities
         .filter((o) => o.won_at && new Date(o.won_at) >= monthStart)
         .reduce((sum, o) => sum + Number(o.estimated_value), 0);
 
       const projectRows = projects.data ?? [];
-      const activeProjects = projectRows.filter((p) => !["COMPLETE", "CANCELLED"].includes(p.status));
+      const activeProjects = projectRows.filter(
+        (p) => !["COMPLETE", "CANCELLED"].includes(p.status),
+      );
       const projectedRevenue = activeProjects.reduce((sum, p) => sum + Number(p.contract_value), 0);
 
       const invoiceRows = invoices.data ?? [];
@@ -69,12 +118,15 @@ function useCommandCenter() {
         0,
       );
       const shortages = itemRows.filter(
-        (i) => Number(i.quantity_on_hand) - Number(i.quantity_allocated) < Number(i.reorder_threshold),
+        (i) =>
+          Number(i.quantity_on_hand) - Number(i.quantity_allocated) < Number(i.reorder_threshold),
       );
 
       const stageTotals = openStages.map((stage) => ({
         stage,
-        value: pipeline.filter((o) => o.stage === stage).reduce((s, o) => s + Number(o.estimated_value), 0),
+        value: pipeline
+          .filter((o) => o.stage === stage)
+          .reduce((s, o) => s + Number(o.estimated_value), 0),
         count: pipeline.filter((o) => o.stage === stage).length,
       }));
 
@@ -96,7 +148,9 @@ function useCommandCenter() {
           Date.now() - new Date(o.proposal_sent_at).getTime() > 3 * 86_400_000,
       );
 
-      const overdueTasks = (tasks.data ?? []).filter((t) => t.due_at && new Date(t.due_at) < new Date());
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const overdueTasks = (tasks.data ?? []).filter((t) => t.due_at && new Date(t.due_at) < today);
 
       return {
         activePipeline,
@@ -122,182 +176,307 @@ function CommandCenter() {
   const { data: session } = useOsSession();
   const isOwner = session?.roles.includes("owner_admin") ?? false;
 
-  if (session && !isOwner) return <RoleWorkspace role={session.primaryRole} />;
+  if (!session) return <OsEmpty message="Loading your workspace…" />;
+  if (!isOwner) return <RoleWorkspace role={session.primaryRole} />;
   return <OwnerCommandCenter />;
 }
 
 function OwnerCommandCenter() {
   const { data: session } = useOsSession();
-  const { data, isLoading } = useCommandCenter();
-
+  const { data, isLoading, error, refetch } = useCommandCenter();
   const firstName = session?.fullName?.split(" ")[0] ?? "there";
+  const linkClass =
+    "inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline";
 
   return (
     <>
       <OsPageHeader
-        eyebrow={session ? ROLE_LABELS[session.primaryRole] : "DPG OS"}
         title={`${greeting()}, ${firstName}.`}
-        subtitle="Here's what's happening across DPG."
+        subtitle="Start with what needs your attention."
+        actions={
+          <Link
+            to="/os/tasks"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground"
+          >
+            Open tasks <ArrowRight className="h-4 w-4" />
+          </Link>
+        }
       />
-
-      {isLoading || !data ? (
+      {error ? (
         <OsCard>
-          <p className="text-sm text-muted-foreground">Loading your command center…</p>
+          <p role="alert" className="text-sm text-destructive">
+            We couldn't load your workspace.
+          </p>
+          <button onClick={() => refetch()} className="mt-3 text-sm text-accent hover:underline">
+            Try again
+          </button>
+        </OsCard>
+      ) : isLoading || !data ? (
+        <OsCard>
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading your workspace…
+          </p>
         </OsCard>
       ) : (
-        <div className="space-y-8">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-            <OsMetric label="Active pipeline" value={money(data.activePipeline)} accent />
-            <OsMetric label="Won this month" value={money(data.wonThisMonth)} />
-            <OsMetric label="Active projects" value={String(data.activeProjects.length)} />
-            <OsMetric label="Projected revenue" value={money(data.projectedRevenue)} />
-            <OsMetric label="Outstanding invoices" value={money(data.outstanding)} />
-            <OsMetric label="Inventory value" value={money(data.inventoryValue)} />
+        <div className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <OsMetric
+              label="Sales pipeline"
+              value={money(data.activePipeline)}
+              hint="Open opportunities"
+            />
+            <OsMetric
+              label="Active projects"
+              value={String(data.activeProjects.length)}
+              hint="In planning or underway"
+            />
+            <OsMetric
+              label="Outstanding invoices"
+              value={money(data.outstanding)}
+              hint={`${data.overdue.length} overdue`}
+            />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <OsCard className="lg:col-span-2">
-              <OsSectionTitle>Pipeline by stage</OsSectionTitle>
-              <ul className="space-y-3">
-                {data.stageTotals.map((row) => (
-                  <li key={row.stage}>
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="text-foreground">{row.stage.replace(/_/g, " ")}</span>
-                      <span className="text-muted-foreground">
-                        {row.count} · {money(row.value)}
-                      </span>
-                    </div>
-                    <div className="mt-1.5">
-                      <OsBar
-                        value={row.value}
-                        max={Math.max(...data.stageTotals.map((s) => s.value), 1)}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </OsCard>
-
-            <OsCard>
-              <OsSectionTitle>Revenue by source</OsSectionTitle>
-              <ul className="space-y-3">
-                {data.sourceTotals.map((row) => (
-                  <li key={row.source}>
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="truncate text-foreground">{row.source}</span>
-                      <span className="text-muted-foreground">{money(row.value)}</span>
-                    </div>
-                    <div className="mt-1.5">
-                      <OsBar value={row.value} max={Math.max(...data.sourceTotals.map((s) => s.value), 1)} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </OsCard>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <OsCard>
-              <OsSectionTitle>
-                <span className="inline-flex items-center gap-2 text-accent">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Attention required
-                </span>
-              </OsSectionTitle>
-              <ul className="space-y-3 text-sm">
-                {data.staleProposals.slice(0, 3).map((o) => (
-                  <li key={o.id} className="flex justify-between gap-3">
-                    <span className="text-foreground">Proposal open — {o.name}</span>
-                    <Link to="/os/opportunities" className="shrink-0 text-xs uppercase tracking-[0.14em] text-accent">
-                      Review
-                    </Link>
-                  </li>
-                ))}
-                {data.shortages.slice(0, 3).map((i) => (
-                  <li key={i.sku} className="flex justify-between gap-3">
-                    <span className="text-foreground">
-                      Material shortage — {i.name} (
-                      {Number(i.quantity_on_hand) - Number(i.quantity_allocated)} {i.unit} available)
-                    </span>
-                    <Link to="/os/inventory" className="shrink-0 text-xs uppercase tracking-[0.14em] text-accent">
-                      Order
-                    </Link>
-                  </li>
-                ))}
-                {data.overdue.map((i) => (
-                  <li key={i.id} className="flex justify-between gap-3">
-                    <span className="text-foreground">
-                      Overdue invoice — {i.invoice_number} ({money(Number(i.total))})
-                    </span>
-                    <Link to="/os/financials" className="shrink-0 text-xs uppercase tracking-[0.14em] text-accent">
-                      Chase
-                    </Link>
-                  </li>
-                ))}
-                {data.overdueTasks.slice(0, 3).map((t) => (
-                  <li key={t.id} className="flex justify-between gap-3">
-                    <span className="text-foreground">Overdue task — {t.title}</span>
-                    <Link to="/os/tasks" className="shrink-0 text-xs uppercase tracking-[0.14em] text-accent">
-                      Open
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </OsCard>
-
-            <OsCard>
-              <OsSectionTitle>
-                <span className="inline-flex items-center gap-2 text-accent">
-                  <Sparkles className="h-3.5 w-3.5" /> DPG intelligence
-                </span>
-              </OsSectionTitle>
-              <ul className="space-y-3 text-sm text-foreground">
-                {data.summaries.map((s, i) => (
-                  <li key={i} className="border-l-2 border-accent/60 pl-3 text-muted-foreground">
-                    <span className="block text-[10px] uppercase tracking-[0.16em] text-accent">
-                      {s.related_type}
-                    </span>
-                    {s.summary}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-4 text-xs text-muted-foreground">
-                Summaries are generated from live records. A live AI provider is connected in a later sprint.
+          <div className="grid items-start gap-5 xl:grid-cols-5">
+            <OsCard className="xl:col-span-3">
+              <OsSectionTitle>Needs attention</OsSectionTitle>
+              <p className="mb-2 text-sm text-muted-foreground">
+                Follow-ups and issues to work through next.
               </p>
+              {data.overdueTasks.length +
+                data.staleProposals.length +
+                data.overdue.length +
+                data.shortages.length ===
+              0 ? (
+                <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                  You're up to date. No overdue items or shortages.
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--os-border)]">
+                  {data.overdueTasks.length > 0 ? (
+                    <li>
+                      <Link
+                        to="/os/tasks"
+                        search={{ view: "overdue" }}
+                        className="group flex items-center gap-4 rounded-lg py-4"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-sm font-semibold text-destructive">
+                          {data.overdueTasks.length}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium group-hover:text-accent">
+                            Overdue tasks
+                          </span>
+                          <span className="mt-1 block truncate text-xs text-muted-foreground">
+                            {data.overdueTasks
+                              .slice(0, 2)
+                              .map((t) => t.title)
+                              .join(" · ")}
+                          </span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ) : null}
+                  {data.staleProposals.length > 0 ? (
+                    <li>
+                      <Link
+                        to="/os/opportunities"
+                        className="group flex items-center gap-4 rounded-lg py-4"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-sm font-semibold text-accent">
+                          {data.staleProposals.length}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium group-hover:text-accent">
+                            Follow up on proposals
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Sent more than 3 days ago · {data.staleProposals[0]?.name}
+                          </span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ) : null}
+                  {data.overdue.length > 0 ? (
+                    <li>
+                      <Link
+                        to="/os/financials"
+                        className="group flex items-center gap-4 rounded-lg py-4"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-sm font-semibold text-destructive">
+                          {data.overdue.length}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium group-hover:text-accent">
+                            Overdue invoices
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Review payment status and follow up.
+                          </span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ) : null}
+                  {data.shortages.length > 0 ? (
+                    <li>
+                      <Link
+                        to="/os/inventory"
+                        className="group flex items-center gap-4 rounded-lg py-4"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-sm font-semibold text-accent">
+                          {data.shortages.length}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium group-hover:text-accent">
+                            Materials running low
+                          </span>
+                          <span className="mt-1 block truncate text-xs text-muted-foreground">
+                            {data.shortages
+                              .slice(0, 2)
+                              .map((item) => item.name)
+                              .join(" · ")}
+                          </span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ) : null}
+                </ul>
+              )}
+            </OsCard>
+
+            <OsCard className="xl:col-span-2">
+              <OsSectionTitle>Active projects</OsSectionTitle>
+              {data.activeProjects.length === 0 ? (
+                <OsEmpty message="No active projects yet." />
+              ) : (
+                <ul className="divide-y divide-[var(--os-border)]">
+                  {data.activeProjects.slice(0, 5).map((project) => (
+                    <li key={project.id} className="py-3 first:pt-0">
+                      <Link
+                        to="/os/projects/$id"
+                        params={{ id: project.id }}
+                        className="text-sm font-medium text-foreground hover:text-accent"
+                      >
+                        {project.name}
+                      </Link>
+                      <div className="mb-2 mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
+                        <span>{project.current_phase ?? labelize(project.status)}</span>
+                        <span>{project.progress}%</span>
+                      </div>
+                      <OsBar value={project.progress} max={100} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/os/projects" className={`${linkClass} mt-4`}>
+                View all projects <ArrowRight className="h-4 w-4" />
+              </Link>
             </OsCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <OsCard>
-              <OsSectionTitle>Project status</OsSectionTitle>
-              <ul className="space-y-4">
-                {data.activeProjects.map((p) => (
-                  <li key={p.id}>
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="text-foreground">{p.name}</span>
-                      <span className="text-muted-foreground">
-                        {p.status.replace(/_/g, " ")} · {p.progress}%
-                      </span>
-                    </div>
-                    <div className="mt-1.5">
-                      <OsBar value={p.progress} max={100} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </OsCard>
-
-            <OsCard>
-              <OsSectionTitle>Recent activity</OsSectionTitle>
-              <ul className="space-y-3 text-sm">
-                {data.activities.map((a, i) => (
-                  <li key={i}>
-                    <p className="text-foreground">{a.title}</p>
-                    {a.body ? <p className="text-xs text-muted-foreground">{a.body}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            </OsCard>
-          </div>
+          <details className="group/overview rounded-xl border border-[var(--os-border)] bg-[var(--os-card)]">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 p-5 [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="block text-sm font-semibold">Business overview</span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  Sales breakdown, recent activity, and record summaries
+                </span>
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/overview:rotate-180" />
+            </summary>
+            <div className="space-y-5 border-t border-[var(--os-border)] p-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <OsMetric label="Won this month" value={money(data.wonThisMonth)} />
+                <OsMetric
+                  label="Active project contract value"
+                  value={money(data.projectedRevenue)}
+                />
+                <OsMetric label="Inventory value" value={money(data.inventoryValue)} />
+              </div>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <section>
+                  <OsSectionTitle>Pipeline by stage</OsSectionTitle>
+                  <ul className="space-y-3">
+                    {data.stageTotals.map((row) => (
+                      <li key={row.stage}>
+                        <div className="mb-1.5 flex justify-between gap-3 text-sm">
+                          <span>{labelize(row.stage)}</span>
+                          <span className="text-muted-foreground">
+                            {row.count} · {money(row.value)}
+                          </span>
+                        </div>
+                        <OsBar
+                          value={row.value}
+                          max={Math.max(...data.stageTotals.map((stage) => stage.value), 1)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                <section>
+                  <OsSectionTitle>Opportunity value by source</OsSectionTitle>
+                  {data.sourceTotals.length === 0 ? (
+                    <OsEmpty message="No opportunity data yet." />
+                  ) : (
+                    <ul className="space-y-3">
+                      {data.sourceTotals.map((row) => (
+                        <li key={row.source}>
+                          <div className="mb-1.5 flex justify-between gap-3 text-sm">
+                            <span>{row.source}</span>
+                            <span className="text-muted-foreground">{money(row.value)}</span>
+                          </div>
+                          <OsBar
+                            value={row.value}
+                            max={Math.max(...data.sourceTotals.map((source) => source.value), 1)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <OsSectionTitle>Recent activity</OsSectionTitle>
+                  {data.activities.length === 0 ? (
+                    <OsEmpty message="No recent activity." />
+                  ) : (
+                    <ul className="space-y-3">
+                      {data.activities.map((activity, i) => (
+                        <li key={i}>
+                          <p className="text-sm">{activity.title}</p>
+                          {activity.body ? (
+                            <p className="mt-1 text-xs text-muted-foreground">{activity.body}</p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                {data.summaries.length > 0 ? (
+                  <section>
+                    <OsSectionTitle>Record summaries</OsSectionTitle>
+                    <ul className="space-y-3">
+                      {data.summaries.map((summary, i) => (
+                        <li key={i} className="text-sm text-muted-foreground">
+                          <span className="mb-1 block text-xs text-accent">
+                            {labelize(summary.related_type)}
+                          </span>
+                          {summary.summary}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </div>
+              <Link to="/os/reports" className={linkClass}>
+                Open reports <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </details>
         </div>
       )}
     </>

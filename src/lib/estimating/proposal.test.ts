@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildProposal, priceForCost, type ProposalMeta } from "./proposal";
+import { buildProposal, type ProposalMeta } from "./proposal";
 import { calcEstimate } from "./calc";
 import type { EstimateInput } from "./types";
 
@@ -89,8 +89,9 @@ describe("proposal engine", () => {
   it("prices the base contract from the same engine as the estimate", () => {
     const result = calcEstimate(input);
     const proposal = buildProposal(input, meta);
-    // Base direct cost 80,000 → +10% overhead = 88,000 → at the estimate markup.
-    expect(proposal.baseContractPrice).toBe(priceForCost(80000, input.projectFactors, result.markupPercent));
+    // Exact price allocation avoids rounding the effective markup first.
+    expect(proposal.baseContractPrice).toBe(121739.13);
+    expect(proposal.totalPresentedPrice).toBe(result.sellingPrice);
   });
 
   it("prices each option and alternate separately without deleting scopes", () => {
@@ -131,5 +132,27 @@ describe("proposal engine", () => {
     const proposal = buildProposal(input, meta);
     expect(proposal.branding.license).toContain("Admin settings");
     expect(proposal.branding.companyName).toBe("DPG Outdoor Living");
+  });
+
+  it("preserves the exact quote with multiple base scopes, a flat factor and a selected alternate", () => {
+    const quote = structuredClone(input);
+    quote.scopes.push({ ...quote.scopes[0]!, id: "base2", lines: [line({ quantity: 1, unitCost: 3333.33 })] });
+    quote.projectFactors.push({ id: "permit", name: "Permit", factorType: "FLAT", value: 2500, calculationMode: "ADDITIVE", appliesTo: "PROJECT" });
+    quote.includedOptionalScopeIds = ["opt", "alt"];
+    quote.sellingPrice = 200000.01;
+    const proposal = buildProposal(quote, meta);
+    expect(proposal.totalPresentedPrice).toBe(200000.01);
+    expect(proposal.baseScopes.reduce((sum, scope) => sum + scope.price, 0)).toBeCloseTo(proposal.baseContractPrice, 2);
+    expect(proposal.baseContractPrice + proposal.options[0]!.price + proposal.alternates[0]!.price).toBeCloseTo(200000.01, 2);
+  });
+
+  it("does not charge the flat project factor again on an unselected option", () => {
+    const quote = structuredClone(input);
+    quote.includedOptionalScopeIds = [];
+    quote.projectFactors = [{ id: "permit", name: "Permit", factorType: "FLAT", value: 10000, calculationMode: "ADDITIVE", appliesTo: "PROJECT" }];
+    quote.sellingPrice = 180000;
+    const proposal = buildProposal(quote, meta);
+    expect(proposal.baseContractPrice).toBe(180000);
+    expect(proposal.options[0]!.price).toBe(24000);
   });
 });

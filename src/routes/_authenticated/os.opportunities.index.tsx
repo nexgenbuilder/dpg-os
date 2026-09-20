@@ -92,8 +92,8 @@ function OpportunitiesPage() {
     <>
       <OsPageHeader
         eyebrow="CRM"
-        title="Opportunities"
-        subtitle="The pipeline from qualified through won, with every scope in one number."
+        title="Sales pipeline"
+        subtitle="Track each opportunity from first meeting to signed work."
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -250,3 +250,4 @@ function OpportunitiesPage() {
     </>
   );
 }
+

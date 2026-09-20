@@ -6,11 +6,26 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { nextEstimateCode } from "@/lib/estimating/data";
 import { VERSION_STATUS_LABELS } from "@/lib/estimating/types";
-import { money, OsCard, OsEmpty, OsMetric, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
-import { OsButton, OsDialog, OsInput, OsSelect, OsTable, OsTextarea } from "@/components/os/os-form";
+import {
+  money,
+  OsCard,
+  OsEmpty,
+  OsMetric,
+  OsPageHeader,
+  OsPill,
+  shortDate,
+} from "@/components/os/os-ui";
+import {
+  OsButton,
+  OsDialog,
+  OsInput,
+  OsSelect,
+  OsTable,
+  OsTextarea,
+} from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/")({
-  head: () => ({ meta: [{ title: "Bid development — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Estimates — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: EstimatingIndex,
 });
 
@@ -19,17 +34,32 @@ function useEstimates() {
     queryKey: ["os-estimates"],
     queryFn: async () => {
       const [estimates, versions, opps, contacts, companies, properties] = await Promise.all([
-        supabase.from("estimates").select("*").eq("is_archived", false).order("created_at", { ascending: false }),
-        supabase.from("estimate_versions").select("id, estimate_id, version_number, status, selling_price, projected_cost, projected_profit, projected_margin, created_at"),
+        supabase
+          .from("estimates")
+          .select("*")
+          .eq("is_archived", false)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("estimate_versions")
+          .select(
+            "id, estimate_id, version_number, status, selling_price, projected_cost, projected_profit, projected_margin, created_at",
+          ),
         supabase.from("opportunities").select("id, opportunity_code, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
         supabase.from("companies").select("id, name"),
         supabase.from("properties").select("id, address, city"),
       ]);
+      for (const result of [estimates, versions, opps, contacts, companies, properties]) {
+        if (result.error) throw result.error;
+      }
       const versionRows = versions.data ?? [];
-      const contactName = new Map((contacts.data ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`]));
+      const contactName = new Map(
+        (contacts.data ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`]),
+      );
       const companyName = new Map((companies.data ?? []).map((c) => [c.id, c.name]));
-      const propertyLabel = new Map((properties.data ?? []).map((p) => [p.id, [p.address, p.city].filter(Boolean).join(", ")]));
+      const propertyLabel = new Map(
+        (properties.data ?? []).map((p) => [p.id, [p.address, p.city].filter(Boolean).join(", ")]),
+      );
       return {
         opportunities: opps.data ?? [],
         contacts: contacts.data ?? [],
@@ -43,8 +73,12 @@ function useEstimates() {
             ...e,
             latest: own[0] ?? null,
             versionCount: own.length,
-            clientName: e.contact_id ? contactName.get(e.contact_id) ?? null : e.company_id ? companyName.get(e.company_id) ?? null : null,
-            propertyLabel: e.property_id ? propertyLabel.get(e.property_id) ?? null : null,
+            clientName: e.contact_id
+              ? (contactName.get(e.contact_id) ?? null)
+              : e.company_id
+                ? (companyName.get(e.company_id) ?? null)
+                : null,
+            propertyLabel: e.property_id ? (propertyLabel.get(e.property_id) ?? null) : null,
           };
         }),
       };
@@ -53,12 +87,22 @@ function useEstimates() {
 }
 
 function EstimatingIndex() {
-  const { data, isLoading } = useEstimates();
+  const { data, isLoading, error, refetch } = useEstimates();
   const { data: session } = useOsSession();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", opportunity_id: "", contact_id: "", company_id: "", property_id: "", description: "" });
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [showFinancials, setShowFinancials] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    opportunity_id: "",
+    contact_id: "",
+    company_id: "",
+    property_id: "",
+    description: "",
+  });
 
   const create = useMutation({
     mutationFn: async () => {
@@ -96,88 +140,243 @@ function EstimatingIndex() {
 
   const rows = data?.rows ?? [];
   const pipelineValue = rows.reduce((sum, r) => sum + Number(r.latest?.selling_price ?? 0), 0);
-  const avgMargin = rows.length
-    ? rows.reduce((sum, r) => sum + Number(r.latest?.projected_margin ?? 0), 0) / rows.length
-    : 0;
+  const matchingRows = rows.filter(
+    (row) =>
+      (status === "all" || row.latest?.status === status) &&
+      [row.name, row.estimate_code, row.clientName, row.propertyLabel].some((value) =>
+        value?.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+  );
 
   return (
     <>
       <OsPageHeader
         eyebrow="Estimating"
-        title="Bid development"
-        subtitle="Build scopes, price them from live rates, and control every version of the number DPG puts in front of a client."
+        title="Estimates"
+        subtitle="Build a price, review the details, and prepare a proposal."
         actions={<OsButton onClick={() => setOpen(true)}>New estimate</OsButton>}
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-4">
-        <OsMetric label="Estimates" value={String(rows.length)} />
-        <OsMetric label="In draft" value={String(rows.filter((r) => r.latest?.status === "DRAFT").length)} />
-        <OsMetric label="Proposed value" value={money(pipelineValue)} accent />
-        <OsMetric label="Average margin" value={`${avgMargin.toFixed(1)}%`} />
-      </div>
+      {data ? (
+        <div className="mb-5 grid gap-3 sm:grid-cols-3">
+          <OsMetric label="Estimates" value={String(rows.length)} />
+          <OsMetric
+            label="Drafts to finish"
+            value={String(rows.filter((row) => row.latest?.status === "DRAFT").length)}
+          />
+          <OsMetric label="Latest quoted value" value={money(pipelineValue)} />
+        </div>
+      ) : null}
 
       <OsCard>
-        {isLoading ? (
+        <div className="mb-5 flex flex-wrap items-end gap-3">
+          <div className="min-w-48 flex-1">
+            <OsInput
+              label="Find an estimate"
+              placeholder="Name, client, property, or estimate number"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <div className="w-full sm:w-48">
+            <OsSelect
+              label="Status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              <option value="all">All statuses</option>
+              {Object.entries(VERSION_STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </OsSelect>
+          </div>
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-accent"
+              checked={showFinancials}
+              onChange={(event) => setShowFinancials(event.target.checked)}
+            />
+            Show cost and margin
+          </label>
+        </div>
+        {error ? (
+          <div role="alert" className="py-6 text-sm">
+            <p className="text-destructive">We couldn't load the estimates.</p>
+            <OsButton variant="ghost" className="mt-3" onClick={() => refetch()}>
+              Try again
+            </OsButton>
+          </div>
+        ) : isLoading ? (
           <OsEmpty message="Loading estimates…" />
         ) : rows.length === 0 ? (
-          <OsEmpty message="No estimates yet. Start bid development on an opportunity." />
+          <OsEmpty message="No estimates yet. Choose New estimate to start." />
+        ) : matchingRows.length === 0 ? (
+          <div className="py-6 text-center">
+            <p className="mb-3 text-sm text-muted-foreground">No estimates match these filters.</p>
+            <OsButton
+              variant="ghost"
+              onClick={() => {
+                setSearch("");
+                setStatus("all");
+              }}
+            >
+              Clear filters
+            </OsButton>
+          </div>
         ) : (
-          <OsTable head={["Estimate", "Client", "Property", "Version", "Status", "Cost", "Price", "Margin", "Created"]}>
-            {rows.map((e) => (
-              <tr key={e.id} className="border-b border-[var(--os-border)]/50 last:border-0">
-                <td className="px-2 py-2.5">
-                  <Link to="/os/estimating/$id" params={{ id: e.id }} className="text-foreground hover:text-accent">
-                    {e.estimate_code} — {e.name}
-                  </Link>
-                </td>
-                <td className="px-2 py-2.5 text-muted-foreground">{e.clientName ?? "—"}</td>
-                <td className="px-2 py-2.5 text-muted-foreground">{e.propertyLabel ?? "—"}</td>
-                <td className="px-2 py-2.5 text-muted-foreground">v{e.latest?.version_number ?? 1} of {e.versionCount}</td>
-                <td className="px-2 py-2.5">
-                  <OsPill
-                    label={VERSION_STATUS_LABELS[(e.latest?.status ?? "DRAFT") as keyof typeof VERSION_STATUS_LABELS] ?? "Draft"}
-                    tone={e.latest?.status === "ACCEPTED" ? "good" : e.latest?.status === "REJECTED" ? "warn" : "muted"}
-                  />
-                </td>
-                <td className="px-2 py-2.5">{money(Number(e.latest?.projected_cost ?? 0))}</td>
-                <td className="px-2 py-2.5">{money(Number(e.latest?.selling_price ?? 0))}</td>
-                <td className="px-2 py-2.5 text-accent">{Number(e.latest?.projected_margin ?? 0).toFixed(1)}%</td>
-                <td className="px-2 py-2.5 text-muted-foreground">{shortDate(e.created_at)}</td>
-              </tr>
-            ))}
-          </OsTable>
+          <>
+            <p className="mb-3 text-xs text-muted-foreground">
+              {matchingRows.length} of {rows.length} estimates
+            </p>
+            <OsTable
+              head={[
+                "Estimate & client",
+                "Status",
+                "Quoted price",
+                ...(showFinancials ? ["Projected cost", "Margin"] : []),
+                "Created",
+              ]}
+            >
+              {matchingRows.map((estimate) => (
+                <tr
+                  key={estimate.id}
+                  className="border-b border-[var(--os-border)]/50 last:border-0"
+                >
+                  <td className="px-2 py-4">
+                    <Link
+                      to="/os/estimating/$id"
+                      params={{ id: estimate.id }}
+                      className="font-medium text-foreground hover:text-accent"
+                    >
+                      {estimate.name}
+                    </Link>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {estimate.estimate_code} · {estimate.clientName ?? "Client not set"}
+                    </p>
+                    {estimate.propertyLabel ? (
+                      <p className="mt-1 text-xs text-muted-foreground">{estimate.propertyLabel}</p>
+                    ) : null}
+                  </td>
+                  <td className="px-2 py-4">
+                    <OsPill
+                      label={
+                        VERSION_STATUS_LABELS[
+                          (estimate.latest?.status ?? "DRAFT") as keyof typeof VERSION_STATUS_LABELS
+                        ] ?? "Draft"
+                      }
+                      tone={
+                        estimate.latest?.status === "ACCEPTED"
+                          ? "good"
+                          : estimate.latest?.status === "REJECTED"
+                            ? "warn"
+                            : "muted"
+                      }
+                    />
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Version {estimate.latest?.version_number ?? 1}
+                    </p>
+                  </td>
+                  <td className="px-2 py-4 tabular-nums">
+                    {money(Number(estimate.latest?.selling_price ?? 0))}
+                  </td>
+                  {showFinancials ? (
+                    <>
+                      <td className="px-2 py-4 tabular-nums">
+                        {money(Number(estimate.latest?.projected_cost ?? 0))}
+                      </td>
+                      <td className="px-2 py-4 tabular-nums">
+                        {Number(estimate.latest?.projected_margin ?? 0).toFixed(1)}%
+                      </td>
+                    </>
+                  ) : null}
+                  <td className="px-2 py-4 text-xs text-muted-foreground">
+                    {shortDate(estimate.created_at)}
+                  </td>
+                </tr>
+              ))}
+            </OsTable>
+          </>
         )}
       </OsCard>
 
       {open ? (
         <OsDialog title="New estimate" onClose={() => setOpen(false)}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <OsInput label="Estimate name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="sm:col-span-2" />
-            <OsSelect label="Opportunity" value={form.opportunity_id} onChange={(e) => setForm({ ...form, opportunity_id: e.target.value })}>
+            <OsInput
+              label="Estimate name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="sm:col-span-2"
+            />
+            <OsSelect
+              label="Opportunity"
+              value={form.opportunity_id}
+              onChange={(e) => setForm({ ...form, opportunity_id: e.target.value })}
+            >
               <option value="">None</option>
-              {(data?.opportunities ?? []).map((o) => <option key={o.id} value={o.id}>{o.opportunity_code} — {o.name}</option>)}
+              {(data?.opportunities ?? []).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.opportunity_code} — {o.name}
+                </option>
+              ))}
             </OsSelect>
-            <OsSelect label="Property" value={form.property_id} onChange={(e) => setForm({ ...form, property_id: e.target.value })}>
+            <OsSelect
+              label="Property"
+              value={form.property_id}
+              onChange={(e) => setForm({ ...form, property_id: e.target.value })}
+            >
               <option value="">None</option>
-              {(data?.properties ?? []).map((p) => <option key={p.id} value={p.id}>{p.address}</option>)}
+              {(data?.properties ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.address}
+                </option>
+              ))}
             </OsSelect>
-            <OsSelect label="Client contact" value={form.contact_id} onChange={(e) => setForm({ ...form, contact_id: e.target.value })}>
+            <OsSelect
+              label="Client contact"
+              value={form.contact_id}
+              onChange={(e) => setForm({ ...form, contact_id: e.target.value })}
+            >
               <option value="">None</option>
-              {(data?.contacts ?? []).map((c) => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}
+              {(data?.contacts ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.first_name} {c.last_name}
+                </option>
+              ))}
             </OsSelect>
-            <OsSelect label="Client company" value={form.company_id} onChange={(e) => setForm({ ...form, company_id: e.target.value })}>
+            <OsSelect
+              label="Client company"
+              value={form.company_id}
+              onChange={(e) => setForm({ ...form, company_id: e.target.value })}
+            >
               <option value="">None</option>
-              {(data?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {(data?.companies ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </OsSelect>
-            <OsTextarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="sm:col-span-2" />
+            <OsTextarea
+              label="Description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="sm:col-span-2"
+            />
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <OsButton variant="ghost" onClick={() => setOpen(false)}>Cancel</OsButton>
+            <OsButton variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </OsButton>
             <OsButton disabled={!form.name || create.isPending} onClick={() => create.mutate()}>
               {create.isPending ? "Creating…" : "Create estimate"}
             </OsButton>
           </div>
-          {create.error ? <p className="mt-3 text-sm text-destructive">{(create.error as Error).message}</p> : null}
+          {create.error ? (
+            <p className="mt-3 text-sm text-destructive">{(create.error as Error).message}</p>
+          ) : null}
         </OsDialog>
       ) : null}
     </>

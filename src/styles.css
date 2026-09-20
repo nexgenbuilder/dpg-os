@@ -312,6 +312,12 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
   --os-border: oklch(0.27 0 0);
 }
 
+/* Keep keyboard navigation clear across the internal workspace. */
+.os-root :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* Branded proposal sheet — customer-facing, printable to PDF. */
 .proposal-sheet {
   background: #ffffff;
@@ -333,3 +339,4 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
   }
   @page { margin: 14mm; }
 }
+

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -24,7 +24,14 @@ function greeting() {
   return "Good evening";
 }
 
-const OPEN_STAGES = ["QUALIFIED", "SITE_VISIT", "DESIGN_SCOPE", "ESTIMATE", "PROPOSAL", "NEGOTIATION"];
+const OPEN_STAGES = [
+  "QUALIFIED",
+  "SITE_VISIT",
+  "DESIGN_SCOPE",
+  "ESTIMATE",
+  "PROPOSAL",
+  "NEGOTIATION",
+];
 
 function useMyWork(userId: string | undefined) {
   return useQuery({
@@ -33,10 +40,24 @@ function useMyWork(userId: string | undefined) {
     queryFn: async () => {
       const [tasks, leads, opps, projects, activities] = await Promise.all([
         supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }),
-        supabase.from("leads").select("id, lead_code, first_name, last_name, city, status, assigned_to, created_at, next_action, next_action_at"),
-        supabase.from("opportunities").select("id, name, stage, estimated_value, assigned_to, proposal_sent_at, next_action"),
-        supabase.from("projects").select("id, name, project_code, status, progress, contract_value, project_manager_id, sales_rep_id, current_phase, target_completion"),
-        supabase.from("activities").select("title, body, created_at").order("created_at", { ascending: false }).limit(6),
+        supabase
+          .from("leads")
+          .select(
+            "id, lead_code, first_name, last_name, city, status, assigned_to, created_at, next_action, next_action_at",
+          ),
+        supabase
+          .from("opportunities")
+          .select("id, name, stage, estimated_value, assigned_to, proposal_sent_at, next_action"),
+        supabase
+          .from("projects")
+          .select(
+            "id, name, project_code, status, progress, contract_value, project_manager_id, sales_rep_id, current_phase, target_completion",
+          ),
+        supabase
+          .from("activities")
+          .select("title, body, created_at")
+          .order("created_at", { ascending: false })
+          .limit(6),
       ]);
       return {
         tasks: tasks.data ?? [],
@@ -49,7 +70,11 @@ function useMyWork(userId: string | undefined) {
   });
 }
 
-function TaskList({ tasks }: { tasks: { id: string; title: string; due_at: string | null; task_type: string }[] }) {
+function TaskList({
+  tasks,
+}: {
+  tasks: { id: string; title: string; due_at: string | null; task_type: string }[];
+}) {
   if (tasks.length === 0) return <OsEmpty message="Nothing due." />;
   return (
     <ul className="space-y-3">
@@ -71,23 +96,20 @@ function Recommendations({ items }: { items: string[] }) {
     <OsCard>
       <OsSectionTitle>
         <span className="inline-flex items-center gap-2 text-accent">
-          <Sparkles className="h-3.5 w-3.5" /> Recommended next
+          <CheckCircle2 className="h-4 w-4" /> Next steps
         </span>
       </OsSectionTitle>
       {items.length === 0 ? (
         <OsEmpty message="Nothing needs your attention right now." />
       ) : (
         <ul className="space-y-3 text-sm text-muted-foreground">
-          {items.map((i) => (
+          {items.slice(0, 5).map((i) => (
             <li key={i} className="border-l-2 border-accent/60 pl-3">
               {i}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-4 text-xs text-muted-foreground">
-        Built from live records using plain rules. A live AI provider is connected in a later sprint.
-      </p>
     </OsCard>
   );
 }
@@ -142,7 +164,11 @@ export function RoleWorkspace({ role }: { role: string }) {
               {active.map((p) => (
                 <li key={p.id}>
                   <div className="flex items-baseline justify-between text-sm">
-                    <Link to="/os/projects/$id" params={{ id: p.id }} className="text-foreground hover:text-accent">
+                    <Link
+                      to="/os/projects/$id"
+                      params={{ id: p.id }}
+                      className="text-foreground hover:text-accent"
+                    >
                       {p.name}
                     </Link>
                     <span className="text-muted-foreground">
@@ -157,20 +183,27 @@ export function RoleWorkspace({ role }: { role: string }) {
                   </p>
                 </li>
               ))}
-              {active.length === 0 ? <OsEmpty message="No active projects assigned to you." /> : null}
+              {active.length === 0 ? (
+                <OsEmpty message="No active projects assigned to you." />
+              ) : null}
             </ul>
           </OsCard>
           <div className="space-y-4">
             <OsCard>
               <OsSectionTitle>My tasks</OsSectionTitle>
               <TaskList tasks={myTasks} />
-              <Link to="/os/tasks" className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent">
+              <Link
+                to="/os/tasks"
+                className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent"
+              >
                 All tasks →
               </Link>
             </OsCard>
             <Recommendations
               items={[
-                ...attention.map((p) => `${p.name} needs review — ${labelize(p.status)} at ${p.progress}%.`),
+                ...attention.map(
+                  (p) => `${p.name} needs review — ${labelize(p.status)} at ${p.progress}%.`,
+                ),
                 ...dueToday.slice(0, 2).map((t) => `${t.title} is due today.`),
               ]}
             />
@@ -193,6 +226,8 @@ export function RoleWorkspace({ role }: { role: string }) {
     );
   }
 
+  if (role === "estimator") return <EstimatorWorkspace firstName={firstName} myTasks={myTasks} />;
+
   if (role === "accounting") {
     return <AccountingWorkspace firstName={firstName} myTasks={myTasks} />;
   }
@@ -203,7 +238,10 @@ export function RoleWorkspace({ role }: { role: string }) {
   const myOpps = data.opps.filter((o) => o.assigned_to === uid && OPEN_STAGES.includes(o.stage));
   const pipelineValue = myOpps.reduce((s, o) => s + Number(o.estimated_value), 0);
   const staleProposals = myOpps.filter(
-    (o) => o.stage === "PROPOSAL" && o.proposal_sent_at && Date.now() - new Date(o.proposal_sent_at).getTime() > 3 * 86_400_000,
+    (o) =>
+      o.stage === "PROPOSAL" &&
+      o.proposal_sent_at &&
+      Date.now() - new Date(o.proposal_sent_at).getTime() > 3 * 86_400_000,
   );
 
   return (
@@ -218,7 +256,10 @@ export function RoleWorkspace({ role }: { role: string }) {
         <OsMetric label="Open deals" value={String(myOpps.length)} />
         <OsMetric label="New leads" value={String(newLeads.length)} />
         <OsMetric label="Follow-ups due" value={String(dueToday.length)} />
-        <OsMetric label="Open proposals" value={String(myOpps.filter((o) => o.stage === "PROPOSAL").length)} />
+        <OsMetric
+          label="Open proposals"
+          value={String(myOpps.filter((o) => o.stage === "PROPOSAL").length)}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -231,14 +272,22 @@ export function RoleWorkspace({ role }: { role: string }) {
               {myOpps.map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div>
-                    <Link to="/os/opportunities/$id" params={{ id: o.id }} className="text-sm text-foreground hover:text-accent">
+                    <Link
+                      to="/os/opportunities/$id"
+                      params={{ id: o.id }}
+                      className="text-sm text-foreground hover:text-accent"
+                    >
                       {o.name}
                     </Link>
-                    <p className="text-xs text-muted-foreground">{o.next_action ?? "No next action set"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {o.next_action ?? "No next action set"}
+                    </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <OsPill label={labelize(o.stage)} tone="accent" />
-                    <span className="text-sm text-muted-foreground">{money(Number(o.estimated_value))}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {money(Number(o.estimated_value))}
+                    </span>
                   </div>
                 </li>
               ))}
@@ -250,7 +299,10 @@ export function RoleWorkspace({ role }: { role: string }) {
           <OsCard>
             <OsSectionTitle>Today's priorities</OsSectionTitle>
             <TaskList tasks={myTasks} />
-            <Link to="/os/tasks" className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent">
+            <Link
+              to="/os/tasks"
+              className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent"
+            >
               All tasks →
             </Link>
           </OsCard>
@@ -262,7 +314,12 @@ export function RoleWorkspace({ role }: { role: string }) {
                     (Date.now() - new Date(o.proposal_sent_at as string).getTime()) / 86_400_000,
                   )} days.`,
               ),
-              ...newLeads.slice(0, 3).map((l) => `New lead ${l.first_name} ${l.last_name} in ${l.city ?? "your area"} hasn't been contacted.`),
+              ...newLeads
+                .slice(0, 3)
+                .map(
+                  (l) =>
+                    `New lead ${l.first_name} ${l.last_name} in ${l.city ?? "your area"} hasn't been contacted.`,
+                ),
             ]}
           />
         </div>
@@ -277,7 +334,11 @@ export function RoleWorkspace({ role }: { role: string }) {
             <ul className="divide-y divide-[var(--os-border)]">
               {newLeads.map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <Link to="/os/leads/$id" params={{ id: l.id }} className="text-sm text-foreground hover:text-accent">
+                  <Link
+                    to="/os/leads/$id"
+                    params={{ id: l.id }}
+                    className="text-sm text-foreground hover:text-accent"
+                  >
                     {l.first_name} {l.last_name}
                   </Link>
                   <span className="text-xs text-muted-foreground">
@@ -316,8 +377,14 @@ function AccountingWorkspace({
     queryFn: async () => {
       const [invoices, payments, expenses, projects] = await Promise.all([
         supabase.from("invoices").select("id, invoice_number, total, status, due_date, project_id"),
-        supabase.from("payments").select("id, payment_code, amount, payment_date, method").order("payment_date", { ascending: false }),
-        supabase.from("expenses").select("id, vendor, category, amount, expense_date, project_id").order("expense_date", { ascending: false }),
+        supabase
+          .from("payments")
+          .select("id, payment_code, amount, payment_date, method")
+          .order("payment_date", { ascending: false }),
+        supabase
+          .from("expenses")
+          .select("id, vendor, category, amount, expense_date, project_id")
+          .order("expense_date", { ascending: false }),
         supabase.from("projects").select("id, name, contract_value, estimated_cost, status"),
       ]);
       return {
@@ -364,13 +431,19 @@ function AccountingWorkspace({
                   <span className="text-sm text-foreground">{i.invoice_number}</span>
                   <span className="flex items-center gap-3 text-sm text-muted-foreground">
                     due {shortDate(i.due_date)}
-                    <OsPill label={labelize(i.status)} tone={i.status === "OVERDUE" ? "warn" : "muted"} />
+                    <OsPill
+                      label={labelize(i.status)}
+                      tone={i.status === "OVERDUE" ? "warn" : "muted"}
+                    />
                     {money(Number(i.total))}
                   </span>
                 </li>
               ))}
           </ul>
-          <Link to="/os/financials" className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent">
+          <Link
+            to="/os/financials"
+            className="mt-4 block text-xs uppercase tracking-[0.14em] text-accent"
+          >
             Open financials →
           </Link>
         </OsCard>
@@ -394,6 +467,109 @@ function AccountingWorkspace({
             </ul>
           </OsCard>
         </div>
+      </div>
+    </>
+  );
+}
+
+function EstimatorWorkspace({
+  firstName,
+  myTasks,
+}: {
+  firstName: string;
+  myTasks: { id: string; title: string; due_at: string | null; task_type: string }[];
+}) {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["os-estimator-workspace"],
+    queryFn: async () => {
+      const [estimates, versions] = await Promise.all([
+        supabase
+          .from("estimates")
+          .select("id, name, estimate_code")
+          .eq("is_archived", false)
+          .order("created_at", { ascending: false }),
+        supabase.from("estimate_versions").select("estimate_id, version_number, status"),
+      ]);
+      if (estimates.error) throw estimates.error;
+      if (versions.error) throw versions.error;
+      return (estimates.data ?? [])
+        .map((estimate) => ({
+          ...estimate,
+          latest: (versions.data ?? [])
+            .filter((version) => version.estimate_id === estimate.id)
+            .sort((a, b) => b.version_number - a.version_number)[0],
+        }))
+        .filter((estimate) =>
+          ["DRAFT", "IN_REVIEW", "APPROVED", "SENT"].includes(estimate.latest?.status ?? ""),
+        );
+    },
+  });
+  return (
+    <>
+      <OsPageHeader
+        title={`${greeting()}, ${firstName}.`}
+        subtitle="Build estimates, review pricing, and prepare proposals."
+        actions={
+          <Link
+            to="/os/estimating"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground"
+          >
+            Open estimates <ArrowRight className="h-4 w-4" />
+          </Link>
+        }
+      />
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <OsCard className="lg:col-span-2">
+          <OsSectionTitle>Estimates in progress</OsSectionTitle>
+          {error ? (
+            <div role="alert">
+              <p className="text-sm text-destructive">We couldn't load the estimates.</p>
+              <button className="mt-3 text-sm text-accent" onClick={() => refetch()}>
+                Try again
+              </button>
+            </div>
+          ) : isLoading ? (
+            <OsEmpty message="Loading estimates…" />
+          ) : !data?.length ? (
+            <OsEmpty message="No estimates in progress. Open Estimates to start one." />
+          ) : (
+            <ul className="divide-y divide-[var(--os-border)]">
+              {data.slice(0, 6).map((estimate) => (
+                <li
+                  key={estimate.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-4"
+                >
+                  <div>
+                    <Link
+                      to="/os/estimating/$id"
+                      params={{ id: estimate.id }}
+                      className="text-sm font-medium hover:text-accent"
+                    >
+                      {estimate.name}
+                    </Link>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {estimate.estimate_code} · Version {estimate.latest?.version_number}
+                    </p>
+                  </div>
+                  <OsPill label={labelize(estimate.latest?.status)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link
+            to="/os/estimating"
+            className="mt-4 inline-flex items-center gap-2 text-sm text-accent"
+          >
+            View all estimates <ArrowRight className="h-4 w-4" />
+          </Link>
+        </OsCard>
+        <OsCard>
+          <OsSectionTitle>My tasks</OsSectionTitle>
+          <TaskList tasks={myTasks} />
+          <Link to="/os/tasks" className="mt-4 block text-sm text-accent">
+            View all tasks →
+          </Link>
+        </OsCard>
       </div>
     </>
   );

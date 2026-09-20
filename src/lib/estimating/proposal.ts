@@ -1,4 +1,4 @@
-import { applyFactors, calcEstimate, priceFromMarkup, round2 } from "./calc";
+import { applyFactors, calcEstimate, isScopePriced, priceFromMarkup, round2 } from "./calc";
 import type { EstimateInput, FactorInput } from "./types";
 
 /**
@@ -85,12 +85,29 @@ function brandingString(branding: Record<string, unknown>, key: string, fallback
  */
 export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposal {
   const result = calcEstimate(input);
-  const markup = result.markupPercent;
   const included = input.includedOptionalScopeIds ?? [];
 
+  // Allocate the quoted selling price in cents. Project flat factors are already
+  // in the estimate total; applying them separately to each scope duplicates cost.
+  const priced = result.scopes.filter((item) => isScopePriced(item.scope, included));
+  const totalWeight = priced.reduce((sum, item) => sum + item.dpgCost, 0);
+  const cents = Math.round(result.sellingPrice * 100);
+  const allocations = priced.map((item, index) => {
+    const exact = cents * (totalWeight > 0 ? item.dpgCost / totalWeight : 1 / priced.length);
+    return { id: item.scope.id, index, cents: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  const remainder = cents - allocations.reduce((sum, item) => sum + item.cents, 0);
+  const ordered = [...allocations].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let index = 0; index < remainder && ordered.length; index++) ordered[index % ordered.length]!.cents++;
+  const allocatedPrices = new Map(allocations.map((item) => [item.id, item.cents / 100]));
   const priceOf = (scopeId: string) => {
-    const scope = result.scopes.find((s) => s.scope.id === scopeId);
-    return priceForCost(scope?.dpgCost ?? 0, input.projectFactors, markup);
+    const allocated = allocatedPrices.get(scopeId);
+    if (allocated !== undefined) return allocated;
+    // Unselected options show their incremental price at the current effective
+    // price/cost ratio. The fixed project charge is incurred only once.
+    const withOption = calcEstimate({ ...input, includedOptionalScopeIds: [...included, scopeId] });
+    const ratio = result.projectedCost > 0 ? result.sellingPrice / result.projectedCost : 1;
+    return round2((withOption.projectedCost - result.projectedCost) * ratio);
   };
 
   const toProposalScope = (scopeId: string): ProposalScope => {
@@ -108,7 +125,7 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
   const byClass = (klass: string) => input.scopes.filter((s) => s.commercialClass === klass).map((s) => toProposalScope(s.id));
 
   const baseScopes = byClass("BASE");
-  const baseContractPrice = priceForCost(result.baseScopeCost, input.projectFactors, markup);
+  const baseContractPrice = round2(baseScopes.reduce((sum, scope) => sum + scope.price, 0));
   const options = byClass("OPTIONAL");
   const alternates = byClass("ALTERNATE");
   const exclusions = input.scopes.filter((s) => s.commercialClass === "EXCLUDED").map((s) => s.name);
@@ -120,7 +137,7 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
     amount: round2(a.amount),
   }));
 
-  const selectedOptionPrices = options.filter((o) => included.includes(o.id)).reduce((total, o) => total + o.price, 0);
+  const selectedOptionPrices = [...options, ...alternates].filter((o) => included.includes(o.id)).reduce((total, o) => total + o.price, 0);
 
   return {
     estimateCode: meta.estimateCode,
@@ -151,3 +168,4 @@ export function buildProposal(input: EstimateInput, meta: ProposalMeta): Proposa
     },
   };
 }
+
