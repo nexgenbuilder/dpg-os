@@ -13,6 +13,7 @@ import {
   Gauge,
   Handshake,
   HardHat,
+  Home,
   MapPin,
   MessagesSquare,
   Network,
@@ -52,6 +53,7 @@ export type NavItem = {
 
 export type NavGroup = {
   title: string;
+  collapsible?: boolean;
   items: NavItem[];
 };
 
@@ -74,35 +76,32 @@ const ESTIMATING_ROLES: AppRole[] = [
 
 export const navGroups: NavGroup[] = [
   {
-    title: "Command Center",
+    title: "Daily work",
     items: [
-      { label: "Dashboard", to: "/os", icon: Gauge },
-      { label: "Notifications", to: "/os/notifications", icon: Bell },
+      { label: "Home", to: "/os", icon: Home },
+      { label: "Leads", to: "/os/leads", icon: Target, roles: ALL_BUT_FIELD },
+      { label: "Sales pipeline", to: "/os/opportunities", icon: Handshake, roles: ALL_BUT_FIELD },
+      { label: "Estimates", to: "/os/estimating", icon: Calculator, roles: ESTIMATING_ROLES },
+      { label: "Projects", to: "/os/projects", icon: HardHat },
+      { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
     ],
   },
   {
-    title: "CRM",
+    title: "Contacts & properties",
+    collapsible: true,
     items: [
-      { label: "Leads", to: "/os/leads", icon: Target, roles: ALL_BUT_FIELD },
-      { label: "Opportunities", to: "/os/opportunities", icon: Handshake, roles: ALL_BUT_FIELD },
       { label: "Contacts", to: "/os/contacts", icon: Users, roles: ALL_BUT_FIELD },
       { label: "Companies", to: "/os/companies", icon: Building2, roles: ALL_BUT_FIELD },
       { label: "Relationships", to: "/os/relationships", icon: Network, roles: ALL_BUT_FIELD },
-    ],
-  },
-  {
-    title: "Estimating",
-    items: [
-      { label: "Bid Development", to: "/os/estimating", icon: Calculator, roles: ESTIMATING_ROLES },
       { label: "Properties", to: "/os/properties", icon: MapPin, roles: ALL_BUT_FIELD },
-      { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
-      { label: "Labor & Subs", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
     ],
   },
   {
-    title: "Operations",
+    title: "Costs & resources",
+    collapsible: true,
     items: [
-      { label: "Projects", to: "/os/projects", icon: HardHat },
+      { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
+      { label: "Labor & subcontractors", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
       { label: "Inventory", to: "/os/inventory", icon: Boxes },
       {
         label: "Financials",
@@ -110,29 +109,40 @@ export const navGroups: NavGroup[] = [
         icon: DollarSign,
         roles: ["owner_admin", "accounting", "project_manager"],
       },
-      { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
-      { label: "Communications", to: "/os/communications", icon: MessagesSquare, roles: ALL_BUT_FIELD },
     ],
   },
   {
-    title: "Intelligence",
+    title: "Reports & tools",
+    collapsible: true,
     items: [
-      
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
       { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {
-        label: "Blog CMS",
+        label: "Communications",
+        to: "/os/communications",
+        icon: MessagesSquare,
+        roles: ALL_BUT_FIELD,
+      },
+      { label: "Notifications", to: "/os/notifications", icon: Bell },
+    ],
+  },
+  {
+    title: "Website & settings",
+    collapsible: true,
+    items: [
+      {
+        label: "Blog posts",
         to: "/os/blog",
         icon: FileText,
         roles: ["owner_admin", "business_development", "accounting"],
       },
       {
-        label: "Website Media",
+        label: "Website media",
         to: "/os/media",
         icon: Images,
         roles: ["owner_admin", "business_development", "accounting"],
       },
-      { label: "Website Appearance", to: "/os/appearance", icon: Palette, roles: ["owner_admin"] },
+      { label: "Website appearance", to: "/os/appearance", icon: Palette, roles: ["owner_admin"] },
       { label: "Admin", to: "/os/admin", icon: Settings, roles: ["owner_admin"] },
     ],
   },

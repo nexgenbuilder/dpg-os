@@ -28,3 +28,11 @@ Note: DPG University has been removed from scope at client request.
 Sprints 13–15 have source implementations. The September 19 checkpoint repairs calculation reconciliation, persisted scope selections and estimate-history protection. See [Sprint 15 checkpoint](docs/sprint-15-checkpoint.md) for the migration, test results, walkthrough and remaining acceptance work.
 
 - [ ] Sprint 15 acceptance gate: apply the repair migration, verify the deployed workflow and existing CRM/Project/CMS, and capture screenshots before advancing the roadmap.
+
+## CRM UI simplification
+
+Ricardo requested a simpler, easier-to-understand CRM on September 20. This is a standing direction for subsequent CRM work. See [UI direction](docs/crm-ui-direction.md) for the first implementation, design rules, and next workflow passes.
+
+- [x] Draft implementation: simplify shared navigation, owner home, estimator home, estimate discovery, and shared controls.
+- [ ] Review the authenticated desktop/mobile experience with realistic data and role accounts before release.
+- [ ] Simplify individual lead, opportunity, estimate-detail, and project workflows using the same direction.

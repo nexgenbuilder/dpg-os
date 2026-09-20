@@ -1,14 +1,22 @@
 import type { ReactNode } from "react";
 
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+
 import { cn } from "@/lib/utils";
 
 const controlBase =
-  "h-9 w-full border border-[var(--os-border)] bg-[var(--os-surface)] px-2.5 text-sm text-foreground outline-none focus:border-accent";
+  "h-10 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent";
 
-export function OsInput({ label, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
+export function OsInput({
+  label,
+  className,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
   return (
     <label className="block min-w-0">
-      {label ? <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span> : null}
+      {label ? (
+        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
+      ) : null}
       <input {...props} className={cn(controlBase, className)} />
     </label>
   );
@@ -22,7 +30,9 @@ export function OsSelect({
 }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      {label ? <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span> : null}
+      {label ? (
+        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
+      ) : null}
       <select {...props} className={cn(controlBase, className)}>
         {children}
       </select>
@@ -30,10 +40,16 @@ export function OsSelect({
   );
 }
 
-export function OsTextarea({ label, className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
+export function OsTextarea({
+  label,
+  className,
+  ...props
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
   return (
     <label className="block min-w-0">
-      {label ? <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span> : null}
+      {label ? (
+        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
+      ) : null}
       <textarea {...props} className={cn(controlBase, "h-auto min-h-20 py-2", className)} />
     </label>
   );
@@ -53,7 +69,7 @@ export function OsButton({
     <button
       {...props}
       className={cn(
-        "inline-flex h-9 items-center justify-center gap-2 border px-3 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         className,
       )}
@@ -61,19 +77,30 @@ export function OsButton({
   );
 }
 
-export function OsDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function OsDialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-4 backdrop-blur-sm sm:p-8">
-      <div className="w-full max-w-2xl border border-[var(--os-border)] bg-[var(--os-card)] p-5 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="display text-xl">{title}</h2>
-          <OsButton variant="ghost" onClick={onClose}>
-            Close
-          </OsButton>
-        </div>
-        {children}
-      </div>
-    </div>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        className="os-root max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl border-[var(--os-border)] bg-[var(--os-card)] p-5 text-foreground"
+        aria-describedby={undefined}
+      >
+        <DialogTitle className="pr-8 text-xl font-semibold">{title}</DialogTitle>
+        <div>{children}</div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -84,7 +111,7 @@ export function OsTable({ head, children }: { head: string[]; children: ReactNod
         <thead>
           <tr className="border-b border-[var(--os-border)]">
             {head.map((h) => (
-              <th key={h} className="px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <th key={h} className="px-2 py-3 text-xs font-medium text-muted-foreground">
                 {h}
               </th>
             ))}

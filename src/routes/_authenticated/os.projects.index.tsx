@@ -91,7 +91,7 @@ function ProjectsPage() {
       <OsPageHeader
         eyebrow="Operations"
         title="Projects"
-        subtitle="Everything sold, built and delivered — with scope, value and attribution intact."
+        subtitle="Track active work, next steps, and project progress."
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -176,3 +176,4 @@ function ProjectsPage() {
     </>
   );
 }
+
