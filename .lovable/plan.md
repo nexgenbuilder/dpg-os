@@ -1,42 +1,42 @@
-# DPG OS — Sprint 15 acceptance + Sprint 16 completion
+# DPG OS — Sprint 16: Version history & branded proposals
 
-The GitHub branch work is now synced into this project: Sprint 15 integrity repairs (migration `0003_sprint15_integrity.sql`, transactional revisions, 43 tests) and the CRM UI simplification (new navigation, owner/estimator home, estimate discovery). This plan finishes the open acceptance gate and completes Sprint 16 on top of the revamped UI, respecting the direction in `docs/crm-ui-direction.md` (simpler screens, one primary action, sentence case, no redesign of what was just rebuilt).
+Scope: Sprint 16 only, built on top of the revamped CRM UI from the GitHub branch (simplified navigation, owner/estimator home, estimate discovery). The Sprint 15 acceptance walkthrough stays open in `roadmap.md`/`docs` and is not part of this sprint. All UI follows `docs/crm-ui-direction.md`: sentence-case labels, one primary action per page, existing charcoal/orange identity, existing routes unchanged.
 
-## Phase 1 — Sprint 15 acceptance gate
+## 1. Estimate version history & comparison
 
-1. Apply migration `0003_sprint15_integrity.sql` (scope `is_selected`, stronger guards, transactional `clone_estimate_revision`) — additive, no data deleted.
-2. Re-run the full test suite (43 tests) and typecheck to confirm everything still passes after the merge.
-3. Authenticated walkthrough of the acceptance sequence on the live preview, with screenshots:
-   - Open an estimate, edit quantity/waste/rate, verify line math in the financial summary.
-   - Edit labor crew/duration; assign cost responsibility on subcontract/hybrid scope lines.
-   - Select an option and an alternate, reload, confirm selections persist per version.
-   - Save pricing → Internal Review → Approve; confirm totals match and controls lock.
-   - Create a revision with a reason; confirm the new Draft carries everything and the source is unchanged.
-   - Open the proposal page and compare its total to the saved selling price.
-   - Recheck Companies, Contacts, Opportunities, a Project, and Blog CMS still work.
-4. Verify the revamped navigation, mobile drawer, search, and role visibility for owner and estimator accounts.
+In the bid workspace (`/os/estimating/$id`):
 
-## Phase 2 — Sprint 16 completion (version history + branded proposals)
+- A "Version history" panel listing every version of the estimate: version number, status, revision reason, selling price, projected cost, margin, date, and which version it was revised from.
+- Side-by-side comparison of any two versions: scopes (with commercial class and selection state), cost totals by category, factors, selling price, profit, margin/markup — differences highlighted.
+- Locked versions stay read-only everywhere; "Create revision" remains the only way to branch from a locked version and produces a new Draft (already repaired to be transactional on the branch — verified with tests).
 
-1. **Version history & comparison** in the bid workspace: a panel listing every version with status, totals, and date; side-by-side comparison of any two versions (scopes, totals, selling price, margin); "Create revision" stays the single way to branch from a locked version.
-2. **Proposal entry point**: a "Proposal" button on the workspace and in version history, visible once a version is Approved/Sent/Accepted.
-3. **Branded proposal document**: use the configured DPG logo and company branding from settings (replacing the placeholder header), fix print CSS so the logo and branding appear on the printed page, keep the customer-safe whitelist (no internal costs, vendors, margins or factors).
-4. Save each generated proposal's branding snapshot with the version so reprints match what the customer received.
-5. Proposal pages for the Los Altos test estimate reviewed in both light print layout and on screen.
+## 2. Proposal entry points
 
-## Verification
+- A "Proposal" button on the estimate workspace, enabled once a version is Approved, Sent, or Accepted.
+- The same action in the version-history panel per qualifying version.
+- Both open the existing proposal page (`/os/proposal/$versionId`).
 
-- Full test suite + typecheck + build.
-- Playwright walkthrough (authenticated) of Phases 1–3 with screenshots.
-- Confirm existing CRM / Projects / Blog CMS / media / appearance still work after all changes.
+## 3. Branded proposal document
 
-## Stop point
+- Use the configured DPG logo and company branding (name, address, phone, email) from company settings instead of the placeholder header; fall back to a clean text header when branding is not configured.
+- Fix the print CSS so the logo and branding appear on the printed page (current print rules hide header elements).
+- Freeze a branding snapshot (logo, company details, effective pricing inputs) onto the proposal at generation time so a reprint months later matches what the customer received, even if settings change.
+- Keep the customer-safe whitelist strict: no internal unit costs, vendors, subcontractors, labor rates, factors, margin or markup ever render — enforced in `src/lib/estimating/proposal.ts` and covered by tests.
+- Proposal content: prepared-for (contact/company/property), scope of work, base contract price, options and alternates with checkbox selection, allowances at original amounts, exclusions, presented total, signature lines.
 
-Stop after Sprint 16 and deliver a summary: migrations applied, routes added/changed, version-history and proposal walkthrough with screenshots, test results, known limitations, and confirmation existing modules still work. Sprint 17 (Award Project / Original Budget) waits for your review.
+## 4. Verification
+
+- Extend the existing vitest suite (43 tests) with tests for the branding snapshot, version comparison math, and the whitelist.
+- Typecheck + production build.
+- Playwright walkthrough (authenticated, using the owner account): open the Los Altos estimate, view version history, compare two versions, open the proposal from the workspace, toggle an option, print-preview the branded document, and confirm no internal numbers leak. Screenshots at desktop and mobile.
+- Spot-check that existing CRM, Projects, Blog CMS, media and appearance pages still work after the changes.
+
+## 5. Stop point
+
+Stop after Sprint 16 with a summary: routes added/changed, version-history and proposal walkthrough with screenshots, test results, known limitations. Sprint 17 (Award Project / Original Budget) waits for your review.
 
 ## Technical details
 
-- Migration 0003 applies via the existing Lovable Cloud migration workflow; no `drizzle-kit push`.
-- New UI follows `docs/crm-ui-direction.md`: sentence-case labels, one primary action per page, existing charcoal/orange identity, existing routes unchanged.
-- All pricing derives from the shared engine in `src/lib/estimating/calc.ts` — no formulas in components.
-- No schema drops; historical migrations untouched.
+- No new database tables expected; if the branding snapshot needs a column it will be an additive nullable `jsonb` on `estimate_versions` via a new migration (no drops, no renames).
+- All pricing derives from the shared engine in `src/lib/estimating/calc.ts` — no financial formulas in components.
+- The branch's `0003_sprint15_integrity.sql` migration is already reflected in the schema; no migration action is needed for this sprint beyond the optional snapshot column.
