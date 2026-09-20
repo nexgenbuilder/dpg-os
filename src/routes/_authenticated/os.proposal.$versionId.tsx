@@ -5,6 +5,7 @@ import { buildEstimateInput, useEstimatingCatalog, useProposalSource, useVersion
 import { buildProposal, type ProposalMeta } from "@/lib/estimating/proposal";
 import { VERSION_STATUS_LABELS } from "@/lib/estimating/types";
 import { OsButton } from "@/components/os/os-form";
+import logoAsset from "@/assets/dpg-logo-black.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/os/proposal/$versionId")({
   head: () => ({ meta: [{ title: "Proposal — DPG OS" }, { name: "robots", content: "noindex" }] }),
@@ -58,7 +59,9 @@ function ProposalPage() {
       allowanceDescriptions: detail.lines
         .filter((l) => l.line_type === "ALLOWANCE")
         .map((l) => ({ scopeId: l.scope_id, description: l.description, amount: Number(l.allowance_amount) })),
-      branding: (catalog?.branding ?? {}) as Record<string, unknown>,
+      // Frozen branding captured at approval wins over current settings, so a
+      // reprint matches the document the customer received.
+      branding: (source.version.proposal_branding ?? catalog?.branding ?? {}) as Record<string, unknown>,
     };
     return buildProposal(input, meta);
   }, [source, detail, catalog, included]);
@@ -105,9 +108,9 @@ function ProposalPage() {
       )}
 
       <article className="proposal-sheet mx-auto max-w-[850px] rounded-sm p-12 shadow-2xl">
-        <header className="flex items-start justify-between gap-6 border-b pb-6 proposal-rule">
-          <div className="flex items-start gap-3">
-            <div className="h-10 w-1.5 bg-accent" />
+        <header className="proposal-header flex items-start justify-between gap-6 border-b pb-6 proposal-rule">
+          <div className="flex items-start gap-4">
+            <img src={logoAsset.url} alt={proposal.branding.companyName} className="h-12 w-auto" />
             <div>
               <p className="display text-2xl leading-none tracking-wide">{proposal.branding.companyName}</p>
               <p className="mt-2 text-xs proposal-muted">{proposal.branding.address}</p>

@@ -28,6 +28,7 @@ Note: DPG University has been removed from scope at client request.
 Sprints 13–15 have source implementations. The September 19 checkpoint repairs calculation reconciliation, persisted scope selections and estimate-history protection. See [Sprint 15 checkpoint](docs/sprint-15-checkpoint.md) for the migration, test results, walkthrough and remaining acceptance work.
 
 - [ ] Sprint 15 acceptance gate: apply the repair migration, verify the deployed workflow and existing CRM/Project/CMS, and capture screenshots before advancing the roadmap.
+- [ ] Sprint 16: Estimate version history and comparison in the bid workspace; branded proposal document with frozen branding snapshot, DPG logo, and proposal entry points. Stop before Sprint 17 for review.
 
 ## CRM UI simplification
 
