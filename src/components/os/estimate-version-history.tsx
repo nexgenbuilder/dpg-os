@@ -42,6 +42,7 @@ function useVersionSummary(version: EstimateVersionRow | undefined): VersionSumm
       Number(version.selling_price) || 0,
     );
     const result = calcEstimate(input);
+    const includedIds = input.includedOptionalScopeIds ?? [];
     return {
       version,
       result,
@@ -49,7 +50,10 @@ function useVersionSummary(version: EstimateVersionRow | undefined): VersionSumm
         id: item.scope.id,
         name: item.scope.name,
         commercialClass: item.scope.commercialClass,
-        selected: item.scope.selected,
+        selected:
+          item.scope.commercialClass === "OPTIONAL" || item.scope.commercialClass === "ALTERNATE"
+            ? includedIds.includes(item.scope.id)
+            : true,
         dpgCost: item.dpgCost,
       })),
     };
