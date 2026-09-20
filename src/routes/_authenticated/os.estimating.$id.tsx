@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { buildEstimateInput, useEstimate, useEstimatingCatalog, useVersionDetail } from "@/lib/estimating/data";
-import { calcEstimate, calcLine, calcScope, compareTargets, priceFromMargin, priceFromMarkup } from "@/lib/estimating/calc";
+import { calcEstimate, calcLine, calcScope, compareTargets, isScopePriced, priceFromMargin, priceFromMarkup } from "@/lib/estimating/calc";
 import {
   COMMERCIAL_CLASS_LABELS,
   COMMERCIAL_CLASSES,
@@ -35,10 +35,10 @@ function BidWorkspace() {
   const { id } = Route.useParams();
   const client = useQueryClient();
   const { data: session } = useOsSession();
-  const { data: catalog } = useEstimatingCatalog();
-  const { data: estimateData, isLoading } = useEstimate(id);
+  const { data: catalog, error: catalogError, isLoading: catalogLoading } = useEstimatingCatalog();
+  const { data: estimateData, isLoading, error: estimateError } = useEstimate(id);
 
-  const versions = estimateData?.versions ?? [];
+  const versions = useMemo(() => estimateData?.versions ?? [], [estimateData?.versions]);
   const [versionId, setVersionId] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (!versionId && versions.length) setVersionId(versions[0]!.id);
@@ -46,17 +46,19 @@ function BidWorkspace() {
 
   const version = versions.find((v) => v.id === versionId) ?? versions[0];
   const locked = version ? isVersionLocked(version.status) : false;
-  const { data: detail } = useVersionDetail(version?.id);
+  const { data: detail, isLoading: detailLoading, error: detailError } = useVersionDetail(version?.id);
 
-  const [includedOptional, setIncludedOptional] = useState<string[]>([]);
+  const includedOptional = (detail?.scopes ?? []).filter((scope) => scope.is_selected).map((scope) => scope.id);
   const [priceInput, setPriceInput] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [dialog, setDialog] = useState<null | { kind: "scope" } | { kind: "line"; scopeId: string } | { kind: "factor"; scopeId?: string; lineId?: string } | { kind: "revision" }>(null);
   const [showMath, setShowMath] = useState(false);
 
+  const selectedVersionId = version?.id;
+  const persistedPrice = version?.selling_price;
   useEffect(() => {
-    if (version) setPriceInput(String(Number(version.selling_price) || ""));
-  }, [version?.id, version?.selling_price]);
+    if (selectedVersionId) setPriceInput(String(Number(persistedPrice) || ""));
+  }, [selectedVersionId, persistedPrice]);
 
   const input = useMemo(
     () =>
@@ -65,9 +67,8 @@ function BidWorkspace() {
         detail?.lines ?? [],
         (detail?.factorApps ?? []) as never,
         Number(priceInput) || 0,
-        includedOptional,
       ),
-    [detail, priceInput, includedOptional],
+    [detail, priceInput],
   );
 
   const result = useMemo(() => calcEstimate(input), [input]);
@@ -76,11 +77,14 @@ function BidWorkspace() {
   const refresh = () => {
     client.invalidateQueries({ queryKey: ["estimate-version", version?.id] });
     client.invalidateQueries({ queryKey: ["estimate", id] });
+    client.invalidateQueries({ queryKey: ["os-estimates"] });
+    client.invalidateQueries({ queryKey: ["proposal-source", version?.id] });
   };
 
   const savePricing = useMutation({
     mutationFn: async () => {
-      if (!version) return;
+      if (!version || !detail || detailError || locked) throw new Error("Load an editable version before saving pricing.");
+      if (!Number.isFinite(Number(priceInput)) || Number(priceInput) < 0) throw new Error("Enter a non-negative selling price.");
       const { error } = await supabase
         .from("estimate_versions")
         .update({
@@ -99,7 +103,10 @@ function BidWorkspace() {
   const setStatus = useMutation({
     mutationFn: async (status: string) => {
       if (!version) return;
+      if (!detail || detailError) throw new Error("Load the complete estimate before changing status.");
+      if (status === "APPROVED" && (result.sellingPrice <= 0 || !Number.isFinite(result.sellingPrice))) throw new Error("Approval requires a positive selling price.");
       const patch: Record<string, unknown> = { status };
+      if (!locked) Object.assign(patch, { selling_price: result.sellingPrice, projected_cost: result.projectedCost, projected_profit: result.projectedProfit, projected_margin: result.marginPercent, projected_markup: result.markupPercent });
       if (status === "APPROVED") { patch["approved_at"] = new Date().toISOString(); patch["approved_by"] = session?.userId ?? null; patch["locked_at"] = new Date().toISOString(); }
       if (status === "SENT") patch["sent_at"] = new Date().toISOString();
       if (status === "ACCEPTED") patch["accepted_at"] = new Date().toISOString();
@@ -113,77 +120,14 @@ function BidWorkspace() {
   const createRevision = useMutation({
     mutationFn: async () => {
       if (!version || !detail) return null;
-      const nextNumber = Math.max(...versions.map((v) => v.version_number)) + 1;
-      const { data: newVersion, error } = await supabase
-        .from("estimate_versions")
-        .insert({
-          estimate_id: id,
-          version_number: nextNumber,
-          status: "DRAFT",
-          source_version_id: version.id,
-          revision_reason: revisionReason || null,
-          selling_price: version.selling_price,
-          created_by: session?.userId ?? null,
-        })
-        .select("id")
-        .single();
+      if (!revisionReason.trim()) throw new Error("Enter a revision reason.");
+      if (!locked) await savePricing.mutateAsync();
+      const { data: newVersionId, error } = await supabase.rpc("clone_estimate_revision", {
+        _source_version_id: version.id,
+        _revision_reason: revisionReason.trim(),
+      });
       if (error) throw error;
-
-      const scopeIdMap = new Map<string, string>();
-      for (const scope of detail.scopes) {
-        const { data: newScope, error: scopeError } = await supabase
-          .from("estimate_scopes")
-          .insert({
-            version_id: newVersion.id,
-            name: scope.name,
-            description: scope.description,
-            customer_description: scope.customer_description,
-            internal_notes: scope.internal_notes,
-            project_type: scope.project_type,
-            quantity: scope.quantity,
-            unit_code: scope.unit_code,
-            execution_method: scope.execution_method,
-            commercial_class: scope.commercial_class,
-            sort_order: scope.sort_order,
-          })
-          .select("id")
-          .single();
-        if (scopeError) throw scopeError;
-        scopeIdMap.set(scope.id, newScope.id);
-      }
-
-      const lineIdMap = new Map<string, string>();
-      for (const line of detail.lines) {
-        const { id: _omit, scope_id, created_at: _c, updated_at: _u, ...rest } = line as never as Record<string, unknown> & { id: string; scope_id: string };
-        const { data: newLine, error: lineError } = await supabase
-          .from("estimate_cost_lines")
-          .insert({ ...(rest as object), scope_id: scopeIdMap.get(scope_id)! } as never)
-          .select("id")
-          .single();
-        if (lineError) throw lineError;
-        lineIdMap.set(line.id, newLine.id);
-      }
-
-      for (const app of detail.factorApps) {
-        const { error: factorError } = await supabase.from("estimate_factor_applications").insert({
-          version_id: newVersion.id,
-          scope_id: app.scope_id ? scopeIdMap.get(app.scope_id) ?? null : null,
-          cost_line_id: app.cost_line_id ? lineIdMap.get(app.cost_line_id) ?? null : null,
-          factor_id: app.factor_id,
-          name: app.name,
-          factor_type: app.factor_type,
-          value: app.value,
-          calculation_mode: app.calculation_mode,
-          applies_to: app.applies_to,
-          sort_order: app.sort_order,
-        });
-        if (factorError) throw factorError;
-      }
-
-      if (version.status === "SENT" || version.status === "APPROVED") {
-        await supabase.from("estimate_versions").update({ status: "SUPERSEDED" }).eq("id", version.id);
-      }
-      return newVersion.id;
+      return newVersionId;
     },
     onSuccess: (newId) => {
       setDialog(null);
@@ -232,16 +176,20 @@ function BidWorkspace() {
     notes: "",
   };
   const [lineForm, setLineForm] = useState(emptyLine);
+  const [editLineId, setEditLineId] = useState<string | null>(null);
 
   const addLine = useMutation({
     mutationFn: async (scopeId: string) => {
       const material = (catalog?.materials ?? []).find((m) => m.id === lineForm.material_id);
       const laborClass = (catalog?.laborClasses ?? []).find((l) => l.id === lineForm.labor_class_id);
-      const snapshot: Record<string, unknown> = { captured_at: new Date().toISOString() };
+      for (const key of ["quantity", "unit_cost", "waste_factor", "crew_size", "duration", "burden_factor", "allowance_amount"] as const) {
+        if (!Number.isFinite(Number(lineForm[key])) || Number(lineForm[key]) < 0) throw new Error("Quantities, rates and factors must be non-negative numbers.");
+      }
+      const snapshot: Record<string, unknown> = { captured_at: new Date().toISOString(), unit_cost: Number(lineForm.unit_cost), unit_code: lineForm.unit_code, vendor_id: lineForm.vendor_id || null };
       if (material) snapshot["material"] = { name: material.name, unit_cost: material.default_unit_cost, unit_code: material.default_unit_code };
       if (laborClass) snapshot["labor_class"] = { name: laborClass.name, rate: laborClass.default_rate, unit_code: laborClass.default_unit_code };
 
-      const { error } = await supabase.from("estimate_cost_lines").insert({
+      const payload = {
         scope_id: scopeId,
         line_type: lineForm.line_type,
         responsibility: lineForm.responsibility,
@@ -254,17 +202,20 @@ function BidWorkspace() {
         unit_code: lineForm.unit_code,
         unit_cost: Number(lineForm.unit_cost) || 0,
         waste_factor: (Number(lineForm.waste_factor) || 0) / 100,
-        crew_size: Number(lineForm.crew_size) || 1,
-        duration: Number(lineForm.duration) || 1,
+        crew_size: Number(lineForm.crew_size),
+        duration: Number(lineForm.duration),
         burden_factor: (Number(lineForm.burden_factor) || 0) / 100,
         allowance_amount: Number(lineForm.allowance_amount) || 0,
         rate_snapshot: snapshot as never,
         notes: lineForm.notes || null,
-        sort_order: (detail?.lines.filter((l) => l.scope_id === scopeId).length ?? 0) + 1,
-      });
+        sort_order: editLineId ? (detail?.lines.find((line) => line.id === editLineId)?.sort_order ?? 0) : (detail?.lines.filter((l) => l.scope_id === scopeId).length ?? 0) + 1,
+      };
+      const { error } = editLineId
+        ? await supabase.from("estimate_cost_lines").update(payload).eq("id", editLineId)
+        : await supabase.from("estimate_cost_lines").insert(payload);
       if (error) throw error;
     },
-    onSuccess: () => { setDialog(null); setLineForm(emptyLine); refresh(); },
+    onSuccess: () => { setDialog(null); setLineForm(emptyLine); setEditLineId(null); refresh(); },
   });
 
   const deleteLine = useMutation({
@@ -277,8 +228,6 @@ function BidWorkspace() {
 
   const deleteScope = useMutation({
     mutationFn: async (scopeId: string) => {
-      await supabase.from("estimate_cost_lines").delete().eq("scope_id", scopeId);
-      await supabase.from("estimate_factor_applications").delete().eq("scope_id", scopeId);
       const { error } = await supabase.from("estimate_scopes").delete().eq("id", scopeId);
       if (error) throw error;
     },
@@ -298,6 +247,8 @@ function BidWorkspace() {
     mutationFn: async (target: { scopeId?: string | undefined; lineId?: string | undefined }) => {
       if (!version) return;
       const preset = (catalog?.factors ?? []).find((f) => f.id === factorForm.factor_id);
+      if (!Number.isFinite(Number(factorForm.value)) || Number(factorForm.value) < 0) throw new Error("Enter a non-negative factor value.");
+      if ((preset?.factor_type ?? factorForm.factor_type) === "UNIT_BASED" && !target.scopeId && !target.lineId) throw new Error("Per-unit factors need a scope or cost line quantity.");
       const { error } = await supabase.from("estimate_factor_applications").insert({
         version_id: version.id,
         scope_id: target.scopeId ?? null,
@@ -305,7 +256,7 @@ function BidWorkspace() {
         factor_id: preset?.id ?? null,
         name: preset?.name ?? factorForm.name,
         factor_type: preset?.factor_type ?? factorForm.factor_type,
-        value: Number(factorForm.value) || Number(preset?.default_value) || 0,
+        value: Number(factorForm.value),
         calculation_mode: preset?.calculation_mode ?? factorForm.calculation_mode,
         applies_to: target.lineId ? "LINE" : target.scopeId ? "SCOPE" : "PROJECT",
         sort_order: (detail?.factorApps.length ?? 0) + 1,
@@ -323,7 +274,8 @@ function BidWorkspace() {
     onSuccess: refresh,
   });
 
-  if (isLoading) return <OsCard><OsEmpty message="Loading estimate…" /></OsCard>;
+  if (estimateError || detailError || catalogError) return <OsCard><OsEmpty message={(estimateError ?? detailError ?? catalogError)?.message ?? "Unable to load estimate."} /></OsCard>;
+  if (isLoading || detailLoading || catalogLoading) return <OsCard><OsEmpty message="Loading estimate…" /></OsCard>;
   const estimate = estimateData?.estimate;
   if (!estimate) return <OsCard><OsEmpty message="Estimate not found." /></OsCard>;
 
@@ -364,6 +316,9 @@ function BidWorkspace() {
         </p>
       ) : null}
 
+      {[setStatus.error, updateScope.error, deleteScope.error, deleteLine.error, deleteFactor.error].filter(Boolean).map((error, index) => (
+        <p key={index} role="alert" className="mb-3 text-sm text-destructive">{(error as Error).message}</p>
+      ))}
       {/* Version bar */}
       <OsCard className="mb-5">
         <div className="flex flex-wrap items-end gap-3">
@@ -414,7 +369,7 @@ function BidWorkspace() {
             const lines = (detail?.lines ?? []).filter((l) => l.scope_id === scope.id);
             const scopeFactorApps = (detail?.factorApps ?? []).filter((f) => f.scope_id === scope.id && !f.cost_line_id);
             const isOpen = expanded.includes(scope.id);
-            const priced = scope.commercial_class === "BASE" || includedOptional.includes(scope.id);
+            const priced = res ? isScopePriced(res.scope, includedOptional) : false;
             return (
               <OsCard key={scope.id}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -434,9 +389,8 @@ function BidWorkspace() {
                           <input
                             type="checkbox"
                             checked={includedOptional.includes(scope.id)}
-                            onChange={(e) =>
-                              setIncludedOptional((prev) => (e.target.checked ? [...prev, scope.id] : prev.filter((x) => x !== scope.id)))
-                            }
+                            disabled={locked || updateScope.isPending}
+                            onChange={(e) => updateScope.mutate({ scopeId: scope.id, patch: { is_selected: e.target.checked } })}
                           />
                           Include in price
                         </label>
@@ -532,6 +486,11 @@ function BidWorkspace() {
                                   {!locked ? (
                                     <div className="flex justify-end gap-2">
                                       <button onClick={() => { setFactorForm({ ...factorForm, applies_to: "LINE" }); setDialog({ kind: "factor", lineId: line.id }); }} className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-accent">Factor</button>
+                                      <button onClick={() => {
+                                        setEditLineId(line.id);
+                                        setLineForm({ line_type: line.line_type as LineType, responsibility: line.responsibility, description: line.description, material_id: line.material_id ?? "", vendor_id: line.vendor_id ?? "", labor_class_id: line.labor_class_id ?? "", subcontractor_id: line.subcontractor_id ?? "", quantity: String(line.quantity), unit_code: line.unit_code, unit_cost: String(line.unit_cost), waste_factor: String(Number(line.waste_factor) * 100), crew_size: String(line.crew_size), duration: String(line.duration), burden_factor: String(Number(line.burden_factor) * 100), allowance_amount: String(line.allowance_amount), notes: line.notes ?? "" });
+                                        setDialog({ kind: "line", scopeId: scope.id });
+                                      }} className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-accent">Edit</button>
                                       <button onClick={() => deleteLine.mutate(line.id)} className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-destructive">Delete</button>
                                     </div>
                                   ) : null}
@@ -557,7 +516,7 @@ function BidWorkspace() {
 
                     {!locked ? (
                       <div className="flex flex-wrap gap-2">
-                        <OsButton onClick={() => { setLineForm({ ...emptyLine, unit_code: scope.unit_code }); setDialog({ kind: "line", scopeId: scope.id }); }}>Add cost line</OsButton>
+                        <OsButton onClick={() => { setEditLineId(null); setLineForm({ ...emptyLine, unit_code: scope.unit_code }); setDialog({ kind: "line", scopeId: scope.id }); }}>Add cost line</OsButton>
                         <OsButton variant="ghost" onClick={() => setDialog({ kind: "factor", scopeId: scope.id })}>Add scope factor</OsButton>
                         <OsButton variant="danger" onClick={() => deleteScope.mutate(scope.id)}>Delete scope</OsButton>
                       </div>
@@ -570,10 +529,20 @@ function BidWorkspace() {
         </div>
 
         {/* Financial panel */}
-        <div className="space-y-4">
+        <div className="space-y-4 xl:sticky xl:top-4 xl:self-start xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
           <OsCard>
             <h2 className="display mb-4 text-xl">Financial summary</h2>
             <dl className="space-y-2 text-sm">
+              {LINE_TYPES.map((type) => (
+                <details key={type} className="text-sm">
+                  <summary className="flex cursor-pointer justify-between gap-3"><span className="text-muted-foreground">{LINE_TYPE_LABELS[type]}</span><span>{money2(result.byCategory[type])}</span></summary>
+                  {result.scopes.filter((item) => isScopePriced(item.scope, includedOptional)).flatMap((item) => item.lines.filter((line) => line.line.lineType === type && line.line.responsibility === "DPG").map((line) => <div key={line.line.id} className="my-2 text-xs text-muted-foreground">{item.scope.name} · {line.line.description}: {money2(line.dpgCost)}<p>{line.formula}</p>{line.steps.map((step, index) => <p key={index}>{step.detail} → {money2(step.runningTotal)}</p>)}</div>))}
+                </details>
+              ))}
+              <details>
+                <summary className="flex cursor-pointer justify-between gap-3"><span className="text-muted-foreground">Scope factors</span><span>{money2(result.scopeFactorAmount)}</span></summary>
+                {result.scopes.filter((item) => isScopePriced(item.scope, includedOptional)).flatMap((item) => item.scopeSteps.map((step, index) => <p key={`${item.scope.id}-${index}`} className="my-2 text-xs text-muted-foreground">{item.scope.name} · {step.detail} → {money2(step.runningTotal)}</p>))}
+              </details>
               <Row label="Base scopes" value={money2(result.baseScopeCost)} />
               <Row label="Selected options" value={money2(result.directCost - result.baseScopeCost)} />
               <Row label="Direct cost" value={money2(result.directCost)} strong />
@@ -632,7 +601,7 @@ function BidWorkspace() {
                     <td className="py-2 text-foreground">{row.label}</td>
                     <td className="py-2 text-muted-foreground">{row.target.toFixed(2)}%</td>
                     <td className="py-2">{row.current.toFixed(2)}%</td>
-                    <td className={`py-2 ${row.variance >= 0 ? "text-emerald-400" : "text-destructive"}`}>
+                    <td className={`py-2 ${(row.key === "profit" ? row.variance >= 0 : row.variance <= 0) ? "text-emerald-400" : "text-destructive"}`}>
                       {row.variance >= 0 ? "+" : ""}{row.variance.toFixed(2)} pp
                     </td>
                   </tr>
@@ -640,7 +609,7 @@ function BidWorkspace() {
               </tbody>
             </table>
             <p className="mt-3 text-xs text-muted-foreground">
-              Other costs (equipment, subcontract, allowances and other): {money2(targets.otherAmount)} · {targets.otherPercent.toFixed(2)}% of price.
+              Other costs (equipment, subcontract, allowances, scope/project factors and other): {money2(targets.otherAmount)} · {targets.otherPercent.toFixed(2)}% of price.
               These are tracked separately and never folded into the materials/labor/profit targets.
             </p>
           </OsCard>
@@ -710,9 +679,9 @@ function BidWorkspace() {
       ) : null}
 
       {dialog?.kind === "line" ? (
-        <OsDialog title="Add cost line" onClose={() => setDialog(null)}>
+        <OsDialog title={editLineId ? "Edit cost line" : "Add cost line"} onClose={() => setDialog(null)}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <OsSelect label="Line type" value={lineForm.line_type} onChange={(e) => setLineForm({ ...lineForm, line_type: e.target.value as LineType })}>
+            <OsSelect label="Line type" value={lineForm.line_type} onChange={(e) => setLineForm({ ...lineForm, line_type: e.target.value as LineType, quantity: e.target.value === "SUBCONTRACT" ? "1" : lineForm.quantity })}>
               {LINE_TYPES.map((t) => <option key={t} value={t}>{LINE_TYPE_LABELS[t]}</option>)}
             </OsSelect>
             <OsSelect label="Cost responsibility" value={lineForm.responsibility} onChange={(e) => setLineForm({ ...lineForm, responsibility: e.target.value })}>
@@ -726,7 +695,8 @@ function BidWorkspace() {
                   value={lineForm.material_id}
                   onChange={(e) => {
                     const m = (catalog?.materials ?? []).find((x) => x.id === e.target.value);
-                    const rate = (catalog?.vendorRates ?? []).find((r) => r.material_id === e.target.value);
+                    const compatibleRates = (catalog?.vendorRates ?? []).filter((rate) => rate.material_id === e.target.value && rate.unit_code === m?.default_unit_code);
+                    const rate = compatibleRates.find((rate) => rate.vendor_id === m?.preferred_vendor_id) ?? compatibleRates[0];
                     setLineForm({
                       ...lineForm,
                       material_id: e.target.value,
@@ -741,7 +711,10 @@ function BidWorkspace() {
                   <option value="">Custom material</option>
                   {(catalog?.materials ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </OsSelect>
-                <OsSelect label="Vendor" value={lineForm.vendor_id} onChange={(e) => setLineForm({ ...lineForm, vendor_id: e.target.value })}>
+                <OsSelect label="Vendor" value={lineForm.vendor_id} onChange={(e) => {
+                  const rate = (catalog?.vendorRates ?? []).find((item) => item.material_id === lineForm.material_id && item.vendor_id === e.target.value && item.unit_code === lineForm.unit_code);
+                  setLineForm({ ...lineForm, vendor_id: e.target.value, unit_cost: rate ? String(rate.cost_per_unit) : lineForm.unit_cost });
+                }}>
                   <option value="">None</option>
                   {(catalog?.vendors ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </OsSelect>
@@ -782,8 +755,11 @@ function BidWorkspace() {
               <OsInput label="Allowance amount" type="number" step="0.01" value={lineForm.allowance_amount} onChange={(e) => setLineForm({ ...lineForm, allowance_amount: e.target.value })} />
             ) : lineForm.line_type === "LABOR" ? (
               <>
+                <OsSelect label="Cost unit" value={lineForm.unit_code} onChange={(e) => setLineForm({ ...lineForm, unit_code: e.target.value })}>
+                  {(catalog?.units ?? []).map((unit) => <option key={unit.code} value={unit.code}>{unit.code}</option>)}
+                </OsSelect>
                 <OsInput label="Crew size" type="number" value={lineForm.crew_size} onChange={(e) => setLineForm({ ...lineForm, crew_size: e.target.value })} />
-                <OsInput label="Duration (days)" type="number" step="0.5" value={lineForm.duration} onChange={(e) => setLineForm({ ...lineForm, duration: e.target.value })} />
+                <OsInput label={`Quantity / duration (${lineForm.unit_code})`} type="number" step="0.5" value={lineForm.duration} onChange={(e) => setLineForm({ ...lineForm, duration: e.target.value })} />
                 <OsInput label="Rate per unit" type="number" step="0.01" value={lineForm.unit_cost} onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })} />
                 <OsInput label="Burden %" type="number" step="1" value={lineForm.burden_factor} onChange={(e) => setLineForm({ ...lineForm, burden_factor: e.target.value })} />
               </>
@@ -805,7 +781,7 @@ function BidWorkspace() {
           </p>
           <div className="mt-4 flex justify-end gap-2">
             <OsButton variant="ghost" onClick={() => setDialog(null)}>Cancel</OsButton>
-            <OsButton disabled={addLine.isPending} onClick={() => addLine.mutate(dialog.scopeId)}>Add line</OsButton>
+            <OsButton disabled={addLine.isPending} onClick={() => addLine.mutate(dialog.scopeId)}>{editLineId ? "Save line" : "Add line"}</OsButton>
           </div>
           {addLine.error ? <p className="mt-3 text-sm text-destructive">{(addLine.error as Error).message}</p> : null}
         </OsDialog>
@@ -864,7 +840,7 @@ function BidWorkspace() {
           <OsTextarea label="Revision reason" value={revisionReason} onChange={(e) => setRevisionReason(e.target.value)} />
           <div className="mt-4 flex justify-end gap-2">
             <OsButton variant="ghost" onClick={() => setDialog(null)}>Cancel</OsButton>
-            <OsButton disabled={createRevision.isPending} onClick={() => createRevision.mutate()}>
+            <OsButton disabled={createRevision.isPending || !revisionReason.trim()} onClick={() => createRevision.mutate()}>
               {createRevision.isPending ? "Cloning…" : "Create revision"}
             </OsButton>
           </div>
@@ -883,3 +859,4 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
     </div>
   );
 }
+

@@ -1124,6 +1124,7 @@ export type Database = {
           description: string | null
           execution_method: string
           id: string
+          is_selected: boolean
           internal_notes: string | null
           name: string
           project_type: Database["public"]["Enums"]["project_type"] | null
@@ -1140,6 +1141,7 @@ export type Database = {
           description?: string | null
           execution_method?: string
           id?: string
+          is_selected?: boolean
           internal_notes?: string | null
           name: string
           project_type?: Database["public"]["Enums"]["project_type"] | null
@@ -1156,6 +1158,7 @@ export type Database = {
           description?: string | null
           execution_method?: string
           id?: string
+          is_selected?: boolean
           internal_notes?: string | null
           name?: string
           project_type?: Database["public"]["Enums"]["project_type"] | null
@@ -3665,6 +3668,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      clone_estimate_revision: {
+        Args: { _source_version_id: string; _revision_reason?: string };
+        Returns: string;
+      }
       can_write: { Args: { _module: string }; Returns: boolean }
       estimate_version_is_locked: {
         Args: { _version_id: string }
@@ -3990,3 +3997,4 @@ export const Constants = {
     },
   },
 } as const
+

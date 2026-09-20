@@ -137,7 +137,7 @@ export function calcLine(line: CostLineInput): LineResult {
     }
     case "SUBCONTRACT": {
       adjustedQuantity = line.quantity;
-      baseAmount = line.unitCost * (line.quantity || 1);
+      baseAmount = line.unitCost * line.quantity;
       formula =
         (line.quantity && line.quantity !== 1
           ? `${num(line.quantity)} ${line.unitCode} × ${fmt(line.unitCost)}`
@@ -226,6 +226,8 @@ export type EstimateResult = {
   excludedScopeCost: number;
   /** Cost of everything priced into the current scenario, before project factors. */
   directCost: number;
+  /** Scope adjustments for priced scopes, separate from the line categories. */
+  scopeFactorAmount: number;
   projectFactorAmount: number;
   projectSteps: FactorStep[];
   projectedCost: number;
@@ -252,6 +254,7 @@ export function calcEstimate(input: EstimateInput): EstimateResult {
   let alternateScopeCost = 0;
   let excludedScopeCost = 0;
   let directCost = 0;
+  let scopeFactorAmount = 0;
 
   for (const result of scopes) {
     const klass = result.scope.commercialClass;
@@ -262,6 +265,7 @@ export function calcEstimate(input: EstimateInput): EstimateResult {
 
     if (isScopePriced(result.scope, included)) {
       directCost += result.dpgCost;
+      scopeFactorAmount += result.scopeFactorAmount;
       for (const key of LINE_TYPES) byCategory[key] += result.dpgByCategory[key];
     }
   }
@@ -283,6 +287,7 @@ export function calcEstimate(input: EstimateInput): EstimateResult {
     alternateScopeCost: round2(alternateScopeCost),
     excludedScopeCost: round2(excludedScopeCost),
     directCost,
+    scopeFactorAmount: round2(scopeFactorAmount),
     projectFactorAmount: round2(applied.factorAmount),
     projectSteps: applied.steps,
     projectedCost,
@@ -343,6 +348,7 @@ export function compareTargets(result: EstimateResult, targets: TargetEconomics)
       result.byCategory.OTHER +
       result.byCategory.SUBCONTRACT +
       result.byCategory.ALLOWANCE +
+      result.scopeFactorAmount +
       result.projectFactorAmount,
   );
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { buildEstimateInput, useEstimatingCatalog, useProposalSource, useVersionDetail } from "@/lib/estimating/data";
 import { buildProposal, type ProposalMeta } from "@/lib/estimating/proposal";
@@ -12,15 +12,15 @@ export const Route = createFileRoute("/_authenticated/os/proposal/$versionId")({
 });
 
 function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
 function ProposalPage() {
   const { versionId } = Route.useParams();
-  const { data: source, isLoading } = useProposalSource(versionId);
-  const { data: detail } = useVersionDetail(versionId);
-  const { data: catalog } = useEstimatingCatalog();
-  const [included, setIncluded] = useState<string[]>([]);
+  const { data: source, isLoading, error: sourceError } = useProposalSource(versionId);
+  const { data: detail, error: detailError } = useVersionDetail(versionId);
+  const { data: catalog, error: catalogError } = useEstimatingCatalog();
+  const included = useMemo(() => (detail?.scopes ?? []).filter((scope) => scope.is_selected).map((scope) => scope.id), [detail]);
 
   const proposal = useMemo(() => {
     if (!source?.version || !detail) return null;
@@ -31,7 +31,7 @@ function ProposalPage() {
       Number(source.version.selling_price) || 0,
       included,
     );
-    const estimate = source.estimate as Record<string, never> | null;
+    const estimate = source.estimate;
     const contact = estimate?.["contact"] as { first_name?: string; last_name?: string } | null;
     const company = estimate?.["company"] as { name?: string } | null;
     const property = estimate?.["property"] as { address?: string; city?: string; state?: string; postal_code?: string } | null;
@@ -52,7 +52,7 @@ function ProposalPage() {
       customerDescriptions: Object.fromEntries(
         (detail.scopes as unknown as { id: string; customer_description: string | null; description: string | null }[]).map((s) => [
           s.id,
-          s.customer_description ?? s.description ?? "",
+          s.customer_description ?? "",
         ]),
       ),
       allowanceDescriptions: detail.lines
@@ -63,12 +63,12 @@ function ProposalPage() {
     return buildProposal(input, meta);
   }, [source, detail, catalog, included]);
 
+  if (sourceError || detailError || catalogError) return <p role="alert">{(sourceError ?? detailError ?? catalogError)?.message}</p>;
+  if (!isLoading && !source) return <p>Estimate version not found.</p>;
   if (isLoading || !proposal) {
     return <div className="p-8 text-sm text-muted-foreground">Loading proposal…</div>;
   }
 
-  const toggleOption = (id: string) =>
-    setIncluded((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
 
   return (
     <div className="pb-16">
@@ -76,7 +76,7 @@ function ProposalPage() {
         <div>
           <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Customer-facing proposal</p>
           <p className="text-sm text-foreground">
-            {proposal.estimateName} · v{proposal.versionNumber} · {VERSION_STATUS_LABELS[proposal.status] ?? proposal.status}
+            {proposal.estimateName} · v{proposal.versionNumber} · {VERSION_STATUS_LABELS[proposal.status as keyof typeof VERSION_STATUS_LABELS] ?? proposal.status}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Internal costs, rates, vendors, subcontractors, factors and margins are never shown on this document.
@@ -86,17 +86,17 @@ function ProposalPage() {
           <Link to="/os/estimating/$id" params={{ id: (source?.version.estimate_id as string) ?? "" }}>
             <OsButton variant="ghost">Back to bid</OsButton>
           </Link>
-          <OsButton onClick={() => window.print()}>Print / save as PDF</OsButton>
+          <OsButton disabled={!["APPROVED", "SENT", "ACCEPTED"].includes(proposal.status)} onClick={() => window.print()}>Print / save as PDF</OsButton>
         </div>
       </div>
 
       {proposal.options.length > 0 && (
         <div className="no-print mb-6 rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] p-4">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Include options in the contract total</p>
+          <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Selected options — edit in Bid Development</p>
           <div className="mt-3 flex flex-wrap gap-4">
             {proposal.options.map((option) => (
               <label key={option.id} className="flex items-center gap-2 text-sm text-foreground">
-                <input type="checkbox" checked={included.includes(option.id)} onChange={() => toggleOption(option.id)} />
+                <input type="checkbox" checked={included.includes(option.id)} disabled />
                 {option.name} — {money(option.price)}
               </label>
             ))}
@@ -248,3 +248,4 @@ function ProposalPage() {
     </div>
   );
 }
+

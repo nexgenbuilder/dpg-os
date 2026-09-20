@@ -22,3 +22,9 @@ Note: DPG University has been removed from scope at client request.
 - [x] Sprint 10: Blog image and video uploads, picker, embeds and public rendering
 - [x] Sprint 11: Private Dark / White website presentation control
 - [x] Sprint 12: Synthetic lawns, DPG Journal rename, motion and homepage introduction
+
+## Estimating checkpoint
+
+Sprints 13–15 have source implementations. The September 19 checkpoint repairs calculation reconciliation, persisted scope selections and estimate-history protection. See [Sprint 15 checkpoint](docs/sprint-15-checkpoint.md) for the migration, test results, walkthrough and remaining acceptance work.
+
+- [ ] Sprint 15 acceptance gate: apply the repair migration, verify the deployed workflow and existing CRM/Project/CMS, and capture screenshots before advancing the roadmap.
