@@ -343,6 +343,7 @@ function BidWorkspace() {
             />
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
+            {version ? <ProposalLink version={version} /> : null}
             {version?.status === "DRAFT" ? <OsButton variant="ghost" onClick={() => setStatus.mutate("IN_REVIEW")}>Send to internal review</OsButton> : null}
             {version?.status === "IN_REVIEW" ? <OsButton onClick={() => setStatus.mutate("APPROVED")}>Approve for proposal</OsButton> : null}
             {version?.status === "APPROVED" ? <OsButton onClick={() => setStatus.mutate("SENT")}>Mark as sent</OsButton> : null}
