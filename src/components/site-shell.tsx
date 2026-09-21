@@ -97,7 +97,7 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 border-b border-border/70 bg-background/95 backdrop-blur-md transition-all ${scrolled ? "h-16" : "h-20"}`}
+      className={`fixed inset-x-0 top-8 z-50 border-b border-border/70 bg-background/95 backdrop-blur-md transition-all ${scrolled ? "h-16" : "h-20"}`}
     >
       <div className="mx-auto grid h-full max-w-[1500px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-10">
         <Link to="/" aria-label="DPG Outdoor Living home" className="min-w-0">
