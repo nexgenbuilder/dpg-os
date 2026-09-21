@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { loadChangeOrderBudgetRows, loadProjectMaterials } from "@/lib/project-schema";
 import {
   OsBar,
   OsCard,
@@ -67,12 +68,8 @@ function useReportData() {
         supabase.from("companies").select("id, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
         supabase.from("profiles").select("id, full_name"),
-        supabase
-          .from("project_materials")
-          .select(
-            "id, project_id, name, unit_code, responsibility, quantity_required, quantity_allocated, quantity_consumed, unit_cost, is_archived, reconciled_to_id",
-          ),
-        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+        loadProjectMaterials(),
+        loadChangeOrderBudgetRows(),
       ]);
       for (const response of [
         leads,
@@ -85,14 +82,13 @@ function useReportData() {
         companies,
         contacts,
         profiles,
-        materials,
-        changeOrders,
       ]) {
         if (response.error) throw response.error;
       }
       return {
-        materials: materials.data ?? [],
-        changeOrders: changeOrders.data ?? [],
+        materials: materials.data,
+        changeOrders: changeOrders.data,
+        schemaReady: materials.schemaReady && changeOrders.schemaReady,
         leads: leads.data ?? [],
         opportunities: opportunities.data ?? [],
         projects: projects.data ?? [],
@@ -287,6 +283,7 @@ function ReportsPage() {
       missingCostCount,
       recordedCost,
       projectMargins,
+      schemaReady: d.schemaReady,
     };
   }, [d, range]);
 
@@ -373,6 +370,15 @@ function ReportsPage() {
           </button>
         }
       />
+
+      {!error && report && !report.schemaReady ? (
+        <OsCard className="mb-4 border-accent/40">
+          <p className="text-sm text-muted-foreground">
+            Project materials and change-order budget totals will appear after migrations 0005–0007
+            are applied.
+          </p>
+        </OsCard>
+      ) : null}
 
       <OsFilterBar options={RANGES} active={range} onChange={setRange} />
       <OsFilterBar

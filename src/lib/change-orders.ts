@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "./os-session";
 import type { Tables } from "@/integrations/supabase/types";
+import { isProjectSchemaPending } from "./project-schema";
 
 export type ChangeOrder = Tables<"change_orders">;
 export type ChangeOrderPreview = {
@@ -18,7 +19,10 @@ export function useCanManageChangeOrders() {
     staleTime: 60_000,
     queryFn: async () => {
       const result = await supabase.rpc("can_manage_change_orders");
-      if (result.error) throw result.error;
+      if (result.error) {
+        if (isProjectSchemaPending(result.error)) return false;
+        throw result.error;
+      }
       return result.data;
     },
   });

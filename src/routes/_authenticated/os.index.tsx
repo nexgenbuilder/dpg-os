@@ -12,6 +12,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
+import { loadChangeOrderBudgetRows } from "@/lib/project-schema";
 import {
   labelize,
   money,
@@ -71,19 +72,10 @@ function useCommandCenter() {
             .select("title, body, created_at")
             .order("created_at", { ascending: false })
             .limit(6),
-          supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+          loadChangeOrderBudgetRows(),
         ]);
 
-      for (const result of [
-        opps,
-        projects,
-        invoices,
-        payments,
-        tasks,
-        summaries,
-        activities,
-        changeOrders,
-      ]) {
+      for (const result of [opps, projects, invoices, payments, tasks, summaries, activities]) {
         if (result.error) throw result.error;
       }
 
@@ -112,7 +104,7 @@ function useCommandCenter() {
       );
       const projectedRevenue = calcProjectPortfolio(
         activeProjects,
-        changeOrders.data ?? [],
+        changeOrders.data,
         [],
       ).contracted;
 
@@ -167,6 +159,7 @@ function useCommandCenter() {
         overdueTasks,
         summaries: summaries.data ?? [],
         activities: activities.data ?? [],
+        schemaReady: changeOrders.schemaReady,
       };
     },
   });
@@ -233,6 +226,14 @@ function OwnerCommandCenter() {
         </OsCard>
       ) : (
         <div className="space-y-6">
+          {!data.schemaReady ? (
+            <OsCard className="border-accent/40">
+              <p className="text-sm text-muted-foreground">
+                The workspace is open using the existing project records. Apply migrations 0005–0007
+                to enable project materials and change-order budget controls.
+              </p>
+            </OsCard>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <OsMetric
               label="Sales pipeline"
