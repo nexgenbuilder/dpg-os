@@ -1,12 +1,24 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Hammer, HardHat, Home, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, Hammer, HardHat, Home, Menu, Phone, Tv, X } from "lucide-react";
 
 import { ThemeLogo } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
 import { Button } from "@/components/ui/button";
 import { PHONE_DISPLAY, PHONE_HREF, navItems } from "@/lib/site-content";
 import { SiteMotion } from "@/components/site-motion";
+
+function TopBanner() {
+  return (
+    <div
+      className="fixed inset-x-0 top-0 z-[60] flex h-8 items-center justify-center gap-2 border-b border-border bg-background/95 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-foreground backdrop-blur-md animate-[fade-in_.6s_ease-out]"
+      aria-label="Featured on HGTV"
+    >
+      <Tv className="size-3.5 text-accent" aria-hidden="true" />
+      <span>Featured on HGTV</span>
+    </div>
+  );
+}
 
 export function ArrowLink({ children, to = "/contact" }: { children: React.ReactNode; to?: string }) {
   return (
@@ -53,7 +65,7 @@ export function PageHero({
   placementKey?: string;
 }) {
   return (
-    <section className="page-hero relative min-h-[520px] overflow-hidden border-b border-border pt-20">
+    <section className="page-hero relative min-h-[520px] overflow-hidden border-b border-border pt-28">
       <ManagedImage
         placementKey={placementKey ?? "unmanaged"}
         fallback={image}
@@ -85,7 +97,7 @@ function Header({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (op
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 border-b border-border/70 bg-background/95 backdrop-blur-md transition-all ${scrolled ? "h-16" : "h-20"}`}
+      className={`fixed inset-x-0 top-8 z-50 border-b border-border/70 bg-background/95 backdrop-blur-md transition-all ${scrolled ? "h-16" : "h-20"}`}
     >
       <div className="mx-auto grid h-full max-w-[1500px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-10">
         <Link to="/" aria-label="DPG Outdoor Living home" className="min-w-0">
@@ -204,6 +216,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen overflow-x-hidden bg-background pb-16 text-foreground lg:pb-0">
       <SiteMotion />
+      <TopBanner />
       <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       <main>{children}</main>
       <Footer />

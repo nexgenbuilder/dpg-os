@@ -51,7 +51,7 @@ function Index() {
   return (
     <SiteShell>
       <HomeIntro />
-      <section id="home" className="relative min-h-[760px] overflow-hidden pt-20 lg:min-h-[860px]">
+      <section id="home" className="relative min-h-[760px] overflow-hidden pt-28 lg:min-h-[860px]">
         <ManagedImage placementKey="home.hero" fallback={heroImage} fallbackAlt="Modern Bay Area pool and outdoor kitchen at dusk" className="absolute inset-0 h-full w-full object-cover object-[66%_center] motion-safe:animate-[hero-drift_18s_ease-in-out_infinite_alternate]" width={1920} height={1088} fetchPriority="high" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--hero-overlay)_0%,var(--hero-overlay)_26%,var(--hero-clear)_72%),linear-gradient(0deg,var(--background)_0%,transparent_32%)]" />
         <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 pb-16 sm:px-8 lg:min-h-[780px] lg:items-center lg:px-10 lg:pb-0">
