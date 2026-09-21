@@ -7,6 +7,7 @@ import { OsFinancialRecordButton } from "@/components/os/os-financial-record";
 import { OsActionLink } from "@/components/os/os-actions";
 import { OsTable } from "@/components/os/os-form";
 import { supabase } from "@/integrations/supabase/client";
+import { loadChangeOrderBudgetRows } from "@/lib/project-schema";
 import {
   labelize,
   money,
@@ -49,13 +50,13 @@ function FinancialsPage() {
         supabase
           .from("projects")
           .select("id, project_code, name, contract_value, estimated_cost, status"),
-        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+        loadChangeOrderBudgetRows(),
         supabase.from("invoices").select("*").order("issue_date", { ascending: false }),
         supabase.from("payments").select("*").order("payment_date", { ascending: false }),
         supabase.from("expenses").select("*").order("expense_date", { ascending: false }),
         supabase.from("contacts").select("id, first_name, last_name"),
       ]);
-      for (const result of [projects, changeOrders, invoices, payments, expenses, contacts]) {
+      for (const result of [projects, invoices, payments, expenses, contacts]) {
         if (result.error) throw result.error;
       }
       const projMap = new Map((projects.data ?? []).map((p) => [p.id, p]));
@@ -64,7 +65,8 @@ function FinancialsPage() {
       );
       return {
         projects: projects.data ?? [],
-        changeOrders: changeOrders.data ?? [],
+        changeOrders: changeOrders.data,
+        schemaReady: changeOrders.schemaReady,
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
         expenses: expenses.data ?? [],
@@ -113,6 +115,14 @@ function FinancialsPage() {
         title="Financials"
         subtitle="Operational money movement — contracts, invoices, payments, costs and margin. Not a general ledger."
       />
+
+      {!data?.schemaReady ? (
+        <OsCard className="mb-5 border-accent/40">
+          <p className="text-sm text-muted-foreground">
+            Approved change-order cost updates will appear after migrations 0005–0007 are applied.
+          </p>
+        </OsCard>
+      ) : null}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <OsMetric label="Contracted revenue" value={money(contracted)} accent />

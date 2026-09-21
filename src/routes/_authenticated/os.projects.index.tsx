@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
+import { loadChangeOrderBudgetRows } from "@/lib/project-schema";
 import {
   labelize,
   money,
@@ -37,16 +38,16 @@ export function useProjects() {
           )
           .order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name"),
-        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+        loadChangeOrderBudgetRows(),
         supabase.from("invoices").select("project_id, total, status"),
         supabase.from("payments").select("project_id, amount"),
       ]);
-      for (const result of [projects, profiles, changeOrders, invoices, payments]) {
+      for (const result of [projects, profiles, invoices, payments]) {
         if (result.error) throw result.error;
       }
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       return (projects.data ?? []).map((p) => {
-        const budget = calcProjectBudget(p, changeOrders.data ?? []);
+        const budget = calcProjectBudget(p, changeOrders.data);
         const invoiced = (invoices.data ?? [])
           .filter((i) => i.project_id === p.id && i.status !== "VOID" && i.status !== "DRAFT")
           .reduce((s, i) => s + Number(i.total ?? 0), 0);

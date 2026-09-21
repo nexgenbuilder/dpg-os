@@ -15,6 +15,11 @@ import { ArrowLeft } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
+  loadOriginalProjectBudget,
+  loadProjectChangeOrders,
+  loadProjectMaterials,
+} from "@/lib/project-schema";
+import {
   labelize,
   money,
   OsBar,
@@ -78,7 +83,7 @@ function ProjectDetail() {
       ] = await Promise.all([
         supabase.from("projects").select("*").eq("id", id).maybeSingle(),
         supabase.from("project_scopes").select("*").eq("project_id", id).order("sort_order"),
-        supabase.from("change_orders").select("*").eq("project_id", id).order("created_at"),
+        loadProjectChangeOrders(id),
         supabase.from("project_milestones").select("*").eq("project_id", id).order("sort_order"),
         supabase.from("invoices").select("*").eq("project_id", id).order("issue_date"),
         supabase.from("payments").select("*").eq("project_id", id).order("payment_date"),
@@ -95,23 +100,20 @@ function ProjectDetail() {
           .eq("related_type", "project")
           .eq("related_id", id)
           .order("created_at", { ascending: false }),
-        supabase.from("project_materials").select("*").eq("project_id", id).order("created_at"),
-        supabase.from("project_original_budgets").select("*").eq("project_id", id).maybeSingle(),
+        loadProjectMaterials(id),
+        loadOriginalProjectBudget(id),
         supabase.from("profiles").select("id, full_name"),
       ]);
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       for (const result of [
         project,
         scopes,
-        changeOrders,
         milestones,
         invoices,
         payments,
         expenses,
         tasks,
         activities,
-        materials,
-        budget,
         profiles,
       ]) {
         if (result.error) throw result.error;
@@ -138,15 +140,16 @@ function ProjectDetail() {
       return {
         record,
         scopes: scopes.data ?? [],
-        changeOrders: changeOrders.data ?? [],
+        changeOrders: changeOrders.data,
         milestones: milestones.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
         expenses: expenses.data ?? [],
         tasks: tasks.data ?? [],
         activities: activities.data ?? [],
-        materials: materials.data ?? [],
+        materials: materials.data,
         budget: budget.data,
+        schemaReady: changeOrders.schemaReady && materials.schemaReady && budget.schemaReady,
         pm: record?.project_manager_id ? (names.get(record.project_manager_id) ?? null) : null,
         rep: record?.sales_rep_id ? (names.get(record.sales_rep_id) ?? null) : null,
         contactName,
@@ -213,6 +216,15 @@ function ProjectDetail() {
           </div>
         }
       />
+
+      {!data.schemaReady ? (
+        <OsCard className="mb-5 border-accent/40">
+          <p className="text-sm text-muted-foreground">
+            Project materials and change-order controls are waiting for migrations 0005–0007. The
+            existing project records remain available while that upgrade is applied.
+          </p>
+        </OsCard>
+      ) : null}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OsCard className="p-4">
