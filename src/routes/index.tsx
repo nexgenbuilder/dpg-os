@@ -21,7 +21,6 @@ import {
 import { DraftingCompass, Phone } from "lucide-react";
 import { HomeIntro } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
-import { AnimatedMetric } from "@/components/site-motion";
 import { HomeProof } from "@/components/home-proof";
 
 export const Route = createFileRoute("/")({

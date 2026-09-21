@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, Quote, Star } from "lucide-react";
+import { BadgeCheck, Quote, Star } from "lucide-react";
 
 import daveAwardsAsset from "@/assets/dave-garcia-awards.png.asset.json";
 import { ManagedImage } from "@/components/managed-image";
