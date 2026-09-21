@@ -68,7 +68,7 @@ function useReportData() {
         supabase
           .from("project_materials")
           .select(
-            "id, project_id, name, unit_code, responsibility, quantity_required, quantity_allocated, quantity_consumed, unit_cost, is_archived",
+            "id, project_id, name, unit_code, responsibility, quantity_required, quantity_allocated, quantity_consumed, unit_cost, is_archived, reconciled_to_id",
           ),
       ]);
       for (const response of [

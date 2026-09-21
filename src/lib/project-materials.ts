@@ -48,8 +48,10 @@ export function materialProgress(row: MaterialValueInput) {
   };
 }
 
-export function projectMaterialSummary(rows: (MaterialValueInput & { is_archived: boolean })[]) {
-  const active = rows.filter((r) => !r.is_archived);
+export function projectMaterialSummary(
+  rows: (MaterialValueInput & { is_archived: boolean; reconciled_to_id: string | null })[],
+) {
+  const active = rows.filter((r) => !r.is_archived && !r.reconciled_to_id);
   const dpg = active.filter((r) => r.responsibility === "DPG");
   return {
     count: active.length,

@@ -42,7 +42,9 @@ export function ProjectMaterials({
   const summary = projectMaterialSummary(rows);
   const shown = rows.filter(
     (r) =>
-      (filter === "archived" ? r.is_archived : !r.is_archived) &&
+      (filter === "history"
+        ? !!r.reconciled_to_id
+        : !r.reconciled_to_id && (filter === "archived" ? r.is_archived : !r.is_archived)) &&
       (filter !== "needs" || materialProgress(r).remaining > 0) &&
       `${r.name} ${r.scope_name ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -83,7 +85,7 @@ export function ProjectMaterials({
             </p>
             {closed ? (
               <p className="mt-2 text-sm text-accent">
-                This project is closed. Material history is read only until it is reopened.
+                This project is closed. Reopen it to update current material progress.
               </p>
             ) : null}
           </div>
@@ -129,8 +131,15 @@ export function ProjectMaterials({
           <option value="active">Active materials</option>
           <option value="needs">Still to allocate</option>
           <option value="archived">Archived additions</option>
+          <option value="history">Material history</option>
         </OsSelect>
       </div>
+      {filter === "history" ? (
+        <p className="text-sm text-muted-foreground">
+          These earlier records were replaced by accepted material requirements. Their progress is
+          included once in the current plan; the values above exclude these historical rows.
+        </p>
+      ) : null}
       <OsCard className="overflow-hidden p-0">
         <OsTable
           head={[
@@ -157,6 +166,7 @@ export function ProjectMaterials({
                     · {labelize(row.responsibility)}
                   </p>
                   {row.is_archived ? <OsPill label="Archived" /> : null}
+                  {row.reconciled_to_id ? <OsPill label="Earlier record" /> : null}
                 </td>
                 <td>
                   {quantity(row.quantity_required)} {row.unit_code}
@@ -168,7 +178,7 @@ export function ProjectMaterials({
                   {quantity(row.quantity_consumed)} {row.unit_code}
                 </td>
                 <td className={progress.remaining > 0 ? "text-accent" : ""}>
-                  {quantity(progress.remaining)} {row.unit_code}
+                  {row.reconciled_to_id ? "—" : `${quantity(progress.remaining)} ${row.unit_code}`}
                 </td>
                 <td>
                   {dollars(progress.plannedValue)}
@@ -181,12 +191,29 @@ export function ProjectMaterials({
                 <td>
                   <OsActions label={`Actions for ${row.name}`}>
                     <OsActionButton
-                      action={editable && !row.is_archived ? "edit" : "open"}
+                      action={
+                        editable && !row.is_archived && !row.reconciled_to_id ? "edit" : "open"
+                      }
                       onClick={() => setEditing(row)}
                     >
-                      {editable && !row.is_archived ? "Update progress" : "View details"}
+                      {row.reconciled_to_id
+                        ? "View earlier record"
+                        : editable && !row.is_archived
+                          ? "Update progress"
+                          : "View details"}
                     </OsActionButton>
+                    {row.reconciled_to_id ? (
+                      <OsActionButton
+                        action="open"
+                        onClick={() =>
+                          setEditing(rows.find((m) => m.id === row.reconciled_to_id) ?? null)
+                        }
+                      >
+                        Open current material
+                      </OsActionButton>
+                    ) : null}
                     {editable &&
+                    !row.reconciled_to_id &&
                     row.source_kind === "ADDITIONAL" &&
                     !row.quantity_allocated &&
                     !row.quantity_consumed ? (
@@ -218,7 +245,7 @@ export function ProjectMaterials({
         <MaterialProgressDialog
           key={editing.id}
           row={editing}
-          editable={editable && !editing.is_archived}
+          editable={editable && !editing.is_archived && !editing.reconciled_to_id}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -303,6 +330,12 @@ function MaterialProgressDialog({
           if (editable) save.mutate();
         }}
       >
+        {row.reconciled_to_id ? (
+          <p className="text-sm text-muted-foreground">
+            This earlier record is permanently read only. Its allocated and used quantities were
+            carried into the accepted plan. It is excluded from current project totals.
+          </p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <OsField
             label="Planned quantity (includes waste)"

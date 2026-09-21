@@ -45,6 +45,6 @@ PR #2 is merged and R requested continued work centered on each project's materi
 
 - [x] Draft source: remove standalone Inventory screens, stock metrics/reports and warehouse calculator; preserve old bookmarks and historical records.
 - [x] Draft source: accepted-estimate award, immutable original budget and project material plan; explicit material actions, per-project values and completion/reopen controls.
-- [ ] Apply migration 0005 and verify the authenticated desktop/mobile workflow with realistic data and role accounts.
-- [ ] Reconcile an existing project's tracked materials before attaching its accepted-estimate budget.
+- [x] Draft source: review and reconcile an existing project's materials before attaching its accepted budget; preserve earlier progress, rates and notes in history.
+- [ ] Apply migrations 0005 then 0006 and verify the authenticated desktop/mobile workflow with realistic data, multiple sessions and role accounts.
 - [ ] Continue change-order cost/budget management, labor/subcontractor actuals, and document/contract workflows.

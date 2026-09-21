@@ -50,11 +50,51 @@ export type Database = {
         }
         Relationships: []
       }
+      project_material_reconciliations: {
+        Row: {
+          id: string
+          project_id: string
+          budget_id: string
+          version_id: string
+          review_token: string
+          decisions: Json
+          previous_materials: Json
+          notes: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          project_id: string
+          budget_id: string
+          version_id: string
+          review_token: string
+          decisions: Json
+          previous_materials: Json
+          notes?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          project_id?: string
+          budget_id?: string
+          version_id?: string
+          review_token?: string
+          decisions?: Json
+          previous_materials?: Json
+          notes?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       project_materials: {
         Row: {
           id: string
           project_id: string
           source_kind: string
+          reconciled_to_id: string | null
           source_line_id: string | null
           material_id: string | null
           name: string
@@ -77,6 +117,7 @@ export type Database = {
           id?: string
           project_id: string
           source_kind?: string
+          reconciled_to_id?: string | null
           source_line_id?: string | null
           material_id?: string | null
           name: string
@@ -99,6 +140,7 @@ export type Database = {
           id?: string
           project_id?: string
           source_kind?: string
+          reconciled_to_id?: string | null
           source_line_id?: string | null
           material_id?: string | null
           name?: string
@@ -3776,6 +3818,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      preview_project_reconciliation: {
+        Args: { _version_id: string; _project_id: string }
+        Returns: Json
+      }
+      reconcile_estimate_project: {
+        Args: { _version_id: string; _project_id: string; _review_token: string; _decisions: Json; _notes?: string }
+        Returns: string
+      }
+      project_material_unit_key: {
+        Args: { _unit: string }
+        Returns: string
+      }
       award_estimate_project: {
         Args: { _version_id: string; _project_id?: string }
         Returns: string

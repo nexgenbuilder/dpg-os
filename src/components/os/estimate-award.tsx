@@ -7,6 +7,7 @@ import { OsActionButton, OsActionLink, OsActions } from "./os-actions";
 import { OsButton, OsDialog, OsSelect } from "./os-form";
 import { OsField, money } from "./os-ui";
 import type { EstimateVersionRow } from "@/lib/estimating/data";
+import { ProjectReconciliation } from "./project-reconciliation";
 
 export function EstimateAward({
   version,
@@ -19,6 +20,7 @@ export function EstimateAward({
 }) {
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const { data: estimateWrite = false } = useCanWrite("estimating");
   const { data: projectWrite = false } = useCanWrite("projects");
   const client = useQueryClient();
@@ -49,28 +51,28 @@ export function EstimateAward({
       return { budget: budget.data, projects: related.data ?? [] };
     },
   });
+  const onConnected = async (id: string) => {
+    for (const key of [
+      "estimate-award",
+      "os-projects",
+      "os-project",
+      "os-command-center",
+      "os-reports",
+      "os-opportunity",
+    ])
+      void client.invalidateQueries({ queryKey: [key] });
+    setOpen(false);
+    await navigate({ to: "/os/projects/$id", params: { id }, search: { view: "materials" } });
+  };
   const award = useMutation({
     mutationFn: async () => {
       const result = await supabase.rpc("award_estimate_project", {
         _version_id: version.id,
-        ...(projectId ? { _project_id: projectId } : {}),
       });
       if (result.error) throw result.error;
       return result.data;
     },
-    onSuccess: async (id) => {
-      for (const key of [
-        "estimate-award",
-        "os-projects",
-        "os-project",
-        "os-command-center",
-        "os-reports",
-        "os-opportunity",
-      ])
-        void client.invalidateQueries({ queryKey: [key] });
-      setOpen(false);
-      await navigate({ to: "/os/projects/$id", params: { id } });
-    },
+    onSuccess: onConnected,
   });
   if (error)
     return (
@@ -97,6 +99,7 @@ export function EstimateAward({
         disabled={isLoading}
         onClick={() => {
           setProjectId(data?.projects[0]?.id ?? "");
+          setConnecting(false);
           award.reset();
           setOpen(true);
         }}
@@ -105,9 +108,9 @@ export function EstimateAward({
       </OsActionButton>
       {open ? (
         <OsDialog
-          title="Create project from accepted estimate"
+          title="Connect accepted project budget"
           onClose={() => {
-            if (!award.isPending) setOpen(false);
+            if (!award.isPending && !connecting) setOpen(false);
           }}
         >
           <div className="space-y-5">
@@ -125,22 +128,35 @@ export function EstimateAward({
                 <OsSelect
                   label="Related project"
                   value={projectId}
+                  disabled={connecting}
                   onChange={(e) => setProjectId(e.target.value)}
                 >
                   {data.projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.project_code} · {p.name}
+                      {p.status === "COMPLETE" ? " (Completed)" : ""}
                     </option>
                   ))}
                 </OsSelect>
-                <p className="text-sm text-muted-foreground">
-                  This sets the selected project’s original contract and cost budget to the accepted
-                  amounts above.{" "}
-                  {target
-                    ? `Current values: ${money(Number(target.contract_value))} contract and ${money(Number(target.estimated_cost))} cost.`
-                    : ""}{" "}
-                  Projects that already track materials require reconciliation before this handoff.
-                </p>
+                {target?.status === "COMPLETE" ? (
+                  <p className="text-sm text-muted-foreground">
+                    This job is complete. Reopen the project before connecting an accepted budget.
+                  </p>
+                ) : null}
+                {projectId ? (
+                  <OsActionLink to="/os/projects/$id" params={{ id: projectId }}>
+                    Open selected project
+                  </OsActionLink>
+                ) : null}
+                {projectId && target?.status !== "COMPLETE" ? (
+                  <ProjectReconciliation
+                    key={`${version.id}-${projectId}`}
+                    versionId={version.id}
+                    projectId={projectId}
+                    onPendingChange={setConnecting}
+                    onConnected={onConnected}
+                  />
+                ) : null}
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -153,13 +169,16 @@ export function EstimateAward({
               </p>
             ) : null}
             <OsActions>
+              {!data?.projects.length ? (
+                <OsButton disabled={award.isPending} onClick={() => award.mutate()}>
+                  {award.isPending ? "Creating project budget…" : "Confirm project budget"}
+                </OsButton>
+              ) : null}
               <OsButton
-                disabled={award.isPending || target?.status === "COMPLETE"}
-                onClick={() => award.mutate()}
+                variant="ghost"
+                disabled={award.isPending || connecting}
+                onClick={() => setOpen(false)}
               >
-                {award.isPending ? "Creating project budget…" : "Confirm project budget"}
-              </OsButton>
-              <OsButton variant="ghost" disabled={award.isPending} onClick={() => setOpen(false)}>
                 Cancel
               </OsButton>
             </OsActions>

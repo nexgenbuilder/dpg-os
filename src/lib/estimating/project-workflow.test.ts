@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  materialUnitKey,
+  type MaterialDecision,
+  type ReconciliationPreview,
+} from "../project-reconciliation";
 
 let db: PGlite;
 const actor = "00000000-0000-0000-0000-000000000001";
@@ -33,6 +38,10 @@ async function materials(project: string) {
       unit_cost: string | null;
       responsibility: string;
       revision: number;
+      source_kind: string;
+      source_line_id: string | null;
+      reconciled_to_id: string | null;
+      notes: string | null;
     }>("SELECT * FROM project_materials WHERE project_id=$1 ORDER BY name", [project])
   ).rows;
 }
@@ -98,6 +107,7 @@ beforeAll(async () => {
     [legacyProject, stock],
   );
   await db.exec(read("drizzle/migrations/0005_project_materials_and_award.sql"));
+  await db.exec(read("drizzle/migrations/0006_existing_project_reconciliation.sql"));
 }, 30000);
 beforeEach(async () => {
   await db.exec("BEGIN");
@@ -418,5 +428,328 @@ describe("estimate → project → completion PostgreSQL workflow", () => {
       ).rows,
     ).toEqual(before);
     expect(Number((await materials(project))[0]!.unit_cost)).toBe(5);
+  });
+});
+
+async function previewReconciliation(projectId = legacyProject) {
+  return (
+    await db.query<{ review: ReconciliationPreview }>(
+      "SELECT preview_project_reconciliation($1,$2) AS review",
+      [version, projectId],
+    )
+  ).rows[0]!.review;
+}
+async function connectExisting(
+  preview: ReconciliationPreview,
+  decisions: MaterialDecision[],
+  notes = "Reviewed plan",
+) {
+  return id("SELECT reconcile_estimate_project($1,$2,$3,$4,$5) AS id", [
+    version,
+    preview.project.id,
+    preview.review_token,
+    JSON.stringify(decisions),
+    notes,
+  ]);
+}
+async function prepareExisting() {
+  const opp = await id("INSERT INTO opportunities DEFAULT VALUES RETURNING id");
+  await db.query("UPDATE estimates SET opportunity_id=$1 WHERE id=$2", [opp, estimate]);
+  await db.query(
+    "UPDATE projects SET opportunity_id=$1,contract_value=999,estimated_cost=555 WHERE id=$2",
+    [opp, legacyProject],
+  );
+  await accept();
+  const preview = await previewReconciliation();
+  const decisions: MaterialDecision[] = preview.materials
+    .filter((m) => !m.is_archived)
+    .map((m) => ({
+      material_id: m.id,
+      action: m.unit_code === "SQFT" ? "MATCH" : "KEEP",
+      estimate_line_id: m.unit_code === "SQFT" ? line : null,
+    }));
+  return { preview, decisions };
+}
+
+describe("existing project material reconciliation", () => {
+  it("carries multiple source rows once, preserves their records, and keeps separate requirements", async () => {
+    const extra = await id(
+      "INSERT INTO project_materials(project_id,name,unit_code,quantity_required,quantity_allocated,quantity_consumed,unit_cost,notes) VALUES ($1,'Extra pavers','SQFT',20,10,2,8,'Original note') RETURNING id",
+      [legacyProject],
+    );
+    const { preview, decisions } = await prepareExisting();
+    await db.exec("SET ROLE authenticated");
+    expect(await connectExisting(preview, decisions)).toBe(legacyProject);
+    const rows = await materials(legacyProject);
+    const current = rows.find((r) => r.source_line_id === line)!;
+    expect(Number(current.quantity_required)).toBe(110);
+    expect(Number(current.quantity_allocated)).toBe(160);
+    expect(Number(current.quantity_consumed)).toBe(32);
+    expect(Number(current.unit_cost)).toBe(5);
+    const old = rows.find((r) => r.id === extra)!;
+    expect(old).toMatchObject({ reconciled_to_id: current.id, notes: "Original note" });
+    expect(Number(old.unit_cost)).toBe(8);
+    for (const before of preview.materials) {
+      const after = rows.find((r) => r.id === before.id)!;
+      for (const field of [
+        "quantity_required",
+        "quantity_allocated",
+        "quantity_consumed",
+        "unit_cost",
+      ] as const)
+        expect(after[field] === null ? null : Number(after[field])).toBe(before[field]);
+      expect(after.notes).toBe(before.notes);
+    }
+    const kept = rows.find((r) => r.unit_code === "BOX")!;
+    expect(kept.reconciled_to_id).toBeNull();
+    expect(Number(kept.quantity_required)).toBe(4);
+    expect(rows.filter((r) => !r.reconciled_to_id)).toHaveLength(2);
+    const connection = (
+      await db.query<{ previous_materials: unknown; notes: string }>(
+        "SELECT * FROM project_material_reconciliations WHERE project_id=$1",
+        [legacyProject],
+      )
+    ).rows[0]!;
+    expect(connection.previous_materials).toEqual(preview.materials);
+    expect(connection.notes).toBe("Reviewed plan");
+    const budget = (
+      await db.query<{
+        snapshot: {
+          reconciliation: { previous_materials: unknown };
+          previous_project: { contract_value: number };
+        };
+      }>("SELECT snapshot FROM project_original_budgets WHERE project_id=$1", [legacyProject])
+    ).rows[0]!;
+    expect(budget.snapshot.reconciliation.previous_materials).toEqual(preview.materials);
+    expect(budget.snapshot.previous_project.contract_value).toBe(999);
+    await db.exec("RESET ROLE");
+    expect(
+      (
+        await db.query<{ value: number }>(
+          "SELECT quantity_on_hand::float AS value FROM inventory_items WHERE id=$1",
+          [stock],
+        )
+      ).rows[0]!.value,
+    ).toBe(1000);
+  });
+  it("is idempotent for the same confirmed review and rejects a changed retry", async () => {
+    const { preview, decisions } = await prepareExisting();
+    expect(await connectExisting(preview, decisions)).toBe(legacyProject);
+    expect(await connectExisting(preview, [...decisions].reverse(), "  Reviewed plan  ")).toBe(
+      legacyProject,
+    );
+    expect((await db.query("SELECT * FROM project_material_reconciliations")).rows).toHaveLength(1);
+    expect(
+      (await materials(legacyProject)).filter((r) => r.source_kind === "ESTIMATE"),
+    ).toHaveLength(1);
+    await expect(connectExisting(preview, decisions, "Different notes")).rejects.toThrow(
+      /already has a completed reconciliation/,
+    );
+  });
+  it.each(["allocation", "new material", "project header", "archive"])(
+    "rejects a review made stale by %s changes",
+    async (change) => {
+      const addition = await id(
+        "INSERT INTO project_materials(project_id,name,unit_code) VALUES ($1,'Optional extra','TON') RETURNING id",
+        [legacyProject],
+      );
+      const { preview, decisions } = await prepareExisting();
+      if (change === "allocation")
+        await db.query("UPDATE project_materials SET quantity_allocated=155 WHERE id=$1", [
+          decisions.find((d) => d.action === "MATCH")!.material_id,
+        ]);
+      if (change === "new material")
+        await db.query(
+          "INSERT INTO project_materials(project_id,name,unit_code) VALUES ($1,'New sand','TON')",
+          [legacyProject],
+        );
+      if (change === "project header")
+        await db.query("UPDATE projects SET estimated_cost=777 WHERE id=$1", [legacyProject]);
+      if (change === "archive")
+        await db.query("UPDATE project_materials SET is_archived=true WHERE id=$1", [addition]);
+      await db.exec("SAVEPOINT stale_review");
+      await expect(connectExisting(preview, decisions)).rejects.toMatchObject({ code: "40001" });
+      await db.exec("ROLLBACK TO SAVEPOINT stale_review");
+      expect((await db.query("SELECT * FROM project_original_budgets")).rows).toHaveLength(0);
+    },
+  );
+  it.each(["missing", "duplicate", "foreign"])(
+    "requires every current project row exactly once: %s decision",
+    async (issue) => {
+      const { preview, decisions } = await prepareExisting();
+      if (issue === "missing") decisions.pop();
+      if (issue === "duplicate") decisions[1] = { ...decisions[0]! };
+      if (issue === "foreign") decisions[0] = { ...decisions[0]!, material_id: actor };
+      await expect(connectExisting(preview, decisions)).rejects.toThrow(
+        /exactly one decision|Only current materials/,
+      );
+    },
+  );
+  it.each(["unit", "responsibility", "catalog"])(
+    "rejects incompatible %s matches",
+    async (kind) => {
+      const catalog = await id(
+        "INSERT INTO materials(name) VALUES ('Different product') RETURNING id",
+      );
+      const extra = await id(
+        "INSERT INTO project_materials(project_id,name,unit_code,responsibility,material_id) VALUES ($1,'Wrong match',$2,$3,$4) RETURNING id",
+        [
+          legacyProject,
+          kind === "unit" ? "TON" : "SQFT",
+          kind === "responsibility" ? "CUSTOMER" : "DPG",
+          kind === "catalog" ? catalog : null,
+        ],
+      );
+      if (kind === "catalog") {
+        const other = await id(
+          "INSERT INTO materials(name) VALUES ('Estimate product') RETURNING id",
+        );
+        await db.query("UPDATE estimate_cost_lines SET material_id=$1 WHERE id=$2", [other, line]);
+      }
+      const { preview, decisions } = await prepareExisting();
+      const decision = decisions.find((d) => d.material_id === extra)!;
+      decision.action = "MATCH";
+      decision.estimate_line_id = line;
+      await expect(connectExisting(preview, decisions)).rejects.toThrow(/equivalent units/);
+    },
+  );
+  it("agrees with the UI on equivalent aliases and carries alias quantities without conversion", async () => {
+    for (const unit of [
+      "sq ft",
+      "SF",
+      "SQ. FT.",
+      "EACH",
+      "ea",
+      "LF",
+      "LIN FT",
+      "CY",
+      "CU YD",
+      "TON",
+      "TONNE",
+      "BOX",
+    ])
+      expect(
+        (await db.query<{ unit: string }>("SELECT project_material_unit_key($1) AS unit", [unit]))
+          .rows[0]!.unit,
+      ).toBe(materialUnitKey(unit));
+    await db.query("UPDATE estimate_cost_lines SET unit_code='SF' WHERE id=$1", [line]);
+    const { preview, decisions } = await prepareExisting();
+    await connectExisting(preview, decisions);
+    expect(
+      Number(
+        (await materials(legacyProject)).find((m) => m.source_line_id === line)!.quantity_allocated,
+      ),
+    ).toBe(150);
+  });
+  it.each(["excluded", "other version"])("rejects a target from an %s scope", async (kind) => {
+    const otherVersion =
+      kind === "other version"
+        ? await id(
+            "INSERT INTO estimate_versions(estimate_id,version_number) VALUES ($1,2) RETURNING id",
+            [estimate],
+          )
+        : version;
+    const otherScope = await id(
+      "INSERT INTO estimate_scopes(version_id,name,commercial_class) VALUES ($1,'Other',$2) RETURNING id",
+      [otherVersion, kind === "excluded" ? "EXCLUDED" : "BASE"],
+    );
+    const otherLine = await id(
+      "INSERT INTO estimate_cost_lines(scope_id,line_type,description,unit_code) VALUES ($1,'MATERIAL','Other','SQFT') RETURNING id",
+      [otherScope],
+    );
+    const { preview, decisions } = await prepareExisting();
+    decisions.find((d) => d.action === "MATCH")!.estimate_line_id = otherLine;
+    expect(preview.lines.some((l) => l.id === otherLine)).toBe(false);
+    await expect(connectExisting(preview, decisions)).rejects.toThrow(/Only included materials/);
+  });
+  it("allows an empty related project through the reviewed connection", async () => {
+    const { preview } = await prepareExisting();
+    const empty = await id(
+      "INSERT INTO projects(project_code,name,opportunity_id) VALUES ('PR-EMPTY','Empty project',$1) RETURNING id",
+      [preview.project.opportunity_id],
+    );
+    const emptyPreview = await previewReconciliation(empty);
+    expect(await connectExisting(emptyPreview, [])).toBe(empty);
+    expect(await materials(empty)).toHaveLength(1);
+  });
+  it.each(["preview", "original API"])(
+    "rejects unrelated projects with missing relationship fields in the %s",
+    async (api) => {
+      await prepareExisting();
+      const unrelated = await id(
+        "INSERT INTO projects(project_code,name) VALUES ('PR-UNRELATED','Unrelated project') RETURNING id",
+      );
+      await expect(
+        api === "preview" ? previewReconciliation(unrelated) : award(unrelated),
+      ).rejects.toThrow(/same opportunity or property/);
+    },
+  );
+  it.each(["field", "accounting"])("denies reconciliation to %s-only accounts", async (role) => {
+    const { preview, decisions } = await prepareExisting();
+    await db.query("UPDATE user_roles SET role=$1 WHERE user_id=$2", [role, actor]);
+    await db.exec("SET ROLE authenticated; SAVEPOINT denied_preview");
+    await expect(previewReconciliation()).rejects.toThrow(/permissions/);
+    await db.exec("ROLLBACK TO SAVEPOINT denied_preview");
+    await expect(connectExisting(preview, decisions)).rejects.toThrow(/permissions/);
+  });
+  it("rejects direct client reconciliation records and arbitrary source markers", async () => {
+    const { preview, decisions } = await prepareExisting();
+    await db.exec("SET ROLE authenticated; SAVEPOINT forged_record");
+    await expect(
+      db.query(
+        "INSERT INTO project_material_reconciliations(project_id,budget_id,version_id,review_token,decisions,previous_materials) VALUES ($1,$2,$3,'token','[]','[]')",
+        [legacyProject, actor, version],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await db.exec("ROLLBACK TO SAVEPOINT forged_record");
+    await expect(
+      db.query("UPDATE project_materials SET reconciled_to_id=$1 WHERE id=$2", [
+        preview.materials[0]!.id,
+        decisions[1]!.material_id,
+      ]),
+    ).rejects.toThrow(/reviewed reconciliation/);
+  });
+  it("keeps earlier material records and the connection permanently locked", async () => {
+    const { preview, decisions } = await prepareExisting();
+    await connectExisting(preview, decisions);
+    const earlier = decisions.find((d) => d.action === "MATCH")!.material_id;
+    for (const sql of [
+      "UPDATE project_materials SET reconciled_to_id=NULL WHERE id=$1",
+      "UPDATE project_materials SET quantity_allocated=0,quantity_consumed=0 WHERE id=$1",
+      "UPDATE project_materials SET notes='Rewritten' WHERE id=$1",
+    ]) {
+      await db.exec("SAVEPOINT locked_history");
+      await expect(db.query(sql, [earlier])).rejects.toThrow(/earlier material record is locked/);
+      await db.exec("ROLLBACK TO SAVEPOINT locked_history");
+    }
+    await expect(
+      db.query(
+        "UPDATE project_material_reconciliations SET notes='Rewritten' WHERE project_id=$1",
+        [legacyProject],
+      ),
+    ).rejects.toThrow(/permanently locked/);
+  });
+  it.each(["COMPLETE", "CANCELLED"])(
+    "rejects connection to a project closed as %s",
+    async (status) => {
+      const { preview, decisions } = await prepareExisting();
+      await db.query("UPDATE projects SET status=$1 WHERE id=$2", [status, legacyProject]);
+      await expect(connectExisting(preview, decisions)).rejects.toThrow(/open project/);
+    },
+  );
+  it("rolls back copied progress, budget and header if the final source retirement fails", async () => {
+    const { preview, decisions } = await prepareExisting();
+    await db.exec(
+      "CREATE FUNCTION fail_reconciliation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.reconciled_to_id IS NOT NULL THEN RAISE EXCEPTION 'Retirement failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_reconciliation BEFORE UPDATE ON project_materials FOR EACH ROW EXECUTE FUNCTION fail_reconciliation(); SAVEPOINT before_reconciliation;",
+    );
+    await expect(connectExisting(preview, decisions)).rejects.toThrow(/Retirement failure/);
+    await db.exec("ROLLBACK TO SAVEPOINT before_reconciliation");
+    expect((await db.query("SELECT * FROM project_original_budgets")).rows).toHaveLength(0);
+    expect((await db.query("SELECT * FROM project_material_reconciliations")).rows).toHaveLength(0);
+    expect(
+      (await materials(legacyProject)).filter((r) => r.source_kind === "ESTIMATE"),
+    ).toHaveLength(0);
+    expect((await previewReconciliation()).project.contract_value).toBe(999);
+    expect((await previewReconciliation()).materials).toEqual(preview.materials);
   });
 });

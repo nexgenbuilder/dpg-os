@@ -12,6 +12,7 @@ const row = {
   name: "Pavers",
   source_kind: "ESTIMATE",
   source_line_id: "l",
+  reconciled_to_id: null,
   material_id: null,
   scope_name: "Patio",
   unit_code: "SQFT",

@@ -179,7 +179,7 @@ function ProjectDetail() {
   const nextMilestone = (data?.milestones ?? []).find((m) => !m.completed_at);
 
   const materialRows = (data?.materials ?? [])
-    .filter((m) => !m.is_archived)
+    .filter((m) => !m.is_archived && !m.reconciled_to_id)
     .map((m) => ({
       id: m.id,
       name: m.name,
