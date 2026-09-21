@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Bell,
   Bot,
-  Boxes,
   Building2,
   Calculator,
   CalendarCheck,
@@ -102,7 +101,6 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
       { label: "Labor & subcontractors", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
-      { label: "Inventory", to: "/os/inventory", icon: Boxes },
       {
         label: "Financials",
         to: "/os/financials",

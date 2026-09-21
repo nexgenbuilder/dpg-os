@@ -36,6 +36,27 @@
       "when": 1789895117341,
       "tag": "0004_proposal_branding_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789946958314,
+      "tag": "0005_project_materials_and_award",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789990404447,
+      "tag": "0006_existing_project_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790011868438,
+      "tag": "0007_project_change_orders",
+      "breakpoints": true
     }
   ]
 }

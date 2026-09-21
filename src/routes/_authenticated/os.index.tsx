@@ -1,3 +1,4 @@
+import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -43,21 +44,18 @@ function useCommandCenter() {
   return useQuery({
     queryKey: ["os-command-center"],
     queryFn: async () => {
-      const [opps, projects, invoices, payments, items, tasks, summaries, activities] =
+      const [opps, projects, invoices, payments, tasks, summaries, activities, changeOrders] =
         await Promise.all([
           supabase
             .from("opportunities")
             .select("id, name, stage, estimated_value, proposal_sent_at, lead_source, won_at"),
           supabase
             .from("projects")
-            .select("id, name, project_code, status, progress, contract_value, current_phase"),
+            .select(
+              "id, name, project_code, status, progress, contract_value, estimated_cost, current_phase",
+            ),
           supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
           supabase.from("payments").select("amount, payment_date"),
-          supabase
-            .from("inventory_items")
-            .select(
-              "name, sku, unit, average_unit_cost, quantity_on_hand, quantity_allocated, reorder_threshold",
-            ),
           supabase
             .from("tasks")
             .select("id, title, status, due_at, priority")
@@ -73,6 +71,7 @@ function useCommandCenter() {
             .select("title, body, created_at")
             .order("created_at", { ascending: false })
             .limit(6),
+          supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
         ]);
 
       for (const result of [
@@ -80,10 +79,10 @@ function useCommandCenter() {
         projects,
         invoices,
         payments,
-        items,
         tasks,
         summaries,
         activities,
+        changeOrders,
       ]) {
         if (result.error) throw result.error;
       }
@@ -111,7 +110,11 @@ function useCommandCenter() {
       const activeProjects = projectRows.filter(
         (p) => !["COMPLETE", "CANCELLED"].includes(p.status),
       );
-      const projectedRevenue = activeProjects.reduce((sum, p) => sum + Number(p.contract_value), 0);
+      const projectedRevenue = calcProjectPortfolio(
+        activeProjects,
+        changeOrders.data ?? [],
+        [],
+      ).contracted;
 
       const invoiceRows = invoices.data ?? [];
       const collected = (payments.data ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -120,16 +123,6 @@ function useCommandCenter() {
         .reduce((sum, i) => sum + Number(i.total), 0);
       const outstanding = Math.max(0, invoiced - collected);
       const overdue = invoiceRows.filter((i) => i.status === "OVERDUE");
-
-      const itemRows = items.data ?? [];
-      const inventoryValue = itemRows.reduce(
-        (sum, i) => sum + Number(i.average_unit_cost) * Number(i.quantity_on_hand),
-        0,
-      );
-      const shortages = itemRows.filter(
-        (i) =>
-          Number(i.quantity_on_hand) - Number(i.quantity_allocated) < Number(i.reorder_threshold),
-      );
 
       const stageTotals = openStages.map((stage) => ({
         stage,
@@ -167,11 +160,9 @@ function useCommandCenter() {
         activeProjects,
         projectedRevenue,
         outstanding,
-        inventoryValue,
         stageTotals,
         sourceTotals,
         overdue,
-        shortages,
         staleProposals,
         overdueTasks,
         summaries: summaries.data ?? [],
@@ -242,7 +233,7 @@ function OwnerCommandCenter() {
         </OsCard>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <OsMetric
               label="Sales pipeline"
               value={money(data.activePipeline)}
@@ -276,14 +267,10 @@ function OwnerCommandCenter() {
               <p className="mb-2 text-sm text-muted-foreground">
                 Follow-ups and issues to work through next.
               </p>
-              {data.overdueTasks.length +
-                data.staleProposals.length +
-                data.overdue.length +
-                data.shortages.length ===
-              0 ? (
+              {data.overdueTasks.length + data.staleProposals.length + data.overdue.length === 0 ? (
                 <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
                   <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  You're up to date. No overdue items or shortages.
+                  You're up to date. No overdue items.
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--os-border)]">
@@ -354,30 +341,6 @@ function OwnerCommandCenter() {
                       </Link>
                     </li>
                   ) : null}
-                  {data.shortages.length > 0 ? (
-                    <li>
-                      <Link
-                        to="/os/inventory"
-                        className="group flex items-center gap-4 rounded-lg py-4"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-sm font-semibold text-accent">
-                          {data.shortages.length}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium group-hover:text-accent">
-                            Materials running low
-                          </span>
-                          <span className="mt-1 block truncate text-xs text-muted-foreground">
-                            {data.shortages
-                              .slice(0, 2)
-                              .map((item) => item.name)
-                              .join(" · ")}
-                          </span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      </Link>
-                    </li>
-                  ) : null}
                 </ul>
               )}
             </OsCard>
@@ -422,13 +385,12 @@ function OwnerCommandCenter() {
               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/overview:rotate-180" />
             </summary>
             <div className="space-y-5 border-t border-[var(--os-border)] p-5">
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <OsMetric label="Won this month" value={money(data.wonThisMonth)} />
                 <OsMetric
                   label="Active project contract value"
                   value={money(data.projectedRevenue)}
                 />
-                <OsMetric label="Inventory value" value={money(data.inventoryValue)} />
               </div>
               <div className="grid gap-6 lg:grid-cols-2">
                 <section>

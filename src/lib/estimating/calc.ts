@@ -45,8 +45,12 @@ export function applyFactors(base: number, factors: FactorInput[], quantity = 0)
   const steps: FactorStep[] = [];
   let running = base;
 
-  const additivePct = factors.filter((f) => f.factorType === "PERCENTAGE" && f.calculationMode === "ADDITIVE");
-  const compoundPct = factors.filter((f) => f.factorType === "PERCENTAGE" && f.calculationMode === "COMPOUND");
+  const additivePct = factors.filter(
+    (f) => f.factorType === "PERCENTAGE" && f.calculationMode === "ADDITIVE",
+  );
+  const compoundPct = factors.filter(
+    (f) => f.factorType === "PERCENTAGE" && f.calculationMode === "COMPOUND",
+  );
   const flats = factors.filter((f) => f.factorType === "FLAT");
   const unitBased = factors.filter((f) => f.factorType === "UNIT_BASED");
 
@@ -75,7 +79,12 @@ export function applyFactors(base: number, factors: FactorInput[], quantity = 0)
 
   for (const f of flats) {
     running += f.value;
-    steps.push({ name: f.name, detail: `flat ${fmt(f.value)}`, amount: f.value, runningTotal: running });
+    steps.push({
+      name: f.name,
+      detail: `flat ${fmt(f.value)}`,
+      amount: f.value,
+      runningTotal: running,
+    });
   }
 
   for (const f of unitBased) {
@@ -139,9 +148,9 @@ export function calcLine(line: CostLineInput): LineResult {
       adjustedQuantity = line.quantity;
       baseAmount = line.unitCost * line.quantity;
       formula =
-        (line.quantity && line.quantity !== 1
+        line.quantity && line.quantity !== 1
           ? `${num(line.quantity)} ${line.unitCode} × ${fmt(line.unitCost)}`
-          : `Quote ${fmt(line.unitCost)}`);
+          : `Quote ${fmt(line.unitCost)}`;
       break;
     }
     default: {
@@ -371,4 +380,79 @@ function num(value: number): string {
 }
 function pct(value: number): string {
   return `${round2(value * 100)}%`;
+}
+
+export type ProjectBudgetRow = { id: string; contract_value: number; estimated_cost: number };
+export type ChangeOrderImpact = {
+  project_id: string;
+  status: string;
+  amount: number;
+  cost_impact: number | null;
+};
+export type ProjectExpense = { project_id: string | null; amount: number };
+
+/** Approved changes amend the current plan; the accepted baseline is untouched.
+ * A missing historical cost is unknown, so profit must not imply a zero cost. */
+export function calcProjectBudget(
+  project: ProjectBudgetRow,
+  changes: readonly ChangeOrderImpact[],
+  recordedCost = 0,
+) {
+  const approved = changes.filter((c) => c.project_id === project.id && c.status === "APPROVED");
+  const approvedContractChange = round2(approved.reduce((sum, c) => sum + Number(c.amount), 0));
+  const approvedKnownCostChange = round2(
+    approved.reduce((sum, c) => sum + Number(c.cost_impact ?? 0), 0),
+  );
+  const missingCostCount = approved.filter((c) => c.cost_impact === null).length;
+  const currentContract = round2(Number(project.contract_value) + approvedContractChange);
+  const knownCostBudget = round2(Number(project.estimated_cost) + approvedKnownCostChange);
+  const currentCostBudget = missingCostCount ? null : knownCostBudget;
+  const forecastCost =
+    currentCostBudget === null ? null : round2(Math.max(currentCostBudget, recordedCost));
+  const projectedProfit = forecastCost === null ? null : round2(currentContract - forecastCost);
+  return {
+    approvedContractChange,
+    approvedKnownCostChange,
+    missingCostCount,
+    currentContract,
+    knownCostBudget,
+    currentCostBudget,
+    forecastCost,
+    projectedProfit,
+    marginPercent:
+      projectedProfit === null
+        ? null
+        : currentContract > 0
+          ? round2((projectedProfit / currentContract) * 100)
+          : 0,
+  };
+}
+
+/** Evaluate overruns per project before summing. Company expenses remain costs;
+ * a project under budget must never offset another project's recorded overrun. */
+export function calcProjectPortfolio(
+  projects: readonly ProjectBudgetRow[],
+  changes: readonly ChangeOrderImpact[],
+  expenses: readonly ProjectExpense[],
+) {
+  const projectIds = new Set(projects.map((p) => p.id));
+  const rows = projects.map((p) => {
+    const recordedCost = round2(
+      expenses.filter((e) => e.project_id === p.id).reduce((sum, e) => sum + Number(e.amount), 0),
+    );
+    return { projectId: p.id, recordedCost, ...calcProjectBudget(p, changes, recordedCost) };
+  });
+  const companyCosts = expenses
+    .filter((e) => !e.project_id || !projectIds.has(e.project_id))
+    .reduce((sum, e) => sum + Number(e.amount), 0);
+  const missingCostCount = rows.reduce((sum, p) => sum + p.missingCostCount, 0);
+  return {
+    rows,
+    missingCostCount,
+    contracted: round2(rows.reduce((sum, p) => sum + p.currentContract, 0)),
+    recordedCost: round2(expenses.reduce((sum, e) => sum + Number(e.amount), 0)),
+    projectedProfit: missingCostCount
+      ? null
+      : round2(rows.reduce((sum, p) => sum + (p.projectedProfit ?? 0), 0) - companyCosts),
+  };
 }

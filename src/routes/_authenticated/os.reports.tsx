@@ -1,3 +1,7 @@
+import { calcProjectPortfolio } from "@/lib/estimating/calc";
+import { projectMaterialSummary } from "@/lib/project-materials";
+import { OsTable, OsButton } from "@/components/os/os-form";
+import { OsActionLink } from "@/components/os/os-actions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -31,34 +35,70 @@ function useReportData() {
   return useQuery({
     queryKey: ["os-reports"],
     queryFn: async () => {
-      const [leads, opportunities, projects, invoices, payments, expenses, items, relationships, companies, contacts, profiles] =
-        await Promise.all([
-          supabase.from("leads").select("id, source, status, created_at, assigned_to"),
-          supabase
-            .from("opportunities")
-            .select("id, name, stage, estimated_value, created_at, won_at, assigned_to, relationship_id"),
-          supabase
-            .from("projects")
-            .select("id, name, project_code, status, contract_value, estimated_cost, progress, created_at, relationship_id"),
-          supabase.from("invoices").select("id, total, status, issue_date"),
-          supabase.from("payments").select("id, amount, payment_date"),
-          supabase.from("expenses").select("id, amount, category, expense_date, project_id"),
-          supabase
-            .from("inventory_items")
-            .select("id, name, category, quantity_on_hand, quantity_allocated, reorder_threshold, average_unit_cost"),
-          supabase.from("relationships").select("id, company_id, contact_id, tier"),
-          supabase.from("companies").select("id, name"),
-          supabase.from("contacts").select("id, first_name, last_name"),
-          supabase.from("profiles").select("id, full_name"),
-        ]);
+      const [
+        leads,
+        opportunities,
+        projects,
+        invoices,
+        payments,
+        expenses,
+        relationships,
+        companies,
+        contacts,
+        profiles,
+        materials,
+        changeOrders,
+      ] = await Promise.all([
+        supabase.from("leads").select("id, source, status, created_at, assigned_to"),
+        supabase
+          .from("opportunities")
+          .select(
+            "id, name, stage, estimated_value, created_at, won_at, assigned_to, relationship_id",
+          ),
+        supabase
+          .from("projects")
+          .select(
+            "id, name, project_code, status, contract_value, estimated_cost, progress, created_at, relationship_id",
+          ),
+        supabase.from("invoices").select("id, total, status, issue_date"),
+        supabase.from("payments").select("id, amount, payment_date"),
+        supabase.from("expenses").select("id, amount, category, expense_date, project_id"),
+        supabase.from("relationships").select("id, company_id, contact_id, tier"),
+        supabase.from("companies").select("id, name"),
+        supabase.from("contacts").select("id, first_name, last_name"),
+        supabase.from("profiles").select("id, full_name"),
+        supabase
+          .from("project_materials")
+          .select(
+            "id, project_id, name, unit_code, responsibility, quantity_required, quantity_allocated, quantity_consumed, unit_cost, is_archived, reconciled_to_id",
+          ),
+        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+      ]);
+      for (const response of [
+        leads,
+        opportunities,
+        projects,
+        invoices,
+        payments,
+        expenses,
+        relationships,
+        companies,
+        contacts,
+        profiles,
+        materials,
+        changeOrders,
+      ]) {
+        if (response.error) throw response.error;
+      }
       return {
+        materials: materials.data ?? [],
+        changeOrders: changeOrders.data ?? [],
         leads: leads.data ?? [],
         opportunities: opportunities.data ?? [],
         projects: projects.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
         expenses: expenses.data ?? [],
-        items: items.data ?? [],
         relationships: relationships.data ?? [],
         companies: companies.data ?? [],
         contacts: contacts.data ?? [],
@@ -115,7 +155,7 @@ function BreakdownList({
 }
 
 function ReportsPage() {
-  const { data, isLoading } = useReportData();
+  const { data, isLoading, error, refetch } = useReportData();
   const [range, setRange] = useState("365");
   const [view, setView] = useState("sales");
 
@@ -123,7 +163,8 @@ function ReportsPage() {
 
   const report = useMemo(() => {
     if (!d) return null;
-    const nameOf = (id: string | null) => d.profiles.find((p) => p.id === id)?.full_name ?? "Unassigned";
+    const nameOf = (id: string | null) =>
+      d.profiles.find((p) => p.id === id)?.full_name ?? "Unassigned";
     const relOf = (id: string | null) => {
       const rel = d.relationships.find((r) => r.id === id);
       if (!rel) return "Direct / no partner";
@@ -150,16 +191,27 @@ function ReportsPage() {
       return [...map.entries()].sort((a, b) => b[1].value - a[1].value);
     };
 
-    const pipelineByStage = group(openOpps.map((o) => ({ key: o.stage, value: Number(o.estimated_value ?? 0) })));
+    const pipelineByStage = group(
+      openOpps.map((o) => ({ key: o.stage, value: Number(o.estimated_value ?? 0) })),
+    );
     const leadSources = group(leads.map((l) => ({ key: l.source ?? "Unknown", value: 1 })));
-    const revenueByRep = group(won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })));
+    const revenueByRep = group(
+      won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })),
+    );
+    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.expenses);
+    const budgets = new Map(portfolio.rows.map((p) => [p.projectId, p]));
     const byRelationship = group(
-      d.projects.map((p) => ({ key: relOf(p.relationship_id), value: Number(p.contract_value ?? 0) })),
+      d.projects.map((p) => ({
+        key: relOf(p.relationship_id),
+        value: budgets.get(p.id)!.currentContract,
+      })),
     );
     const projectsByStatus = group(
-      d.projects.map((p) => ({ key: p.status, value: Number(p.contract_value ?? 0) })),
+      d.projects.map((p) => ({ key: p.status, value: budgets.get(p.id)!.currentContract })),
     );
-    const expenseByCategory = group(expenses.map((e) => ({ key: e.category ?? "Other", value: Number(e.amount ?? 0) })));
+    const expenseByCategory = group(
+      expenses.map((e) => ({ key: e.category ?? "Other", value: Number(e.amount ?? 0) })),
+    );
 
     const wonValue = won.reduce((s, o) => s + Number(o.estimated_value ?? 0), 0);
     const openValue = openOpps.reduce((s, o) => s + Number(o.estimated_value ?? 0), 0);
@@ -180,52 +232,36 @@ function ReportsPage() {
           )
         : 0;
 
-    const contracted = d.projects.reduce((s, p) => s + Number(p.contract_value ?? 0), 0);
+    const contracted = portfolio.contracted;
     const invoiced = d.invoices
       .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
       .reduce((s, i) => s + Number(i.total ?? 0), 0);
     const collected = d.payments.reduce((s, p) => s + Number(p.amount ?? 0), 0);
     const outstanding = Math.max(0, invoiced - collected);
     const recordedCost = expenses.reduce((s, e) => s + Number(e.amount ?? 0), 0);
-    const estimatedCost = d.projects.reduce((s, p) => s + Number(p.estimated_cost ?? 0), 0);
-    const grossProfit = contracted - Math.max(recordedCost, estimatedCost);
-
-    const inventoryValue = d.items.reduce(
-      (s, i) => s + Number(i.quantity_on_hand ?? 0) * Number(i.average_unit_cost ?? 0),
-      0,
-    );
-    const allocatedValue = d.items.reduce(
-      (s, i) => s + Number(i.quantity_allocated ?? 0) * Number(i.average_unit_cost ?? 0),
-      0,
-    );
-    const lowStock = d.items.filter(
-      (i) => Number(i.quantity_on_hand ?? 0) - Number(i.quantity_allocated ?? 0) <= Number(i.reorder_threshold ?? 0),
-    );
-    const inventoryByCategory = group(
-      d.items.map((i) => ({
-        key: i.category ?? "Other",
-        value: Number(i.quantity_on_hand ?? 0) * Number(i.average_unit_cost ?? 0),
-      })),
-    );
-
+    const grossProfit = portfolio.projectedProfit;
+    const missingCostCount = portfolio.missingCostCount;
     const projectMargins = d.projects
       .map((p) => {
-        const cost = Math.max(
-          Number(p.estimated_cost ?? 0),
-          expenses.filter((e) => e.project_id === p.id).reduce((s, e) => s + Number(e.amount ?? 0), 0),
-        );
-        const value = Number(p.contract_value ?? 0);
+        const budget = budgets.get(p.id)!;
         return {
+          id: p.id,
           name: p.name,
           code: p.project_code,
-          value,
-          cost,
-          margin: value > 0 ? Math.round(((value - cost) / value) * 100) : 0,
+          value: budget.currentContract,
+          cost: budget.forecastCost,
+          margin: budget.marginPercent,
+          missingCosts: budget.missingCostCount,
         };
       })
       .sort((a, b) => b.value - a.value);
 
+    const materialPlans = d.projects.map((p) => ({
+      ...p,
+      ...projectMaterialSummary(d.materials.filter((m) => m.project_id === p.id)),
+    }));
     return {
+      materialPlans,
       nameOf,
       leads,
       opps,
@@ -238,7 +274,6 @@ function ReportsPage() {
       byRelationship,
       projectsByStatus,
       expenseByCategory,
-      inventoryByCategory,
       wonValue,
       openValue,
       conversion,
@@ -249,10 +284,8 @@ function ReportsPage() {
       collected,
       outstanding,
       grossProfit,
+      missingCostCount,
       recordedCost,
-      inventoryValue,
-      allocatedValue,
-      lowStock,
       projectMargins,
     };
   }, [d, range]);
@@ -279,12 +312,35 @@ function ReportsPage() {
         ...report.byRelationship.map(([k, v]) => [k, v.count, v.value]),
       ],
       projects: [
-        ["Project", "Code", "Contract value", "Cost", "Margin %"],
-        ...report.projectMargins.map((p) => [p.name, p.code, p.value, p.cost, p.margin]),
-      ],
-      inventory: [
-        ["Category", "Items", "Value"],
-        ...report.inventoryByCategory.map(([k, v]) => [labelize(k), v.count, Math.round(v.value)]),
+        ["Project", "Code", "Contract value", "Forecast cost", "Margin %"],
+        ...report.projectMargins.map((p) => [
+          p.name,
+          p.code,
+          p.value,
+          p.cost ?? "Cost review needed",
+          p.margin ?? "Unavailable",
+        ]),
+        [],
+        [
+          "Project material plan",
+          "Status",
+          "Lines",
+          "Still to allocate (lines)",
+          "DPG planned material value",
+          "DPG allocated material value",
+          "DPG used material value",
+          "Missing rates",
+        ],
+        ...report.materialPlans.map((p) => [
+          p.name,
+          p.status,
+          p.count,
+          p.needsAllocation,
+          p.plannedValue,
+          p.allocatedValue,
+          p.usedValue,
+          p.unknownRates,
+        ]),
       ],
       financial: [
         ["Metric", "Value"],
@@ -292,8 +348,8 @@ function ReportsPage() {
         ["Invoiced", report.invoiced],
         ["Collected", report.collected],
         ["Outstanding", report.outstanding],
-        ["Recorded expenses", report.recordedCost],
-        ["Projected gross profit", report.grossProfit],
+        ["Recorded expenses (selected range)", report.recordedCost],
+        ["Projected gross profit (lifetime)", report.grossProfit ?? "Cost review needed"],
         [],
         ["Expense category", "Entries", "Amount"],
         ...report.expenseByCategory.map(([k, v]) => [k, v.count, v.value]),
@@ -324,14 +380,22 @@ function ReportsPage() {
           { id: "sales", label: "Sales" },
           { id: "relationships", label: "Relationships" },
           { id: "projects", label: "Projects" },
-          { id: "inventory", label: "Inventory" },
           { id: "financial", label: "Financial" },
         ]}
         active={view}
         onChange={setView}
       />
 
-      {isLoading || !report ? (
+      {error ? (
+        <OsCard>
+          <p role="alert" className="text-destructive">
+            Could not load reports: {error.message}
+          </p>
+          <OsButton variant="ghost" onClick={() => void refetch()}>
+            Retry reports
+          </OsButton>
+        </OsCard>
+      ) : isLoading || !report ? (
         <OsCard>
           <OsEmpty message="Loading reports…" />
         </OsCard>
@@ -339,10 +403,22 @@ function ReportsPage() {
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <OsMetric label="Open pipeline" value={money(report.openValue)} accent />
-            <OsMetric label="Won value" value={money(report.wonValue)} hint={`${report.won.length} deals`} />
-            <OsMetric label="Conversion" value={`${report.conversion}%`} hint="Won of closed deals" />
+            <OsMetric
+              label="Won value"
+              value={money(report.wonValue)}
+              hint={`${report.won.length} deals`}
+            />
+            <OsMetric
+              label="Conversion"
+              value={`${report.conversion}%`}
+              hint="Won of closed deals"
+            />
             <OsMetric label="Average deal" value={money(report.avgDeal)} />
-            <OsMetric label="Sales cycle" value={`${report.cycleDays} days`} hint="Created to won" />
+            <OsMetric
+              label="Sales cycle"
+              value={`${report.cycleDays} days`}
+              hint="Created to won"
+            />
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
             <OsCard>
@@ -366,7 +442,11 @@ function ReportsPage() {
             <OsCard>
               <OsSectionTitle>Won revenue by rep</OsSectionTitle>
               <BreakdownList
-                rows={report.revenueByRep.map(([k, v]) => ({ label: k, value: v.value, sub: `${v.count} won` }))}
+                rows={report.revenueByRep.map(([k, v]) => ({
+                  label: k,
+                  value: v.value,
+                  sub: `${v.count} won`,
+                }))}
                 formatter={money}
               />
             </OsCard>
@@ -386,6 +466,55 @@ function ReportsPage() {
         </OsCard>
       ) : view === "projects" ? (
         <div className="space-y-5">
+          <OsCard className="overflow-hidden">
+            <OsSectionTitle>Materials by project</OsSectionTitle>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Current job plans, including completed projects. Values use captured DPG unit rates
+              before estimate factors. Missing historical rates are excluded. Actual expenses remain
+              in Financials.
+            </p>
+            <OsTable
+              head={[
+                "Project",
+                "Status",
+                "To allocate",
+                "Planned value",
+                "Allocated value",
+                "Used value",
+                "Actions",
+              ]}
+            >
+              {report.materialPlans.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    {p.name}
+                    {p.unknownRates ? (
+                      <p className="text-xs text-accent">
+                        {p.unknownRates} unpriced material lines
+                      </p>
+                    ) : null}
+                  </td>
+                  <td>{labelize(p.status)}</td>
+                  <td>{p.needsAllocation} lines</td>
+                  <td>{money(p.plannedValue)}</td>
+                  <td>{money(p.allocatedValue)}</td>
+                  <td>{money(p.usedValue)}</td>
+                  <td>
+                    <OsActionLink
+                      to="/os/projects/$id"
+                      params={{ id: p.id }}
+                      search={{ view: "materials" }}
+                    >
+                      Open materials
+                    </OsActionLink>
+                  </td>
+                </tr>
+              ))}
+            </OsTable>
+            {!report.materialPlans.length ? (
+              <OsEmpty message="No project material plans yet." />
+            ) : null}
+          </OsCard>
           <div className="grid gap-4 lg:grid-cols-2">
             <OsCard>
               <OsSectionTitle>Contract value by status</OsSectionTitle>
@@ -400,14 +529,19 @@ function ReportsPage() {
             </OsCard>
             <OsCard>
               <OsSectionTitle>Project profitability</OsSectionTitle>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Lifetime totals include approved contract and cost changes. Profit requires a
+                recorded cost for every approved change.
+              </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                       <th className="pb-2">Project</th>
                       <th className="pb-2 text-right">Contract</th>
-                      <th className="pb-2 text-right">Cost</th>
+                      <th className="pb-2 text-right">Forecast cost</th>
                       <th className="pb-2 text-right">Margin</th>
+                      <th className="pb-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -415,51 +549,26 @@ function ReportsPage() {
                       <tr key={p.code} className="border-t border-[var(--os-border)]">
                         <td className="py-2 pr-3 text-foreground">{p.name}</td>
                         <td className="py-2 text-right text-muted-foreground">{money(p.value)}</td>
-                        <td className="py-2 text-right text-muted-foreground">{money(p.cost)}</td>
-                        <td className="py-2 text-right text-accent">{p.margin}%</td>
+                        <td className="py-2 text-right text-muted-foreground">
+                          {p.cost === null ? "Cost review needed" : money(p.cost)}
+                        </td>
+                        <td className="py-2 text-right text-accent">
+                          {p.margin === null ? "Unavailable" : `${p.margin}%`}
+                        </td>
+                        <td className="py-2 pl-3">
+                          <OsActionLink
+                            to="/os/projects/$id"
+                            params={{ id: p.id }}
+                            search={{ view: "changes" }}
+                          >
+                            Review changes
+                          </OsActionLink>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </OsCard>
-          </div>
-        </div>
-      ) : view === "inventory" ? (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <OsMetric label="Inventory value" value={money(report.inventoryValue)} accent />
-            <OsMetric label="Allocated value" value={money(report.allocatedValue)} />
-            <OsMetric label="Low stock items" value={String(report.lowStock.length)} hint="At or below reorder point" />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <OsCard>
-              <OsSectionTitle>Value by category</OsSectionTitle>
-              <BreakdownList
-                rows={report.inventoryByCategory.map(([k, v]) => ({
-                  label: labelize(k),
-                  value: v.value,
-                  sub: `${v.count} items`,
-                }))}
-                formatter={money}
-              />
-            </OsCard>
-            <OsCard>
-              <OsSectionTitle>Reorder attention</OsSectionTitle>
-              {report.lowStock.length === 0 ? (
-                <OsEmpty message="Everything is above its reorder point." />
-              ) : (
-                <ul className="space-y-2">
-                  {report.lowStock.map((i) => (
-                    <li key={i.id} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate text-foreground">{i.name}</span>
-                      <span className="shrink-0 text-muted-foreground">
-                        {Number(i.quantity_on_hand ?? 0) - Number(i.quantity_allocated ?? 0)} available
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </OsCard>
           </div>
         </div>
@@ -470,10 +579,22 @@ function ReportsPage() {
             <OsMetric label="Invoiced" value={money(report.invoiced)} />
             <OsMetric label="Collected" value={money(report.collected)} accent />
             <OsMetric label="Outstanding" value={money(report.outstanding)} />
-            <OsMetric label="Recorded expenses" value={money(report.recordedCost)} />
-            <OsMetric label="Projected gross profit" value={money(report.grossProfit)} />
+            <OsMetric label="Expenses in selected range" value={money(report.recordedCost)} />
+            <OsMetric
+              label="Projected gross profit"
+              value={report.grossProfit === null ? "Cost review needed" : money(report.grossProfit)}
+              hint={
+                report.missingCostCount
+                  ? `${report.missingCostCount} change-order costs not recorded`
+                  : "Lifetime project totals, including approved changes"
+              }
+            />
           </div>
           <OsCard>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Contracts and projected profit use lifetime project totals. Recorded expenses and this
+              breakdown use the selected date range.
+            </p>
             <OsSectionTitle>Expenses by category</OsSectionTitle>
             <BreakdownList
               rows={report.expenseByCategory.map(([k, v]) => ({

@@ -1,10 +1,16 @@
+import { ProjectMaterials } from "@/components/os/project-materials";
+import { ProjectBudget } from "@/components/os/project-budget";
+import { ProjectChangeOrders } from "@/components/os/project-change-orders";
+import { calcProjectBudget } from "@/lib/estimating/calc";
+import { budgetMoney } from "@/lib/change-orders";
+import { ProjectStatusButton } from "@/components/os/project-status";
+import { materialProgress } from "@/lib/project-materials";
 import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
 import { OsFinancialRecordButton } from "@/components/os/os-financial-record";
 import { OsTable } from "@/components/os/os-form";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -25,14 +31,35 @@ import { statusTone } from "./os.projects.index";
 
 export const Route = createFileRoute("/_authenticated/os/projects/$id")({
   head: () => ({ meta: [{ title: "Project — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (search: Record<string, unknown>): { view?: string } => ({
+    view:
+      typeof search["view"] === "string" &&
+      [
+        "overview",
+        "scope",
+        "materials",
+        "changes",
+        "financials",
+        "tasks",
+        "timeline",
+        "client",
+        "activity",
+      ].includes(search["view"])
+        ? search["view"]
+        : "overview",
+  }),
   component: ProjectDetail,
 });
 
 function ProjectDetail() {
   const { id } = Route.useParams();
-  const [tab, setTab] = useState("overview");
+  const tab = Route.useSearch().view ?? "overview";
+  const navigate = Route.useNavigate();
+  const setTab = (view: string) => {
+    void navigate({ search: { view }, replace: true });
+  };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["os-project", id],
     queryFn: async () => {
       const [
@@ -45,10 +72,9 @@ function ProjectDetail() {
         expenses,
         tasks,
         activities,
-        requirements,
-        allocations,
+        materials,
+        budget,
         profiles,
-        items,
       ] = await Promise.all([
         supabase.from("projects").select("*").eq("id", id).maybeSingle(),
         supabase.from("project_scopes").select("*").eq("project_id", id).order("sort_order"),
@@ -69,15 +95,27 @@ function ProjectDetail() {
           .eq("related_type", "project")
           .eq("related_id", id)
           .order("created_at", { ascending: false }),
-        supabase.from("project_material_requirements").select("*").eq("project_id", id),
-        supabase.from("project_inventory_allocations").select("*").eq("project_id", id),
+        supabase.from("project_materials").select("*").eq("project_id", id).order("created_at"),
+        supabase.from("project_original_budgets").select("*").eq("project_id", id).maybeSingle(),
         supabase.from("profiles").select("id, full_name"),
-        supabase
-          .from("inventory_items")
-          .select("id, sku, name, unit, quantity_on_hand, quantity_allocated"),
       ]);
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
-      const itemMap = new Map((items.data ?? []).map((i) => [i.id, i]));
+      for (const result of [
+        project,
+        scopes,
+        changeOrders,
+        milestones,
+        invoices,
+        payments,
+        expenses,
+        tasks,
+        activities,
+        materials,
+        budget,
+        profiles,
+      ]) {
+        if (result.error) throw result.error;
+      }
       const record = project.data;
       let contactName: string | null = null;
       let companyName: string | null = null;
@@ -107,9 +145,8 @@ function ProjectDetail() {
         expenses: expenses.data ?? [],
         tasks: tasks.data ?? [],
         activities: activities.data ?? [],
-        requirements: requirements.data ?? [],
-        allocations: allocations.data ?? [],
-        itemMap,
+        materials: materials.data ?? [],
+        budget: budget.data,
         pm: record?.project_manager_id ? (names.get(record.project_manager_id) ?? null) : null,
         rep: record?.sales_rep_id ? (names.get(record.sales_rep_id) ?? null) : null,
         contactName,
@@ -119,42 +156,41 @@ function ProjectDetail() {
   });
 
   if (isLoading) return <OsEmpty message="Loading project…" />;
+  if (error)
+    return (
+      <OsCard>
+        <p role="alert">Could not load the project: {error.message}</p>
+        <OsActionButton action="open" onClick={() => void refetch()}>
+          Retry project
+        </OsActionButton>
+      </OsCard>
+    );
   const p = data?.record;
   if (!p) return <OsEmpty message="Project not found." />;
 
-  const approvedCo = (data?.changeOrders ?? [])
-    .filter((c) => c.status === "APPROVED")
-    .reduce((s, c) => s + Number(c.amount ?? 0), 0);
-  const currentContract = Number(p.contract_value ?? 0) + approvedCo;
   const invoiced = (data?.invoices ?? [])
     .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
     .reduce((s, i) => s + Number(i.total ?? 0), 0);
   const collected = (data?.payments ?? []).reduce((s, x) => s + Number(x.amount ?? 0), 0);
   const actualCost = (data?.expenses ?? []).reduce((s, x) => s + Number(x.amount ?? 0), 0);
-  const projectedProfit = currentContract - Math.max(Number(p.estimated_cost ?? 0), actualCost);
-  const margin = currentContract > 0 ? Math.round((projectedProfit / currentContract) * 100) : 0;
+  const currentBudget = calcProjectBudget(p, data?.changeOrders ?? [], actualCost);
+  const {
+    currentContract,
+    approvedContractChange: approvedCo,
+    projectedProfit,
+    marginPercent: margin,
+  } = currentBudget;
   const openTasks = (data?.tasks ?? []).filter((t) => t.status !== "COMPLETED");
   const nextMilestone = (data?.milestones ?? []).find((m) => !m.completed_at);
 
-  const materialRows = (data?.requirements ?? []).map((r) => {
-    const alloc = (data?.allocations ?? []).find((a) => a.item_id === r.item_id);
-    const item = r.item_id ? data?.itemMap.get(r.item_id) : undefined;
-    const allocated = Number(alloc?.quantity_allocated ?? 0);
-    const available = item
-      ? Number(item.quantity_on_hand ?? 0) - Number(item.quantity_allocated ?? 0)
-      : 0;
-    const shortage = Math.max(0, Number(r.quantity_required ?? 0) - allocated);
-    return {
-      id: r.id,
-      name: r.material_name,
-      unit: r.unit,
-      required: Number(r.quantity_required ?? 0),
-      available,
-      allocated,
-      consumed: Number(alloc?.quantity_consumed ?? 0),
-      shortage,
-    };
-  });
+  const materialRows = (data?.materials ?? [])
+    .filter((m) => !m.is_archived && !m.reconciled_to_id)
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      unit: m.unit_code,
+      shortage: materialProgress(m).remaining,
+    }));
 
   return (
     <>
@@ -172,6 +208,7 @@ function ProjectDetail() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="projects" id={p.id} />
+            <ProjectStatusButton project={p} />
             <OsPill label={labelize(p.status)} tone={statusTone(p.status)} />
           </div>
         }
@@ -215,9 +252,13 @@ function ProjectDetail() {
             Projected gross profit
           </p>
           <p className="display mt-2 text-2xl leading-none text-foreground">
-            {money(projectedProfit)}
+            {projectedProfit === null ? "Cost review needed" : money(projectedProfit)}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{margin}% margin</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {margin === null
+              ? `${currentBudget.missingCostCount} change-order costs not recorded`
+              : `${margin}% margin`}
+          </p>
         </OsCard>
       </div>
 
@@ -226,6 +267,7 @@ function ProjectDetail() {
           { id: "overview", label: "Overview" },
           { id: "scope", label: "Scope" },
           { id: "materials", label: "Materials" },
+          { id: "changes", label: "Change orders" },
           { id: "financials", label: "Financials" },
           { id: "tasks", label: "Tasks" },
           { id: "timeline", label: "Timeline" },
@@ -235,6 +277,12 @@ function ProjectDetail() {
         active={tab}
         onChange={setTab}
       />
+
+      {tab === "overview" && data?.budget ? (
+        <div className="mb-5">
+          <ProjectBudget budget={data.budget} />
+        </div>
+      ) : null}
 
       {tab === "overview" ? (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -281,16 +329,20 @@ function ProjectDetail() {
                 />
               </div>
             </OsCard>
-            {materialRows.some((m) => m.shortage > 0) ? (
+            {!["COMPLETE", "CANCELLED"].includes(p.status) &&
+            materialRows.some((m) => m.shortage > 0) ? (
               <OsCard className="border-accent/50">
-                <OsSectionTitle>Material status</OsSectionTitle>
+                <OsSectionTitle>Materials to allocate</OsSectionTitle>
+                <OsActionButton action="open" className="mb-3" onClick={() => setTab("materials")}>
+                  Manage project materials
+                </OsActionButton>
                 {materialRows
                   .filter((m) => m.shortage > 0)
                   .map((m) => (
                     <p key={m.id} className="text-sm text-foreground">
                       {m.name}:{" "}
                       <span className="text-accent">
-                        {m.shortage.toLocaleString()} {m.unit} short
+                        {m.shortage.toLocaleString()} {m.unit} to allocate
                       </span>
                     </p>
                   ))}
@@ -300,7 +352,9 @@ function ProjectDetail() {
         </div>
       ) : null}
 
-      {tab === "scope" ? (
+      {tab === "scope" && data?.budget ? <ProjectBudget budget={data.budget} showScopes /> : null}
+
+      {tab === "scope" && !data?.budget ? (
         <div className="grid gap-3 md:grid-cols-2">
           {(data?.scopes ?? []).map((s) => {
             const fields = (s.fields ?? {}) as Record<string, unknown>;
@@ -329,44 +383,42 @@ function ProjectDetail() {
       ) : null}
 
       {tab === "materials" ? (
-        <OsCard className="overflow-x-auto p-0">
-          <OsTable
-            head={["Material", "Required", "Available", "Allocated", "Consumed", "Shortage"]}
-          >
-            {materialRows.map((m) => (
-              <tr key={m.id} className="border-b border-[var(--os-border)] last:border-0">
-                <td className="px-4 py-3 text-foreground">
-                  {m.name}
-                  <span className="ml-2 text-xs text-muted-foreground">{m.unit}</span>
-                </td>
-                <td className="px-4 py-3 text-right text-foreground">
-                  {m.required.toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-right text-muted-foreground">
-                  {m.available.toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-right text-muted-foreground">
-                  {m.allocated.toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-right text-muted-foreground">
-                  {m.consumed.toLocaleString()}
-                </td>
-                <td
-                  className={`px-4 py-3 text-right ${m.shortage > 0 ? "text-accent" : "text-muted-foreground"}`}
-                >
-                  {m.shortage.toLocaleString()}
-                </td>
-              </tr>
-            ))}
-          </OsTable>
-          {materialRows.length === 0 ? (
-            <OsEmpty message="No material requirements calculated yet." />
-          ) : null}
-        </OsCard>
+        <ProjectMaterials
+          projectId={p.id}
+          status={p.status}
+          rows={data?.materials ?? []}
+          hasBudget={Boolean(data?.budget)}
+        />
       ) : null}
 
       {tab === "financials" ? (
         <div className="space-y-4">
+          {data?.budget ? <ProjectBudget budget={data.budget} /> : null}
+          <OsCard>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Current project budget</h2>
+              <OsActionButton action="open" onClick={() => setTab("changes")}>
+                Manage change orders
+              </OsActionButton>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OsField
+                label="Current contract, including approved changes"
+                value={budgetMoney(currentBudget.currentContract)}
+              />
+              <OsField
+                label={currentBudget.missingCostCount ? "Known cost budget" : "Current cost budget"}
+                value={budgetMoney(currentBudget.knownCostBudget)}
+              />
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {budgetMoney(Number(p.estimated_cost))} original cost +{" "}
+              {budgetMoney(currentBudget.approvedKnownCostChange)} recorded approved cost changes.{" "}
+              {currentBudget.missingCostCount
+                ? `${currentBudget.missingCostCount} earlier changes still need their costs recorded.`
+                : "Draft and sent requests do not change these totals."}
+            </p>
+          </OsCard>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <OsCard className="p-4">
               <OsField label="Original contract" value={money(Number(p.contract_value ?? 0))} />
@@ -432,6 +484,10 @@ function ProjectDetail() {
             ) : null}
           </OsCard>
         </div>
+      ) : null}
+
+      {tab === "changes" ? (
+        <ProjectChangeOrders project={p} rows={data?.changeOrders ?? []} />
       ) : null}
 
       {tab === "tasks" ? (

@@ -7,14 +7,7 @@ import { useCanWrite } from "@/lib/os-permissions";
 import { OsActionButton } from "./os-actions";
 import { OsButton, OsDialog, OsInput, OsTextarea } from "./os-form";
 
-type RecordTable =
-  | "contacts"
-  | "companies"
-  | "leads"
-  | "opportunities"
-  | "projects"
-  | "properties"
-  | "inventory_items";
+type RecordTable = "contacts" | "companies" | "leads" | "opportunities" | "projects" | "properties";
 type Field = {
   key: string;
   label: string;
@@ -38,7 +31,7 @@ const place: Field[] = [
 const notes: Field = { key: "notes", label: "Notes", type: "textarea" };
 const config: Record<
   RecordTable,
-  { label: string; module: "crm" | "projects" | "inventory"; fields: Field[]; keys: string[] }
+  { label: string; module: "crm" | "projects"; fields: Field[]; keys: string[] }
 > = {
   contacts: {
     label: "contact",
@@ -93,7 +86,6 @@ const config: Record<
       { key: "current_phase", label: "Current phase" },
       { key: "start_date", label: "Start date", type: "date" },
       { key: "target_completion", label: "Target completion", type: "date" },
-      { key: "progress", label: "Progress (%)", type: "number", required: true, max: 100 },
       { key: "description", label: "Description", type: "textarea" },
     ],
     keys: ["os-projects", "os-project", "os-property", "os-command-center", "os-my-work"],
@@ -110,16 +102,6 @@ const config: Record<
       notes,
     ],
     keys: ["os-properties", "os-property", "os-estimates", "estimate"],
-  },
-  inventory_items: {
-    label: "inventory item",
-    module: "inventory",
-    fields: [
-      name,
-      { key: "reorder_threshold", label: "Reorder threshold", type: "number", required: true },
-      { key: "description", label: "Description", type: "textarea" },
-    ],
-    keys: ["os-inventory", "os-inventory-item"],
   },
 };
 
@@ -272,13 +254,6 @@ function RecordForm({
             return supabase
               .from("properties")
               .update(payload as TablesUpdate<"properties">)
-              .eq("id", recordId)
-              .select("id")
-              .single();
-          case "inventory_items":
-            return supabase
-              .from("inventory_items")
-              .update(payload as TablesUpdate<"inventory_items">)
               .eq("id", recordId)
               .select("id")
               .single();

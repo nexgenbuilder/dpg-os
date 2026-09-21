@@ -14,7 +14,7 @@ Note: DPG University has been removed from scope at client request.
 - [x] Sprint 1: Foundation — backend, roles, schema, seed data, OS design system and shell
 - [x] Sprint 2: CRM and relationships
 - [x] Sprint 3: Pipeline to project
-- [x] Sprint 4: Inventory, materials, financials
+- [x] Sprint 4: Original materials/financials implementation (standalone warehouse UI superseded by project materials)
 - [x] Sprint 5: Tasks, communications, notifications, role workspaces
 - [x] Sprint 6: Reporting and admin portal (automations removed from scope)
 - [x] Sprint 7: Blog CMS and website connection (public journal at /journal)
@@ -38,3 +38,14 @@ Ricardo requested a simpler, easier-to-understand CRM on September 20. This is a
 - [x] Draft implementation: simplify shared navigation, owner home, estimator home, estimate discovery, and shared controls.
 - [ ] Review the authenticated desktop/mobile experience with realistic data and role accounts before release.
 - [ ] Simplify individual lead, opportunity, estimate-detail, and project workflows using the same direction.
+
+## Project materials continuation — September 21
+
+PR #2 is merged and R requested continued work centered on each project's materials, allocation and value. The original live acceptance gates remain open. See [Project materials checkpoint](docs/project-materials-checkpoint.md) for the source changes, migration order and remaining work.
+
+- [x] Draft source: remove standalone Inventory screens, stock metrics/reports and warehouse calculator; preserve old bookmarks and historical records.
+- [x] Draft source: accepted-estimate award, immutable original budget and project material plan; explicit material actions, per-project values and completion/reopen controls.
+- [x] Draft source: review and reconcile an existing project's materials before attaching its accepted budget; preserve earlier progress, rates and notes in history.
+- [ ] Apply migrations 0005, 0006 and 0007 and verify the authenticated desktop/mobile workflow with realistic data, multiple sessions and role accounts.
+- [x] Draft source: change-order drafts, customer-approval review, signed price/cost adjustments, immutable history and consistent current-budget totals. See [Change-order checkpoint](docs/project-change-orders-checkpoint.md).
+- [ ] Continue labor/subcontractor actuals, detailed change-order cost/material lines, and document/contract workflows.
