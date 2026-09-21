@@ -216,6 +216,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen overflow-x-hidden bg-background pb-16 text-foreground lg:pb-0">
       <SiteMotion />
+      <TopBanner />
       <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       <main>{children}</main>
       <Footer />
