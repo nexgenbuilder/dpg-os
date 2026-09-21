@@ -1,12 +1,24 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Hammer, HardHat, Home, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, Hammer, HardHat, Home, Menu, Phone, Tv, X } from "lucide-react";
 
 import { ThemeLogo } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
 import { Button } from "@/components/ui/button";
 import { PHONE_DISPLAY, PHONE_HREF, navItems } from "@/lib/site-content";
 import { SiteMotion } from "@/components/site-motion";
+
+function TopBanner() {
+  return (
+    <div
+      className="fixed inset-x-0 top-0 z-[60] flex h-8 items-center justify-center gap-2 border-b border-border bg-background/95 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-foreground backdrop-blur-md animate-[fade-in_.6s_ease-out]"
+      aria-label="Featured on HGTV"
+    >
+      <Tv className="size-3.5 text-accent" aria-hidden="true" />
+      <span>Featured on HGTV</span>
+    </div>
+  );
+}
 
 export function ArrowLink({ children, to = "/contact" }: { children: React.ReactNode; to?: string }) {
   return (
