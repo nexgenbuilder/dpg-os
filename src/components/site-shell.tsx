@@ -65,7 +65,7 @@ export function PageHero({
   placementKey?: string;
 }) {
   return (
-    <section className="page-hero relative min-h-[520px] overflow-hidden border-b border-border pt-20">
+    <section className="page-hero relative min-h-[520px] overflow-hidden border-b border-border pt-28">
       <ManagedImage
         placementKey={placementKey ?? "unmanaged"}
         fallback={image}
