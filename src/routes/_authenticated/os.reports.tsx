@@ -1,3 +1,4 @@
+import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { projectMaterialSummary } from "@/lib/project-materials";
 import { OsTable, OsButton } from "@/components/os/os-form";
 import { OsActionLink } from "@/components/os/os-actions";
@@ -46,6 +47,7 @@ function useReportData() {
         contacts,
         profiles,
         materials,
+        changeOrders,
       ] = await Promise.all([
         supabase.from("leads").select("id, source, status, created_at, assigned_to"),
         supabase
@@ -70,6 +72,7 @@ function useReportData() {
           .select(
             "id, project_id, name, unit_code, responsibility, quantity_required, quantity_allocated, quantity_consumed, unit_cost, is_archived, reconciled_to_id",
           ),
+        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
       ]);
       for (const response of [
         leads,
@@ -83,11 +86,13 @@ function useReportData() {
         contacts,
         profiles,
         materials,
+        changeOrders,
       ]) {
         if (response.error) throw response.error;
       }
       return {
         materials: materials.data ?? [],
+        changeOrders: changeOrders.data ?? [],
         leads: leads.data ?? [],
         opportunities: opportunities.data ?? [],
         projects: projects.data ?? [],
@@ -193,14 +198,16 @@ function ReportsPage() {
     const revenueByRep = group(
       won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })),
     );
+    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.expenses);
+    const budgets = new Map(portfolio.rows.map((p) => [p.projectId, p]));
     const byRelationship = group(
       d.projects.map((p) => ({
         key: relOf(p.relationship_id),
-        value: Number(p.contract_value ?? 0),
+        value: budgets.get(p.id)!.currentContract,
       })),
     );
     const projectsByStatus = group(
-      d.projects.map((p) => ({ key: p.status, value: Number(p.contract_value ?? 0) })),
+      d.projects.map((p) => ({ key: p.status, value: budgets.get(p.id)!.currentContract })),
     );
     const expenseByCategory = group(
       expenses.map((e) => ({ key: e.category ?? "Other", value: Number(e.amount ?? 0) })),
@@ -225,31 +232,26 @@ function ReportsPage() {
           )
         : 0;
 
-    const contracted = d.projects.reduce((s, p) => s + Number(p.contract_value ?? 0), 0);
+    const contracted = portfolio.contracted;
     const invoiced = d.invoices
       .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
       .reduce((s, i) => s + Number(i.total ?? 0), 0);
     const collected = d.payments.reduce((s, p) => s + Number(p.amount ?? 0), 0);
     const outstanding = Math.max(0, invoiced - collected);
     const recordedCost = expenses.reduce((s, e) => s + Number(e.amount ?? 0), 0);
-    const estimatedCost = d.projects.reduce((s, p) => s + Number(p.estimated_cost ?? 0), 0);
-    const grossProfit = contracted - Math.max(recordedCost, estimatedCost);
-
+    const grossProfit = portfolio.projectedProfit;
+    const missingCostCount = portfolio.missingCostCount;
     const projectMargins = d.projects
       .map((p) => {
-        const cost = Math.max(
-          Number(p.estimated_cost ?? 0),
-          expenses
-            .filter((e) => e.project_id === p.id)
-            .reduce((s, e) => s + Number(e.amount ?? 0), 0),
-        );
-        const value = Number(p.contract_value ?? 0);
+        const budget = budgets.get(p.id)!;
         return {
+          id: p.id,
           name: p.name,
           code: p.project_code,
-          value,
-          cost,
-          margin: value > 0 ? Math.round(((value - cost) / value) * 100) : 0,
+          value: budget.currentContract,
+          cost: budget.forecastCost,
+          margin: budget.marginPercent,
+          missingCosts: budget.missingCostCount,
         };
       })
       .sort((a, b) => b.value - a.value);
@@ -282,6 +284,7 @@ function ReportsPage() {
       collected,
       outstanding,
       grossProfit,
+      missingCostCount,
       recordedCost,
       projectMargins,
     };
@@ -309,8 +312,14 @@ function ReportsPage() {
         ...report.byRelationship.map(([k, v]) => [k, v.count, v.value]),
       ],
       projects: [
-        ["Project", "Code", "Contract value", "Cost", "Margin %"],
-        ...report.projectMargins.map((p) => [p.name, p.code, p.value, p.cost, p.margin]),
+        ["Project", "Code", "Contract value", "Forecast cost", "Margin %"],
+        ...report.projectMargins.map((p) => [
+          p.name,
+          p.code,
+          p.value,
+          p.cost ?? "Cost review needed",
+          p.margin ?? "Unavailable",
+        ]),
         [],
         [
           "Project material plan",
@@ -339,8 +348,8 @@ function ReportsPage() {
         ["Invoiced", report.invoiced],
         ["Collected", report.collected],
         ["Outstanding", report.outstanding],
-        ["Recorded expenses", report.recordedCost],
-        ["Projected gross profit", report.grossProfit],
+        ["Recorded expenses (selected range)", report.recordedCost],
+        ["Projected gross profit (lifetime)", report.grossProfit ?? "Cost review needed"],
         [],
         ["Expense category", "Entries", "Amount"],
         ...report.expenseByCategory.map(([k, v]) => [k, v.count, v.value]),
@@ -520,14 +529,19 @@ function ReportsPage() {
             </OsCard>
             <OsCard>
               <OsSectionTitle>Project profitability</OsSectionTitle>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Lifetime totals include approved contract and cost changes. Profit requires a
+                recorded cost for every approved change.
+              </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                       <th className="pb-2">Project</th>
                       <th className="pb-2 text-right">Contract</th>
-                      <th className="pb-2 text-right">Cost</th>
+                      <th className="pb-2 text-right">Forecast cost</th>
                       <th className="pb-2 text-right">Margin</th>
+                      <th className="pb-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -535,8 +549,21 @@ function ReportsPage() {
                       <tr key={p.code} className="border-t border-[var(--os-border)]">
                         <td className="py-2 pr-3 text-foreground">{p.name}</td>
                         <td className="py-2 text-right text-muted-foreground">{money(p.value)}</td>
-                        <td className="py-2 text-right text-muted-foreground">{money(p.cost)}</td>
-                        <td className="py-2 text-right text-accent">{p.margin}%</td>
+                        <td className="py-2 text-right text-muted-foreground">
+                          {p.cost === null ? "Cost review needed" : money(p.cost)}
+                        </td>
+                        <td className="py-2 text-right text-accent">
+                          {p.margin === null ? "Unavailable" : `${p.margin}%`}
+                        </td>
+                        <td className="py-2 pl-3">
+                          <OsActionLink
+                            to="/os/projects/$id"
+                            params={{ id: p.id }}
+                            search={{ view: "changes" }}
+                          >
+                            Review changes
+                          </OsActionLink>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -552,10 +579,22 @@ function ReportsPage() {
             <OsMetric label="Invoiced" value={money(report.invoiced)} />
             <OsMetric label="Collected" value={money(report.collected)} accent />
             <OsMetric label="Outstanding" value={money(report.outstanding)} />
-            <OsMetric label="Recorded expenses" value={money(report.recordedCost)} />
-            <OsMetric label="Projected gross profit" value={money(report.grossProfit)} />
+            <OsMetric label="Expenses in selected range" value={money(report.recordedCost)} />
+            <OsMetric
+              label="Projected gross profit"
+              value={report.grossProfit === null ? "Cost review needed" : money(report.grossProfit)}
+              hint={
+                report.missingCostCount
+                  ? `${report.missingCostCount} change-order costs not recorded`
+                  : "Lifetime project totals, including approved changes"
+              }
+            />
           </div>
           <OsCard>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Contracts and projected profit use lifetime project totals. Recorded expenses and this
+              breakdown use the selected date range.
+            </p>
             <OsSectionTitle>Expenses by category</OsSectionTitle>
             <BreakdownList
               rows={report.expenseByCategory.map(([k, v]) => ({

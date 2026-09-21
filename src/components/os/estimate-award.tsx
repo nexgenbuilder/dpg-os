@@ -58,6 +58,7 @@ export function EstimateAward({
       "os-project",
       "os-command-center",
       "os-reports",
+      "os-financials",
       "os-opportunity",
     ])
       void client.invalidateQueries({ queryKey: [key] });

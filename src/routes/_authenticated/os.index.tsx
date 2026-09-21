@@ -1,3 +1,4 @@
+import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -43,33 +44,46 @@ function useCommandCenter() {
   return useQuery({
     queryKey: ["os-command-center"],
     queryFn: async () => {
-      const [opps, projects, invoices, payments, tasks, summaries, activities] = await Promise.all([
-        supabase
-          .from("opportunities")
-          .select("id, name, stage, estimated_value, proposal_sent_at, lead_source, won_at"),
-        supabase
-          .from("projects")
-          .select("id, name, project_code, status, progress, contract_value, current_phase"),
-        supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
-        supabase.from("payments").select("amount, payment_date"),
-        supabase
-          .from("tasks")
-          .select("id, title, status, due_at, priority")
-          .in("status", ["OPEN", "IN_PROGRESS"])
-          .order("due_at", { ascending: true }),
-        supabase
-          .from("ai_summaries")
-          .select("summary, related_type")
-          .order("created_at", { ascending: false })
-          .limit(4),
-        supabase
-          .from("activities")
-          .select("title, body, created_at")
-          .order("created_at", { ascending: false })
-          .limit(6),
-      ]);
+      const [opps, projects, invoices, payments, tasks, summaries, activities, changeOrders] =
+        await Promise.all([
+          supabase
+            .from("opportunities")
+            .select("id, name, stage, estimated_value, proposal_sent_at, lead_source, won_at"),
+          supabase
+            .from("projects")
+            .select(
+              "id, name, project_code, status, progress, contract_value, estimated_cost, current_phase",
+            ),
+          supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
+          supabase.from("payments").select("amount, payment_date"),
+          supabase
+            .from("tasks")
+            .select("id, title, status, due_at, priority")
+            .in("status", ["OPEN", "IN_PROGRESS"])
+            .order("due_at", { ascending: true }),
+          supabase
+            .from("ai_summaries")
+            .select("summary, related_type")
+            .order("created_at", { ascending: false })
+            .limit(4),
+          supabase
+            .from("activities")
+            .select("title, body, created_at")
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
+        ]);
 
-      for (const result of [opps, projects, invoices, payments, tasks, summaries, activities]) {
+      for (const result of [
+        opps,
+        projects,
+        invoices,
+        payments,
+        tasks,
+        summaries,
+        activities,
+        changeOrders,
+      ]) {
         if (result.error) throw result.error;
       }
 
@@ -96,7 +110,11 @@ function useCommandCenter() {
       const activeProjects = projectRows.filter(
         (p) => !["COMPLETE", "CANCELLED"].includes(p.status),
       );
-      const projectedRevenue = activeProjects.reduce((sum, p) => sum + Number(p.contract_value), 0);
+      const projectedRevenue = calcProjectPortfolio(
+        activeProjects,
+        changeOrders.data ?? [],
+        [],
+      ).contracted;
 
       const invoiceRows = invoices.data ?? [];
       const collected = (payments.data ?? []).reduce((sum, p) => sum + Number(p.amount), 0);

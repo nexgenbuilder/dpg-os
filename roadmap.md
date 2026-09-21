@@ -46,5 +46,6 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Draft source: remove standalone Inventory screens, stock metrics/reports and warehouse calculator; preserve old bookmarks and historical records.
 - [x] Draft source: accepted-estimate award, immutable original budget and project material plan; explicit material actions, per-project values and completion/reopen controls.
 - [x] Draft source: review and reconcile an existing project's materials before attaching its accepted budget; preserve earlier progress, rates and notes in history.
-- [ ] Apply migrations 0005 then 0006 and verify the authenticated desktop/mobile workflow with realistic data, multiple sessions and role accounts.
-- [ ] Continue change-order cost/budget management, labor/subcontractor actuals, and document/contract workflows.
+- [ ] Apply migrations 0005, 0006 and 0007 and verify the authenticated desktop/mobile workflow with realistic data, multiple sessions and role accounts.
+- [x] Draft source: change-order drafts, customer-approval review, signed price/cost adjustments, immutable history and consistent current-budget totals. See [Change-order checkpoint](docs/project-change-orders-checkpoint.md).
+- [ ] Continue labor/subcontractor actuals, detailed change-order cost/material lines, and document/contract workflows.

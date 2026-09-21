@@ -13,6 +13,7 @@ export type ReconciliationPreview = {
   materials: ProjectMaterial[];
   lines: ReconciliationLine[];
   review_token: string;
+  approved_changes: Tables<"change_orders">[];
 };
 export type MaterialDecision = {
   material_id: string;

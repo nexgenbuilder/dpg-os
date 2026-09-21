@@ -1,5 +1,8 @@
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
+import { ProjectChangeOrders } from "@/components/os/project-change-orders";
+import { calcProjectBudget } from "@/lib/estimating/calc";
+import { budgetMoney } from "@/lib/change-orders";
 import { ProjectStatusButton } from "@/components/os/project-status";
 import { materialProgress } from "@/lib/project-materials";
 import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
@@ -35,6 +38,7 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
         "overview",
         "scope",
         "materials",
+        "changes",
         "financials",
         "tasks",
         "timeline",
@@ -164,17 +168,18 @@ function ProjectDetail() {
   const p = data?.record;
   if (!p) return <OsEmpty message="Project not found." />;
 
-  const approvedCo = (data?.changeOrders ?? [])
-    .filter((c) => c.status === "APPROVED")
-    .reduce((s, c) => s + Number(c.amount ?? 0), 0);
-  const currentContract = Number(p.contract_value ?? 0) + approvedCo;
   const invoiced = (data?.invoices ?? [])
     .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
     .reduce((s, i) => s + Number(i.total ?? 0), 0);
   const collected = (data?.payments ?? []).reduce((s, x) => s + Number(x.amount ?? 0), 0);
   const actualCost = (data?.expenses ?? []).reduce((s, x) => s + Number(x.amount ?? 0), 0);
-  const projectedProfit = currentContract - Math.max(Number(p.estimated_cost ?? 0), actualCost);
-  const margin = currentContract > 0 ? Math.round((projectedProfit / currentContract) * 100) : 0;
+  const currentBudget = calcProjectBudget(p, data?.changeOrders ?? [], actualCost);
+  const {
+    currentContract,
+    approvedContractChange: approvedCo,
+    projectedProfit,
+    marginPercent: margin,
+  } = currentBudget;
   const openTasks = (data?.tasks ?? []).filter((t) => t.status !== "COMPLETED");
   const nextMilestone = (data?.milestones ?? []).find((m) => !m.completed_at);
 
@@ -247,9 +252,13 @@ function ProjectDetail() {
             Projected gross profit
           </p>
           <p className="display mt-2 text-2xl leading-none text-foreground">
-            {money(projectedProfit)}
+            {projectedProfit === null ? "Cost review needed" : money(projectedProfit)}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{margin}% margin</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {margin === null
+              ? `${currentBudget.missingCostCount} change-order costs not recorded`
+              : `${margin}% margin`}
+          </p>
         </OsCard>
       </div>
 
@@ -258,6 +267,7 @@ function ProjectDetail() {
           { id: "overview", label: "Overview" },
           { id: "scope", label: "Scope" },
           { id: "materials", label: "Materials" },
+          { id: "changes", label: "Change orders" },
           { id: "financials", label: "Financials" },
           { id: "tasks", label: "Tasks" },
           { id: "timeline", label: "Timeline" },
@@ -384,6 +394,31 @@ function ProjectDetail() {
       {tab === "financials" ? (
         <div className="space-y-4">
           {data?.budget ? <ProjectBudget budget={data.budget} /> : null}
+          <OsCard>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Current project budget</h2>
+              <OsActionButton action="open" onClick={() => setTab("changes")}>
+                Manage change orders
+              </OsActionButton>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OsField
+                label="Current contract, including approved changes"
+                value={budgetMoney(currentBudget.currentContract)}
+              />
+              <OsField
+                label={currentBudget.missingCostCount ? "Known cost budget" : "Current cost budget"}
+                value={budgetMoney(currentBudget.knownCostBudget)}
+              />
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {budgetMoney(Number(p.estimated_cost))} original cost +{" "}
+              {budgetMoney(currentBudget.approvedKnownCostChange)} recorded approved cost changes.{" "}
+              {currentBudget.missingCostCount
+                ? `${currentBudget.missingCostCount} earlier changes still need their costs recorded.`
+                : "Draft and sent requests do not change these totals."}
+            </p>
+          </OsCard>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <OsCard className="p-4">
               <OsField label="Original contract" value={money(Number(p.contract_value ?? 0))} />
@@ -449,6 +484,10 @@ function ProjectDetail() {
             ) : null}
           </OsCard>
         </div>
+      ) : null}
+
+      {tab === "changes" ? (
+        <ProjectChangeOrders project={p} rows={data?.changeOrders ?? []} />
       ) : null}
 
       {tab === "tasks" ? (

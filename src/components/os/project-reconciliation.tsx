@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { calcProjectBudget } from "@/lib/estimating/calc";
 import {
   canMatchMaterial,
   currentReconciliationMaterials,
@@ -83,6 +84,15 @@ function ReconciliationReview({
   onConnected: (id: string) => Promise<void>;
 }) {
   const current = currentReconciliationMaterials(preview);
+  const currentBudget = calcProjectBudget(preview.project, preview.approved_changes);
+  const connectedBudget = calcProjectBudget(
+    {
+      ...preview.project,
+      contract_value: preview.version.selling_price,
+      estimated_cost: preview.version.projected_cost,
+    },
+    preview.approved_changes,
+  );
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reviewing, setReviewing] = useState(current.length === 0);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -215,8 +225,35 @@ function ReconciliationReview({
                 <td>{dollars(preview.project.estimated_cost)}</td>
                 <td>{dollars(preview.version.projected_cost)}</td>
               </tr>
+              {preview.approved_changes.length ? (
+                <>
+                  <tr>
+                    <td>Current contract, with approved changes</td>
+                    <td>{dollars(currentBudget.currentContract)}</td>
+                    <td>{dollars(connectedBudget.currentContract)}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      {currentBudget.missingCostCount
+                        ? "Known cost budget, with approved changes"
+                        : "Current cost budget, with approved changes"}
+                    </td>
+                    <td>{dollars(currentBudget.knownCostBudget)}</td>
+                    <td>{dollars(connectedBudget.knownCostBudget)}</td>
+                  </tr>
+                </>
+              ) : null}
             </OsTable>
           </OsCard>
+          {preview.approved_changes.length ? (
+            <p className="text-xs text-muted-foreground">
+              Already approved change orders remain separate from the accepted budget and are
+              included in current totals.{" "}
+              {currentBudget.missingCostCount
+                ? `${currentBudget.missingCostCount} earlier change costs are still unknown; cost totals include only recorded amounts.`
+                : ""}
+            </p>
+          ) : null}
           <div className="space-y-2">
             <h4 className="font-semibold">Current material values</h4>
             <OsCard className="overflow-hidden p-0">

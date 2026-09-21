@@ -1,4 +1,5 @@
-import { OsActions, OsActionLink } from "@/components/os/os-actions";
+import { calcProjectBudget } from "@/lib/estimating/calc";
+import { OsActions, OsActionLink, OsActionButton } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -36,15 +37,16 @@ export function useProjects() {
           )
           .order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name"),
-        supabase.from("change_orders").select("project_id, amount, status"),
+        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
         supabase.from("invoices").select("project_id, total, status"),
         supabase.from("payments").select("project_id, amount"),
       ]);
+      for (const result of [projects, profiles, changeOrders, invoices, payments]) {
+        if (result.error) throw result.error;
+      }
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       return (projects.data ?? []).map((p) => {
-        const co = (changeOrders.data ?? [])
-          .filter((c) => c.project_id === p.id && c.status === "APPROVED")
-          .reduce((s, c) => s + Number(c.amount ?? 0), 0);
+        const budget = calcProjectBudget(p, changeOrders.data ?? []);
         const invoiced = (invoices.data ?? [])
           .filter((i) => i.project_id === p.id && i.status !== "VOID" && i.status !== "DRAFT")
           .reduce((s, i) => s + Number(i.total ?? 0), 0);
@@ -53,8 +55,8 @@ export function useProjects() {
           .reduce((s, x) => s + Number(x.amount ?? 0), 0);
         return {
           ...p,
-          changeOrders: co,
-          currentContract: Number(p.contract_value ?? 0) + co,
+          changeOrders: budget.approvedContractChange,
+          currentContract: budget.currentContract,
           invoiced,
           collected,
           outstanding: invoiced - collected,
@@ -75,7 +77,7 @@ export function statusTone(status: string) {
 
 function ProjectsPage() {
   const { data: session } = useOsSession();
-  const { data: projects = [], isLoading } = useProjects();
+  const { data: projects = [], isLoading, error, refetch } = useProjects();
   const [view, setView] = useState("all");
 
   const filters: Record<string, (p: (typeof projects)[number]) => boolean> = {
@@ -132,8 +134,18 @@ function ProjectsPage() {
         onChange={setView}
       />
 
+      {error ? (
+        <OsCard>
+          <p role="alert">Could not load project budgets. {error.message}</p>
+          <OsActionButton action="open" onClick={() => void refetch()}>
+            Retry projects
+          </OsActionButton>
+        </OsCard>
+      ) : null}
       {isLoading ? <OsEmpty message="Loading projects…" /> : null}
-      {!isLoading && visible.length === 0 ? <OsEmpty message="No projects in this view." /> : null}
+      {!isLoading && !error && visible.length === 0 ? (
+        <OsEmpty message="No projects in this view." />
+      ) : null}
 
       <div className="grid gap-3 lg:grid-cols-2">
         {visible.map((p) => (
@@ -208,6 +220,13 @@ function ProjectsPage() {
                     search={{ view: "materials" }}
                   >
                     Manage materials
+                  </OsActionLink>
+                  <OsActionLink
+                    to="/os/projects/$id"
+                    params={{ id: p.id }}
+                    search={{ view: "changes" }}
+                  >
+                    Change orders
                   </OsActionLink>
                   <OsEditRecordButton table="projects" id={p.id} label="Edit" />
                 </OsActions>

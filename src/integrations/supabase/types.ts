@@ -716,8 +716,53 @@ export type Database = {
         }
         Relationships: []
       }
+      change_order_events: {
+        Row: {
+          id: string
+          change_order_id: string
+          project_id: string
+          action: string
+          previous_record: Json | null
+          record: Json
+          actor_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          change_order_id: string
+          project_id: string
+          action: string
+          previous_record?: Json | null
+          record: Json
+          actor_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          change_order_id?: string
+          project_id?: string
+          action?: string
+          previous_record?: Json | null
+          record?: Json
+          actor_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       change_orders: {
         Row: {
+          cost_impact: number | null
+          cost_notes: string
+          is_legacy: boolean
+          revision: number
+          updated_at: string
+          approved_on: string | null
+          approved_by: string | null
+          approval_reference: string | null
+          approval_review_token: string | null
+          cost_recorded_by: string | null
+          cost_recorded_at: string | null
+          adjusts_change_order_id: string | null
           amount: number
           approved_at: string | null
           code: string
@@ -729,6 +774,18 @@ export type Database = {
           status: string
         }
         Insert: {
+          cost_impact?: number | null
+          cost_notes?: string
+          is_legacy?: boolean
+          revision?: number
+          updated_at?: string
+          approved_on?: string | null
+          approved_by?: string | null
+          approval_reference?: string | null
+          approval_review_token?: string | null
+          cost_recorded_by?: string | null
+          cost_recorded_at?: string | null
+          adjusts_change_order_id?: string | null
           amount?: number
           approved_at?: string | null
           code: string
@@ -740,6 +797,18 @@ export type Database = {
           status?: string
         }
         Update: {
+          cost_impact?: number | null
+          cost_notes?: string
+          is_legacy?: boolean
+          revision?: number
+          updated_at?: string
+          approved_on?: string | null
+          approved_by?: string | null
+          approval_reference?: string | null
+          approval_review_token?: string | null
+          cost_recorded_by?: string | null
+          cost_recorded_at?: string | null
+          adjusts_change_order_id?: string | null
           amount?: number
           approved_at?: string | null
           code?: string
@@ -3818,6 +3887,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_manage_change_orders: { Args: Record<PropertyKey, never>; Returns: boolean }
+      save_project_change_order: {
+        Args: { _id: string; _project_id: string; _expected_revision: number | null; _description: string; _amount: number; _cost_impact: number; _cost_notes?: string; _adjusts_id?: string | null }
+        Returns: string
+      }
+      preview_change_order_approval: { Args: { _id: string }; Returns: Json }
+      transition_project_change_order: {
+        Args: { _id: string; _expected_revision: number; _status: string; _review_token?: string; _approval_reference?: string; _approved_on?: string }
+        Returns: string
+      }
+      record_earlier_change_order_cost: {
+        Args: { _id: string; _expected_revision: number; _cost_impact: number; _cost_notes: string }
+        Returns: string
+      }
       preview_project_reconciliation: {
         Args: { _version_id: string; _project_id: string }
         Returns: Json

@@ -1,3 +1,4 @@
+import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -48,7 +49,7 @@ function FinancialsPage() {
         supabase
           .from("projects")
           .select("id, project_code, name, contract_value, estimated_cost, status"),
-        supabase.from("change_orders").select("project_id, amount, status"),
+        supabase.from("change_orders").select("project_id, amount, cost_impact, status"),
         supabase.from("invoices").select("*").order("issue_date", { ascending: false }),
         supabase.from("payments").select("*").order("payment_date", { ascending: false }),
         supabase.from("expenses").select("*").order("expense_date", { ascending: false }),
@@ -81,26 +82,19 @@ function FinancialsPage() {
     );
   if (isLoading) return <OsEmpty message="Loading financials…" />;
 
-  const approvedCo = (pid: string) =>
-    (data?.changeOrders ?? [])
-      .filter((c) => c.project_id === pid && c.status === "APPROVED")
-      .reduce((s, c) => s + Number(c.amount ?? 0), 0);
-
-  const contracted = (data?.projects ?? []).reduce(
-    (s, p) => s + Number(p.contract_value ?? 0) + approvedCo(p.id),
-    0,
+  const portfolio = calcProjectPortfolio(
+    data?.projects ?? [],
+    data?.changeOrders ?? [],
+    data?.expenses ?? [],
   );
+  const contracted = portfolio.contracted;
   const invoiced = (data?.invoices ?? [])
     .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
     .reduce((s, i) => s + Number(i.total ?? 0), 0);
   const collected = (data?.payments ?? []).reduce((s, p) => s + Number(p.amount ?? 0), 0);
   const outstanding = invoiced - collected;
-  const expenseTotal = (data?.expenses ?? []).reduce((s, e) => s + Number(e.amount ?? 0), 0);
-  const estimatedCost = (data?.projects ?? []).reduce(
-    (s, p) => s + Number(p.estimated_cost ?? 0),
-    0,
-  );
-  const projectedProfit = contracted - Math.max(estimatedCost, expenseTotal);
+  const expenseTotal = portfolio.recordedCost;
+  const projectedProfit = portfolio.projectedProfit;
 
   const byCategory = Object.entries(
     (data?.expenses ?? []).reduce<Record<string, number>>((acc, e) => {
@@ -130,7 +124,15 @@ function FinancialsPage() {
           hint={`${overdue.length} overdue`}
         />
         <OsMetric label="Costs recorded" value={money(expenseTotal)} />
-        <OsMetric label="Projected gross profit" value={money(projectedProfit)} />
+        <OsMetric
+          label="Projected gross profit"
+          value={projectedProfit === null ? "Cost review needed" : money(projectedProfit)}
+          hint={
+            portfolio.missingCostCount
+              ? `${portfolio.missingCostCount} change-order costs not recorded`
+              : "Includes approved changes"
+          }
+        />
       </div>
 
       <OsTabs
@@ -304,6 +306,7 @@ function FinancialsPage() {
             head={[
               "Project",
               "Contract",
+              "Current cost budget",
               "Collected",
               "Cost to date",
               "Projected profit",
@@ -312,15 +315,14 @@ function FinancialsPage() {
             ]}
           >
             {(data?.projects ?? []).map((p) => {
-              const contract = Number(p.contract_value ?? 0) + approvedCo(p.id);
+              const summary = portfolio.rows.find((r) => r.projectId === p.id)!;
+              const contract = summary.currentContract;
               const paid = (data?.payments ?? [])
                 .filter((x) => x.project_id === p.id)
                 .reduce((s, x) => s + Number(x.amount ?? 0), 0);
-              const cost = (data?.expenses ?? [])
-                .filter((x) => x.project_id === p.id)
-                .reduce((s, x) => s + Number(x.amount ?? 0), 0);
-              const profit = contract - Math.max(Number(p.estimated_cost ?? 0), cost);
-              const marginPct = contract > 0 ? Math.round((profit / contract) * 100) : 0;
+              const cost = summary.recordedCost;
+              const profit = summary.projectedProfit;
+              const marginPct = summary.marginPercent;
               return (
                 <tr key={p.id} className="border-b border-[var(--os-border)] last:border-0">
                   <td className="px-4 py-3">
@@ -334,17 +336,28 @@ function FinancialsPage() {
                     <p className="text-xs text-muted-foreground">{p.project_code}</p>
                   </td>
                   <td className="px-4 py-3 text-right text-foreground">{money(contract)}</td>
+                  <td className="px-4 py-3 text-right text-muted-foreground">
+                    {summary.currentCostBudget === null
+                      ? "Cost review needed"
+                      : money(summary.currentCostBudget)}
+                  </td>
                   <td className="px-4 py-3 text-right text-muted-foreground">{money(paid)}</td>
                   <td className="px-4 py-3 text-right text-muted-foreground">{money(cost)}</td>
-                  <td className="px-4 py-3 text-right text-foreground">{money(profit)}</td>
+                  <td className="px-4 py-3 text-right text-foreground">
+                    {profit === null ? "Cost review needed" : money(profit)}
+                  </td>
                   <td
-                    className={`px-4 py-3 text-right ${marginPct < 20 ? "text-accent" : "text-muted-foreground"}`}
+                    className={`px-4 py-3 text-right ${marginPct !== null && marginPct < 20 ? "text-accent" : "text-muted-foreground"}`}
                   >
-                    {marginPct}%
+                    {marginPct === null ? "Unavailable" : `${marginPct}%`}
                   </td>
                   <td>
-                    <OsActionLink to="/os/projects/$id" params={{ id: p.id }}>
-                      Open project
+                    <OsActionLink
+                      to="/os/projects/$id"
+                      params={{ id: p.id }}
+                      search={{ view: "changes" }}
+                    >
+                      Review change orders
                     </OsActionLink>
                   </td>
                 </tr>
@@ -352,8 +365,9 @@ function FinancialsPage() {
             })}
           </OsTable>
           <p className="px-4 py-4 text-xs text-muted-foreground">
-            Margin uses the higher of estimated cost and recorded costs, so it never overstates
-            profit.
+            Projected profit uses the higher of each project’s current cost budget and recorded
+            expenses. Approved changes are included. Profit is unavailable while an approved change
+            has no recorded cost.
           </p>
         </OsCard>
       ) : null}

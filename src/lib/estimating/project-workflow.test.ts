@@ -14,7 +14,8 @@ let estimate: string,
   scope: string,
   line: string,
   legacyProject: string,
-  stock: string;
+  stock: string,
+  legacyChange: string;
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 async function id(sql: string, values: unknown[] = []) {
   return (await db.query<{ id: string }>(sql, values)).rows[0]!.id;
@@ -77,6 +78,12 @@ beforeAll(async () => {
       projects.indexOf("CREATE TABLE public.project_scopes"),
     ),
   );
+  await db.exec(
+    projects.slice(
+      projects.indexOf("CREATE TABLE public.change_orders"),
+      projects.indexOf("CREATE TABLE public.project_milestones"),
+    ),
+  );
   const inventory = read(
     "supabase/migrations/20260917032124_9f23ebf1-8457-4d47-af44-6dff2f8f426c.sql",
   );
@@ -108,6 +115,11 @@ beforeAll(async () => {
   );
   await db.exec(read("drizzle/migrations/0005_project_materials_and_award.sql"));
   await db.exec(read("drizzle/migrations/0006_existing_project_reconciliation.sql"));
+  legacyChange = await id(
+    "INSERT INTO change_orders(project_id,code,description,amount,status) VALUES ($1,'CO-EARLIER','Earlier scope change',200,'APPROVED') RETURNING id",
+    [legacyProject],
+  );
+  await db.exec(read("drizzle/migrations/0007_project_change_orders.sql"));
 }, 30000);
 beforeEach(async () => {
   await db.exec("BEGIN");
@@ -751,5 +763,330 @@ describe("existing project material reconciliation", () => {
     ).toHaveLength(0);
     expect((await previewReconciliation()).project.contract_value).toBe(999);
     expect((await previewReconciliation()).materials).toEqual(preview.materials);
+  });
+});
+
+async function saveChange(
+  project = legacyProject,
+  amount = 100,
+  cost = 60,
+  adjusts: string | null = null,
+) {
+  const changeId = await id("SELECT gen_random_uuid() AS id");
+  return id(
+    "SELECT save_project_change_order($1,$2,NULL,'Added patio work',$3,$4,'Supplier quote',$5) AS id",
+    [changeId, project, amount, cost, adjusts],
+  );
+}
+async function changePreview(changeId: string) {
+  return (
+    await db.query<{
+      review: {
+        review_token: string;
+        change_order: { revision: number };
+        project: { contract_value: number };
+      };
+    }>("SELECT preview_change_order_approval($1) AS review", [changeId])
+  ).rows[0]!.review;
+}
+async function approveChange(changeId: string, preview: Awaited<ReturnType<typeof changePreview>>) {
+  return id(
+    "SELECT transition_project_change_order($1,$2,'APPROVED',$3,'Client email reference 001','2025-01-01') AS id",
+    [changeId, preview.change_order.revision, preview.review_token],
+  );
+}
+
+describe("project change-order budget workflow", () => {
+  it("invalidates an existing-project connection review when another change is approved", async () => {
+    const { preview, decisions } = await prepareExisting();
+    const change = await saveChange();
+    await approveChange(change, await changePreview(change));
+    await expect(connectExisting(preview, decisions)).rejects.toMatchObject({ code: "40001" });
+  });
+  it("prevents a replacement baseline from making approved credits exceed the contract", async () => {
+    await db.query("UPDATE projects SET contract_value=1000 WHERE id=$1", [legacyProject]);
+    const credit = await saveChange(legacyProject, -500, 0);
+    await approveChange(credit, await changePreview(credit));
+    await expect(
+      db.query("UPDATE projects SET contract_value=100 WHERE id=$1", [legacyProject]),
+    ).rejects.toThrow(/new baseline/);
+  });
+  it("preserves earlier approvals and leaves their missing cost unknown", async () => {
+    const old = (
+      await db.query<{
+        amount: string;
+        cost_impact: string | null;
+        status: string;
+        is_legacy: boolean;
+      }>("SELECT * FROM change_orders WHERE id=$1", [legacyChange])
+    ).rows[0]!;
+    expect(old).toMatchObject({ cost_impact: null, status: "APPROVED", is_legacy: true });
+    expect(Number(old.amount)).toBe(200);
+    const event = (
+      await db.query<{ record: Record<string, unknown> }>(
+        "SELECT record FROM change_order_events WHERE change_order_id=$1",
+        [legacyChange],
+      )
+    ).rows[0]!;
+    expect(event.record).not.toHaveProperty("cost_impact");
+    expect(event.record["amount"]).toBe(200);
+  });
+  it("starts in draft, preserves exact retries and records a reviewed approval without rewriting the baseline", async () => {
+    await accept();
+    const project = await award();
+    await db.exec("SET ROLE authenticated");
+    const change = await saveChange(project, 400, 250);
+    expect(
+      await id(
+        "SELECT save_project_change_order($1,$2,NULL,'Added patio work',400,250,'Supplier quote',NULL) AS id",
+        [change, project],
+      ),
+    ).toBe(change);
+    expect(
+      (await db.query<{ status: string }>("SELECT status FROM change_orders WHERE id=$1", [change]))
+        .rows[0]!.status,
+    ).toBe("DRAFT");
+    const preview = await changePreview(change);
+    expect(await approveChange(change, preview)).toBe(change);
+    expect(await approveChange(change, preview)).toBe(change);
+    const budget = (
+      await db.query<{ contract_value: string; estimated_cost: string }>(
+        "SELECT contract_value,estimated_cost FROM projects WHERE id=$1",
+        [project],
+      )
+    ).rows[0]!;
+    expect(Number(budget.contract_value)).toBe(2000);
+    expect(Number(budget.estimated_cost)).toBe(1200);
+    const events = (
+      await db.query<{ action: string }>(
+        "SELECT action FROM change_order_events WHERE change_order_id=$1",
+        [change],
+      )
+    ).rows;
+    expect(events.map((e) => e.action)).toEqual(["DRAFT_CREATED", "APPROVED"]);
+  });
+  it("requires approval evidence and forbids future approval dates", async () => {
+    const change = await saveChange();
+    const preview = await changePreview(change);
+    for (const [reference, date] of [
+      ["", "2025-01-01"],
+      ["Customer email", "2999-01-01"],
+    ]) {
+      await db.exec("SAVEPOINT invalid_approval");
+      await expect(
+        db.query("SELECT transition_project_change_order($1,0,'APPROVED',$2,$3,$4)", [
+          change,
+          preview.review_token,
+          reference,
+          date,
+        ]),
+      ).rejects.toThrow(/approval date and reference/);
+      await db.exec("ROLLBACK TO SAVEPOINT invalid_approval");
+    }
+  });
+  it("requires the displayed budget token before approving", async () => {
+    const change = await saveChange();
+    await expect(
+      db.query(
+        "SELECT transition_project_change_order($1,0,'APPROVED','forged','Client','2025-01-01')",
+        [change],
+      ),
+    ).rejects.toMatchObject({ code: "40001" });
+  });
+  it.each(["another approval", "project header", "earlier cost"])(
+    "rejects stale approval after %s changes",
+    async (reason) => {
+      const change = await saveChange();
+      const preview = await changePreview(change);
+      if (reason === "another approval") {
+        const other = await saveChange();
+        await approveChange(other, await changePreview(other));
+      }
+      if (reason === "project header")
+        await db.query("UPDATE projects SET estimated_cost=500 WHERE id=$1", [legacyProject]);
+      if (reason === "earlier cost")
+        await db.query("SELECT record_earlier_change_order_cost($1,0,25,'Earlier quote')", [
+          legacyChange,
+        ]);
+      await expect(approveChange(change, preview)).rejects.toMatchObject({ code: "40001" });
+    },
+  );
+  it("rejects stale draft updates and keeps sent changes read only until returned to draft", async () => {
+    const change = await saveChange();
+    await db.query("SELECT transition_project_change_order($1,0,'SENT')", [change]);
+    await db.exec("SAVEPOINT stale_draft");
+    await expect(
+      db.query("SELECT save_project_change_order($1,$2,0,'Edit',1,1)", [change, legacyProject]),
+    ).rejects.toMatchObject({ code: "40001" });
+    await db.exec("ROLLBACK TO SAVEPOINT stale_draft; SAVEPOINT sent_edit");
+    await expect(
+      db.query("SELECT save_project_change_order($1,$2,1,'Edit',1,1)", [change, legacyProject]),
+    ).rejects.toThrow(/Only drafts/);
+    await db.exec("ROLLBACK TO SAVEPOINT sent_edit");
+    await db.query("SELECT transition_project_change_order($1,1,'DRAFT')", [change]);
+    await db.query("SELECT save_project_change_order($1,$2,2,'Revised scope',150,90)", [
+      change,
+      legacyProject,
+    ]);
+    expect(
+      (
+        await db.query<{ revision: number }>("SELECT revision FROM change_orders WHERE id=$1", [
+          change,
+        ])
+      ).rows[0]!.revision,
+    ).toBe(3);
+  });
+  it.each(["field", "business_development"])(
+    "denies financial changes from %s-only accounts",
+    async (role) => {
+      await db.query("UPDATE user_roles SET role=$1 WHERE user_id=$2", [role, actor]);
+      await db.exec("SET ROLE authenticated");
+      await expect(saveChange()).rejects.toThrow(/permission/);
+    },
+  );
+  it("allows accounting to record an earlier cost once, retaining the signed contract change", async () => {
+    await db.query("UPDATE user_roles SET role='accounting' WHERE user_id=$1", [actor]);
+    await db.exec("SET ROLE authenticated");
+    const call = () =>
+      db.query("SELECT record_earlier_change_order_cost($1,0,75,'Original supplier quote')", [
+        legacyChange,
+      ]);
+    await call();
+    await call();
+    const row = (
+      await db.query<{ amount: string; cost_impact: string; revision: number }>(
+        "SELECT * FROM change_orders WHERE id=$1",
+        [legacyChange],
+      )
+    ).rows[0]!;
+    expect(Number(row.amount)).toBe(200);
+    expect(Number(row.cost_impact)).toBe(75);
+    expect(row.revision).toBe(1);
+    await expect(
+      db.query("SELECT record_earlier_change_order_cost($1,1,80,'Different cost')", [legacyChange]),
+    ).rejects.toThrow(/already recorded/);
+  });
+  it("prevents direct clients from writing or deleting change orders and history", async () => {
+    const change = await saveChange();
+    await db.exec("SET ROLE authenticated");
+    for (const statement of [
+      "UPDATE change_orders SET status='APPROVED' WHERE id=$1",
+      "DELETE FROM change_orders WHERE id=$1",
+      "UPDATE change_order_events SET record='{}' WHERE change_order_id=$1",
+    ]) {
+      await db.exec("SAVEPOINT direct_write");
+      await expect(db.query(statement, [change])).rejects.toThrow(/permission denied/);
+      await db.exec("ROLLBACK TO SAVEPOINT direct_write");
+    }
+  });
+  it("blocks approved edits and deletions even at the database guard", async () => {
+    const change = await saveChange();
+    await approveChange(change, await changePreview(change));
+    for (const statement of [
+      "UPDATE change_orders SET amount=1 WHERE id=$1",
+      "UPDATE change_orders SET status='VOID' WHERE id=$1",
+      "DELETE FROM change_orders WHERE id=$1",
+    ]) {
+      await db.exec("SAVEPOINT approved_guard");
+      await expect(db.query(statement, [change])).rejects.toThrow(/locked|stay in history/);
+      await db.exec("ROLLBACK TO SAVEPOINT approved_guard");
+    }
+  });
+  it("applies a signed adjustment separately from its approved source", async () => {
+    await accept();
+    const project = await award();
+    const first = await saveChange(project, 400, 200);
+    await approveChange(first, await changePreview(first));
+    const credit = await saveChange(project, -100, -50, first);
+    await approveChange(credit, await changePreview(credit));
+    const total = (
+      await db.query<{ amount: string; cost: string }>(
+        "SELECT sum(amount) AS amount,sum(cost_impact) AS cost FROM change_orders WHERE project_id=$1 AND status='APPROVED'",
+        [project],
+      )
+    ).rows[0]!;
+    expect(Number(total.amount)).toBe(300);
+    expect(Number(total.cost)).toBe(150);
+    expect(
+      Number(
+        (
+          await db.query<{ amount: string }>("SELECT amount FROM change_orders WHERE id=$1", [
+            first,
+          ])
+        ).rows[0]!.amount,
+      ),
+    ).toBe(400);
+  });
+  it("rejects cross-project adjustments and moving existing records", async () => {
+    await accept();
+    const project = await award();
+    await db.exec("SAVEPOINT wrong_source");
+    await expect(saveChange(project, 1, 1, legacyChange)).rejects.toThrow(/this project/);
+    await db.exec("ROLLBACK TO SAVEPOINT wrong_source");
+    const change = await saveChange();
+    await expect(
+      db.query("SELECT save_project_change_order($1,$2,0,'Move',1,1)", [change, project]),
+    ).rejects.toThrow(/another project/);
+  });
+  it.each([
+    [-201, 0],
+    [0, -1],
+  ])("rejects credits below the current contract or known cost budget", async (amount, cost) => {
+    const change = await saveChange(legacyProject, amount, cost);
+    await expect(approveChange(change, await changePreview(change))).rejects.toThrow(/below zero/);
+  });
+  it.each(["COMPLETE", "CANCELLED"])("blocks changes to a %s project", async (status) => {
+    const change = await saveChange();
+    const preview = await changePreview(change);
+    await db.query("UPDATE projects SET status=$1 WHERE id=$2", [status, legacyProject]);
+    await db.exec("SAVEPOINT closed_change");
+    await expect(approveChange(change, preview)).rejects.toThrow(/closed/);
+    await db.exec("ROLLBACK TO SAVEPOINT closed_change");
+    await expect(saveChange()).rejects.toThrow(/closed/);
+  });
+  it.each(["NaN", "Infinity", "1.001"])("rejects invalid dollar amounts: %s", async (amount) => {
+    const change = await id("SELECT gen_random_uuid() AS id");
+    await expect(
+      db.query("SELECT save_project_change_order($1,$2,NULL,'Scope',$3,0)", [
+        change,
+        legacyProject,
+        amount,
+      ]),
+    ).rejects.toThrow(/two decimal places/);
+  });
+  it("retains discarded drafts and declined changes without budget impact", async () => {
+    const discarded = await saveChange();
+    await db.query("SELECT transition_project_change_order($1,0,'VOID')", [discarded]);
+    const declined = await saveChange();
+    await db.query("SELECT transition_project_change_order($1,0,'SENT')", [declined]);
+    await db.query("SELECT transition_project_change_order($1,1,'DECLINED')", [declined]);
+    expect(
+      (
+        await db.query(
+          "SELECT * FROM change_orders WHERE id=ANY($1::uuid[]) AND status='APPROVED'",
+          [[discarded, declined]],
+        )
+      ).rows,
+    ).toHaveLength(0);
+    expect(
+      (
+        await db.query("SELECT * FROM change_order_events WHERE change_order_id=ANY($1::uuid[])", [
+          [discarded, declined],
+        ])
+      ).rows,
+    ).toHaveLength(5);
+  });
+  it("rolls back approval when writing the audit trail fails", async () => {
+    const change = await saveChange();
+    const preview = await changePreview(change);
+    await db.exec(
+      "CREATE FUNCTION fail_change_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Audit failure'; END $$; CREATE TRIGGER fail_change_audit BEFORE INSERT ON change_order_events FOR EACH ROW EXECUTE FUNCTION fail_change_audit(); SAVEPOINT approval_failed;",
+    );
+    await expect(approveChange(change, preview)).rejects.toThrow(/Audit failure/);
+    await db.exec("ROLLBACK TO SAVEPOINT approval_failed");
+    expect(
+      (await db.query<{ status: string }>("SELECT status FROM change_orders WHERE id=$1", [change]))
+        .rows[0]!.status,
+    ).toBe("DRAFT");
   });
 });

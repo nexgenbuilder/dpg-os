@@ -1,6 +1,6 @@
 # Project materials and accepted-estimate handoff
 
-September 21, 2026. Source update for review; no production migration, deployment, customer-record update, or merge was performed.
+September 21, 2026. Source update for review; no production migration, deployment, customer-record update, or merge was performed. The subsequent [change-order budget increment](project-change-orders-checkpoint.md) adds migration 0007, includes approved changes in connection reviews, and documents the current validation count.
 
 R asked to remove standalone stock inventory and track material allocation and value by project, from estimate through completion. PR #2 is merged. This work also incorporates the newer Lovable website checkpoint `5098fbd82c6def9a790fa81ca702c220e310692e`: Dave's portrait, reviews/awards, HGTV banner, and related media/CSS updates are preserved.
 
@@ -46,7 +46,7 @@ Matched progress is valued at the accepted estimate's captured unit rate in the 
 
 ## Database release order
 
-Apply additive migrations `drizzle/migrations/0005_project_materials_and_award.sql`, then `drizzle/migrations/0006_existing_project_reconciliation.sql`, through the existing journal-based migration workflow after 0004 and before serving the updated CRM. If 0005 is already applied, apply only 0006. Do not use `drizzle-kit push` against the intentionally empty schema. No prior migration is rewritten and no historical table or column is removed.
+Apply additive migrations `drizzle/migrations/0005_project_materials_and_award.sql`, then `drizzle/migrations/0006_existing_project_reconciliation.sql` and `drizzle/migrations/0007_project_change_orders.sql`, through the existing journal-based migration workflow after 0004 and before serving the updated CRM. Apply only the migrations not yet recorded in the journal, in that order. Do not use `drizzle-kit push` against the intentionally empty schema. No prior migration is rewritten and no historical table or column is removed.
 
 The migration creates `project_original_budgets`, `project_materials`, and `award_estimate_project`. Original budgets are writable only through the checked award transaction. The RPC is SECURITY DEFINER with explicit authenticated-user and estimating/project permission checks; direct client budget inserts have no grant or policy. Project material insert/update uses RLS and database guards. Baseline and captured-rate edits are blocked independently of the UI. The RPC serializes on the estimate, relevant opportunity/property and target project; unique constraints prevent repeat award records.
 
@@ -65,8 +65,8 @@ Backfill preserves historical quantities before adding a NOT VALID check: new wr
 
 ## Remaining work
 
-1. Apply 0005 then 0006 in the normal test environment. Compare each legacy project's quantity/allocation totals to its preserved source records. Confirm old stock links redirect and no warehouse totals appear in current screens.
+1. Apply 0005 → 0006 → 0007 in the normal test environment. Compare each legacy project's quantity/allocation totals to its preserved source records. Confirm old stock links redirect and no warehouse totals appear in current screens.
 2. Walk through accepted estimate → confirm project budget → Manage materials → allocate/use → complete/reopen, using owner/estimator/PM/field and read-only roles. Verify responsive tables and dialogs on desktop and mobile.
 3. Exercise the existing-project review with multiple source rows, kept requirements, unknown earlier prices and archived additions. In a second session change material progress while the review is open; confirm it requests a refresh. Check history links, current totals and report exports after connecting. Review the untouched legacy scope records separately from the accepted Scope view.
-4. Continue the planned change-order cost/budget workflow, labor/subcontractor actuals and document/contract management. These are not implied by the material-value tracking in this update.
+4. Review the implemented change-order cost/budget workflow, then continue labor/subcontractor actuals and document/contract management. These are not implied by the material-value tracking in this update.
 5. Close the existing Sprint 15/16 live acceptance items and continue the individual lead/opportunity workflow simplification.
