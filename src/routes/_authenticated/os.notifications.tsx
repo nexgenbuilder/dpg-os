@@ -6,7 +6,9 @@ import { useOsSession } from "@/lib/os-session";
 import { labelize, OsCard, OsEmpty, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/notifications")({
-  head: () => ({ meta: [{ title: "Notifications — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Notifications — DPG OS" }, { name: "robots", content: "noindex" }],
+  }),
   component: NotificationsPage,
 });
 
@@ -29,7 +31,10 @@ function NotificationsPage() {
 
   const markRead = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.from("notifications").update({ is_read: true }).in("id", ids);
+      const { error } = await supabase
+        .from("notifications")
+        .update({ is_read: true })
+        .in("id", ids);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -45,7 +50,7 @@ function NotificationsPage() {
       <OsPageHeader
         eyebrow="Command Center"
         title="Notifications"
-        subtitle="New leads, task deadlines, material shortages, invoices and payments."
+        subtitle="New leads, task deadlines, project material needs, invoices and payments."
         actions={
           unread.length > 0 ? (
             <button

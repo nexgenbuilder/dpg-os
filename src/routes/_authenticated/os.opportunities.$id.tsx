@@ -1,5 +1,6 @@
+import { OsActionLink } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -39,11 +40,9 @@ const STAGES = [
 
 function OpportunityDetail() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: session } = useOsSession();
   const [tab, setTab] = useState("overview");
-  const [creating, setCreating] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["os-opportunity", id],
@@ -150,69 +149,6 @@ function OpportunityDetail() {
     },
   });
 
-  const createProject = useMutation({
-    mutationFn: async () => {
-      const o = data?.record;
-      if (!o) throw new Error("Opportunity missing");
-      const { data: codes } = await supabase
-        .from("projects")
-        .select("project_code")
-        .order("project_code", { ascending: false })
-        .limit(1);
-      const last = codes?.[0]?.project_code ?? "PR-2600";
-      const next = `PR-${Number(last.replace("PR-", "")) + 1}`;
-      const { data: created, error } = await supabase
-        .from("projects")
-        .insert({
-          project_code: next,
-          name: o.name,
-          opportunity_id: o.id,
-          contact_id: o.contact_id,
-          company_id: o.company_id,
-          relationship_id: o.relationship_id,
-          lead_source: o.lead_source,
-          property_address: o.property_address,
-          city: o.city,
-          contract_value: o.estimated_value,
-          sales_rep_id: o.assigned_to,
-          status: "PRECONSTRUCTION",
-          current_phase: "Preconstruction",
-          description: o.description,
-        })
-        .select("id, project_code")
-        .single();
-      if (error) throw error;
-      const scopes = data?.scopes ?? [];
-      if (scopes.length) {
-        await supabase.from("project_scopes").insert(
-          scopes.map((s, i) => ({
-            project_id: created.id,
-            project_type: s.project_type,
-            label: s.label ?? labelize(s.project_type),
-            value: s.value,
-            notes: s.notes,
-            sort_order: i,
-            fields: {},
-          })),
-        );
-      }
-      await supabase.from("activities").insert({
-        related_type: "project",
-        related_id: created.id,
-        activity_type: "PROJECT_CREATED",
-        title: `Project created from ${o.opportunity_code}`,
-        body: "Scope, value, owner and relationship attribution carried forward automatically.",
-        actor_id: session?.userId ?? null,
-      });
-      return created;
-    },
-    onSuccess: (created) => {
-      void qc.invalidateQueries({ queryKey: ["os-projects"] });
-      void qc.invalidateQueries({ queryKey: ["os-opportunity", id] });
-      void navigate({ to: "/os/projects/$id", params: { id: created.id } });
-    },
-  });
-
   if (isLoading) return <OsEmpty message="Loading opportunity…" />;
   const o = data?.record;
   if (!o) return <OsEmpty message="Opportunity not found." />;
@@ -260,40 +196,22 @@ function OpportunityDetail() {
 
       {o.stage === "WON" ? (
         <OsCard className="mb-5 border-accent/50">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <OsSectionTitle>Won · next step</OsSectionTitle>
-              {data?.project ? (
-                <p className="text-sm text-foreground">
-                  Project{" "}
-                  <Link
-                    to="/os/projects/$id"
-                    params={{ id: data.project.id }}
-                    className="text-accent hover:underline"
-                  >
-                    {data.project.project_code} {data.project.name}
-                  </Link>{" "}
-                  was created from this deal.
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Create the project and every scope, value, owner and relationship carries forward
-                  — nothing is re-entered.
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {data?.project
+                  ? "Continue managing the project created from this deal."
+                  : "Open the accepted estimate and choose Create project budget to carry its scope, rates, and material plan into the job."}
+              </p>
             </div>
-            {!data?.project ? (
-              <button
-                disabled={creating || createProject.isPending}
-                onClick={() => {
-                  setCreating(true);
-                  createProject.mutate();
-                }}
-                className="rounded-sm bg-accent px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-60"
-              >
-                {createProject.isPending ? "Creating…" : "Create project →"}
-              </button>
-            ) : null}
+            {data?.project ? (
+              <OsActionLink to="/os/projects/$id" params={{ id: data.project.id }}>
+                Open project · {data.project.project_code}
+              </OsActionLink>
+            ) : (
+              <OsActionLink to="/os/estimating">Open estimates</OsActionLink>
+            )}
           </div>
         </OsCard>
       ) : null}

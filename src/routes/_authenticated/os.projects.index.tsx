@@ -202,6 +202,13 @@ function ProjectsPage() {
                   <OsActionLink to="/os/projects/$id" params={{ id: p.id }}>
                     Open project
                   </OsActionLink>
+                  <OsActionLink
+                    to="/os/projects/$id"
+                    params={{ id: p.id }}
+                    search={{ view: "materials" }}
+                  >
+                    Manage materials
+                  </OsActionLink>
                   <OsEditRecordButton table="projects" id={p.id} label="Edit" />
                 </OsActions>
               </div>

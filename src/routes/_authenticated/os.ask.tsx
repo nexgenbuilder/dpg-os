@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/os/ask")({
 const READ_EXAMPLES = [
   "What's our current pipeline?",
   "Which proposals need follow-up?",
-  "How much paver inventory is available?",
+  "Which projects have materials still to allocate?",
   "What materials does Smith Residence still need?",
   "How much business has ABC Custom Homes generated?",
   "Which invoices are overdue?",
@@ -42,8 +42,8 @@ function AskDpg() {
           <div className="flex items-start gap-3 rounded-sm bg-[var(--os-surface)] p-4">
             <Bot className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <p className="text-sm text-muted-foreground">
-              The assistant interface is wired to the DPG OS data model. Live answers switch on once the
-              assistant is connected in a later sprint — until then it won't invent results.
+              The assistant interface is wired to the DPG OS data model. Live answers switch on once
+              the assistant is connected in a later sprint — until then it won't invent results.
             </p>
           </div>
 
@@ -69,8 +69,8 @@ function AskDpg() {
           </form>
 
           <p className="mt-3 text-xs text-muted-foreground">
-            Anything that would change company data always shows a confirmation step first, and never
-            works around a person's permissions.
+            Anything that would change company data always shows a confirmation step first, and
+            never works around a person's permissions.
           </p>
         </OsCard>
 

@@ -1,3 +1,4 @@
+import { EstimateAward } from "@/components/os/estimate-award";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -616,6 +617,13 @@ function BidWorkspace() {
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
             {version ? <ProposalLink version={version} /> : null}
+            {version && estimateData?.estimate ? (
+              <EstimateAward
+                version={version}
+                opportunityId={estimateData.estimate.opportunity_id}
+                propertyId={estimateData.estimate.property_id}
+              />
+            ) : null}
             {canWrite && version?.status === "DRAFT" ? (
               <OsButton
                 variant="ghost"

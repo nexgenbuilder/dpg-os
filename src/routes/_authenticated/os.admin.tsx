@@ -27,7 +27,6 @@ const ROLES = Object.keys(ROLE_LABELS) as AppRole[];
 const SETTING_GROUPS: { key: string; label: string }[] = [
   { key: "lead_source", label: "Lead sources" },
   { key: "expense_category", label: "Expense categories" },
-  { key: "inventory_category", label: "Inventory categories" },
   { key: "task_type", label: "Task types" },
   { key: "file_category", label: "File categories" },
 ];

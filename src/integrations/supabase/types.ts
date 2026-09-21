@@ -14,6 +14,111 @@ export type Database = {
   }
   public: {
     Tables: {
+      project_original_budgets: {
+        Row: {
+          id: string
+          project_id: string
+          estimate_id: string
+          version_id: string
+          selling_price: number
+          projected_cost: number
+          snapshot: Json
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          project_id: string
+          estimate_id: string
+          version_id: string
+          selling_price: number
+          projected_cost: number
+          snapshot: Json
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          project_id?: string
+          estimate_id?: string
+          version_id?: string
+          selling_price?: number
+          projected_cost?: number
+          snapshot?: Json
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      project_materials: {
+        Row: {
+          id: string
+          project_id: string
+          source_kind: string
+          source_line_id: string | null
+          material_id: string | null
+          name: string
+          scope_name: string | null
+          unit_code: string
+          responsibility: string
+          quantity_required: number
+          unit_cost: number | null
+          quantity_allocated: number
+          quantity_consumed: number
+          source_snapshot: Json
+          notes: string | null
+          is_archived: boolean
+          revision: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          project_id: string
+          source_kind?: string
+          source_line_id?: string | null
+          material_id?: string | null
+          name: string
+          scope_name?: string | null
+          unit_code: string
+          responsibility?: string
+          quantity_required?: number
+          unit_cost?: number | null
+          quantity_allocated?: number
+          quantity_consumed?: number
+          source_snapshot?: Json
+          notes?: string | null
+          is_archived?: boolean
+          revision?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          project_id?: string
+          source_kind?: string
+          source_line_id?: string | null
+          material_id?: string | null
+          name?: string
+          scope_name?: string | null
+          unit_code?: string
+          responsibility?: string
+          quantity_required?: number
+          unit_cost?: number | null
+          quantity_allocated?: number
+          quantity_consumed?: number
+          source_snapshot?: Json
+          notes?: string | null
+          is_archived?: boolean
+          revision?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       activities: {
         Row: {
           activity_type: string
@@ -3671,6 +3776,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      award_estimate_project: {
+        Args: { _version_id: string; _project_id?: string }
+        Returns: string
+      }
       assert_estimate_editable: {
         Args: { _version_id: string }
         Returns: undefined
