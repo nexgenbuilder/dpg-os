@@ -230,6 +230,7 @@ html[data-site-theme="white"] {
 @keyframes menu-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes menu-item { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes handle-invite { 0%, 100% { transform: translate(-50%, -50%); } 35% { transform: translate(-62%, -50%); } 70% { transform: translate(-38%, -50%); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 .site-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 2rem; background: var(--background); color: var(--foreground); text-align: center; animation: intro-out 2.4s cubic-bezier(.65,0,.35,1) forwards; }
 .theme-logo { position: relative; display: inline-block; aspect-ratio: 3 / 1; }
