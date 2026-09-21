@@ -1,10 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, CircleDollarSign, Play, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CircleDollarSign, Play, Sparkles } from "lucide-react";
 
 import heroImage from "@/assets/dpg-hero.jpg";
-import drivewayImage from "@/assets/service-driveway.jpg";
-import blackhawkImage from "@/assets/project-blackhawk.jpg";
 import visualizerImage from "@/assets/dpg-visualizer.jpg";
 import { BeforeAfter } from "@/components/before-after";
 import { servicePages } from "@/lib/service-pages";
@@ -14,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import {
   PHONE_DISPLAY,
   PHONE_HREF,
-  metrics,
   portfolioFilters,
   principles,
   processSteps,
@@ -24,7 +21,7 @@ import {
 import { DraftingCompass, Phone } from "lucide-react";
 import { HomeIntro } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
-import { AnimatedMetric } from "@/components/site-motion";
+import { HomeProof } from "@/components/home-proof";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -74,16 +71,7 @@ function Index() {
         </div>
       </section>
 
-      <section aria-label="Company achievements" className="border-y border-border bg-secondary">
-        <div className="mx-auto grid max-w-[1500px] grid-cols-2 px-4 sm:px-8 lg:grid-cols-5 lg:px-10">
-          {metrics.map(({ value, label, icon: Icon }, index) => (
-             <div key={label} data-motion data-motion-item className={`metric-item flex min-h-28 items-center gap-3 border-border px-3 py-5 sm:px-5 ${index < 4 ? "border-r" : ""} ${index === 4 ? "col-span-2 border-t lg:col-span-1 lg:border-t-0" : ""}`}>
-              <Icon className="size-6 shrink-0 text-accent" strokeWidth={1.5} />
-               <div><p className="display text-2xl leading-none sm:text-3xl"><AnimatedMetric value={value} /></p><p className="mt-2 text-[9px] uppercase text-muted-foreground sm:text-[10px]">{label}</p></div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <HomeProof />
 
       <section id="services" className="section-shell">
         <SectionHeading eyebrow="Complete outdoor living solutions" title={<>WE DON'T JUST BUILD LANDSCAPES.<br /><span className="text-muted-foreground">WE BUILD OUTDOOR LIVING.</span></>} copy="From driveways and landscaping to pools, patios, outdoor kitchens and more—we design and build outdoor spaces that add value, beauty and a better way of living." />
@@ -157,19 +145,6 @@ function Index() {
             <div className="mt-8 inline-flex h-12 items-center gap-2 border border-foreground/30 px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/70"><Play className="size-4" aria-hidden="true" /> Launching soon</div>
           </div>
         </div>
-      </section>
-
-      <section className="border-y border-border bg-secondary">
-        <div className="mx-auto grid max-w-[1500px] lg:grid-cols-2">
-          <div className="relative min-h-[520px] overflow-hidden"><ManagedImage placementKey="home.story" fallback={drivewayImage} fallbackAlt="Established DPG craftsmanship at a finished Bay Area residence" className="absolute inset-0 h-full w-full object-cover grayscale-[30%]" width={1200} height={912} loading="lazy" /><div className="absolute inset-0 bg-[linear-gradient(0deg,var(--background)_0%,transparent_65%)]" /><div className="absolute bottom-8 left-6 border-l-2 border-accent pl-5"><p className="display text-3xl">THREE DECADES<br />OF BUILDING DIFFERENTLY.</p></div></div>
-          <div className="flex flex-col justify-center p-7 sm:p-12 lg:p-16"><p className="eyebrow">Built on experience</p><h2 className="display mt-4 text-5xl leading-[.9] sm:text-7xl">ROOTED IN THE BAY AREA.<br /><span className="text-muted-foreground">BUILT FOR WHAT'S NEXT.</span></h2><p className="mt-7 max-w-xl text-sm leading-7 text-muted-foreground">DPG Outdoor Living brings design, planning and construction together under one roof. The result is a more thoughtful process and an outdoor environment built around how you want to live.</p><div className="mt-8"><ArrowLink to="/about">The DPG story</ArrowLink></div><p className="mt-8 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Presentation portrait to be replaced with approved founder photography.</p></div>
-        </div>
-      </section>
-
-      <section className="relative min-h-[650px] overflow-hidden">
-        <ManagedImage placementKey="home.testimonial" fallback={blackhawkImage} fallbackAlt="Completed Blackhawk outdoor living project" className="absolute inset-0 h-full w-full object-cover" width={1600} height={1008} loading="lazy" />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,var(--hero-overlay)_55%,transparent_100%)]" />
-        <div className="relative mx-auto flex min-h-[650px] max-w-[1500px] items-center px-5 sm:px-8 lg:px-10"><div className="max-w-2xl"><p className="eyebrow">Built for people. Remembered for the experience.</p><div className="mt-7 flex gap-1 text-accent">{[1,2,3,4,5].map((item) => <Star key={item} className="size-4 fill-current" />)}</div><blockquote className="display mt-7 text-4xl leading-[1.03] sm:text-6xl">“EXCEPTIONAL WORK, FROM THE FIRST CONVERSATION TO THE FINAL WALKTHROUGH.”</blockquote><p className="mt-8 text-xs uppercase text-muted-foreground">Homeowner · Danville, California · Complete Outdoor Living</p></div></div>
       </section>
 
       <section id="financing" className="border-y border-border bg-accent text-accent-foreground">

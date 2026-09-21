@@ -5,6 +5,7 @@
 - [x] Sprint 3: Service landing pages
 - [x] Sprint 4: Portfolio case studies and content depth (Blackhawk, Danville, Lafayette — challenge, design, build, result, blueprint/rendering/construction stage viewer)
 - [x] Sprint 5: Final polish, verification, and handoff readiness
+- [x] Homepage trust proof: founder portrait, client reviews, dated awards timeline, and credentials
 
 Note: DPG University has been removed from scope at client request.
 

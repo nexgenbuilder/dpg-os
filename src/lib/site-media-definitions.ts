@@ -19,6 +19,7 @@ import heroPatios from "@/assets/hero-patios.jpg";
 import heroKitchens from "@/assets/hero-outdoor-kitchens.jpg";
 import heroPergolas from "@/assets/hero-pergolas.jpg";
 import syntheticLawn from "@/assets/service-synthetic-lawn.jpg";
+import daveAwards from "@/assets/dave-garcia-awards.png.asset.json";
 import { servicePages } from "@/lib/service-pages";
 import { caseStudies } from "@/lib/case-studies";
 
@@ -28,9 +29,8 @@ const d = (key: string, page: string, label: string, fallback: string, alt: stri
 
 export const siteMediaDefinitions: SiteMediaDefinition[] = [
   d("home.hero", "Homepage", "Main image", hero, "Modern Bay Area pool and outdoor kitchen at dusk", 1),
-  d("home.visualizer", "Homepage", "Visualizer feature", visualizer, "Landscape blueprint transitioning into a finished outdoor environment", 2),
-  d("home.story", "Homepage", "Company story", driveway, "Established DPG craftsmanship at a Bay Area residence", 3),
-  d("home.testimonial", "Homepage", "Testimonial background", blackhawk, "Completed Blackhawk outdoor living project", 4),
+  d("home.recognition-portrait", "Homepage", "Founder awards portrait", daveAwards.url, "DPG founder Dave Garcia holding four NARI remodeling awards", 2),
+  d("home.visualizer", "Homepage", "Visualizer feature", visualizer, "Landscape blueprint transitioning into a finished outdoor environment", 3),
   d("before-after.before", "Homepage", "Transformation before", before, "Backyard before the DPG transformation", 5),
   d("before-after.after", "Homepage", "Transformation after", after, "Completed backyard transformation", 6),
   d("services.hero", "Services", "Services page main image", pool, "Custom pool and patio", 1),
