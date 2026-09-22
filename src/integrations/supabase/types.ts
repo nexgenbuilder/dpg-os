@@ -14,153 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      project_original_budgets: {
-        Row: {
-          id: string
-          project_id: string
-          estimate_id: string
-          version_id: string
-          selling_price: number
-          projected_cost: number
-          snapshot: Json
-          created_by: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          project_id: string
-          estimate_id: string
-          version_id: string
-          selling_price: number
-          projected_cost: number
-          snapshot: Json
-          created_by?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          project_id?: string
-          estimate_id?: string
-          version_id?: string
-          selling_price?: number
-          projected_cost?: number
-          snapshot?: Json
-          created_by?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      project_material_reconciliations: {
-        Row: {
-          id: string
-          project_id: string
-          budget_id: string
-          version_id: string
-          review_token: string
-          decisions: Json
-          previous_materials: Json
-          notes: string
-          created_by: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          project_id: string
-          budget_id: string
-          version_id: string
-          review_token: string
-          decisions: Json
-          previous_materials: Json
-          notes?: string
-          created_by?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          project_id?: string
-          budget_id?: string
-          version_id?: string
-          review_token?: string
-          decisions?: Json
-          previous_materials?: Json
-          notes?: string
-          created_by?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      project_materials: {
-        Row: {
-          id: string
-          project_id: string
-          source_kind: string
-          reconciled_to_id: string | null
-          source_line_id: string | null
-          material_id: string | null
-          name: string
-          scope_name: string | null
-          unit_code: string
-          responsibility: string
-          quantity_required: number
-          unit_cost: number | null
-          quantity_allocated: number
-          quantity_consumed: number
-          source_snapshot: Json
-          notes: string | null
-          is_archived: boolean
-          revision: number
-          created_by: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          project_id: string
-          source_kind?: string
-          reconciled_to_id?: string | null
-          source_line_id?: string | null
-          material_id?: string | null
-          name: string
-          scope_name?: string | null
-          unit_code: string
-          responsibility?: string
-          quantity_required?: number
-          unit_cost?: number | null
-          quantity_allocated?: number
-          quantity_consumed?: number
-          source_snapshot?: Json
-          notes?: string | null
-          is_archived?: boolean
-          revision?: number
-          created_by?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          project_id?: string
-          source_kind?: string
-          reconciled_to_id?: string | null
-          source_line_id?: string | null
-          material_id?: string | null
-          name?: string
-          scope_name?: string | null
-          unit_code?: string
-          responsibility?: string
-          quantity_required?: number
-          unit_cost?: number | null
-          quantity_allocated?: number
-          quantity_consumed?: number
-          source_snapshot?: Json
-          notes?: string | null
-          is_archived?: boolean
-          revision?: number
-          created_by?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       activities: {
         Row: {
           activity_type: string
@@ -716,53 +569,8 @@ export type Database = {
         }
         Relationships: []
       }
-      change_order_events: {
-        Row: {
-          id: string
-          change_order_id: string
-          project_id: string
-          action: string
-          previous_record: Json | null
-          record: Json
-          actor_id: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          change_order_id: string
-          project_id: string
-          action: string
-          previous_record?: Json | null
-          record: Json
-          actor_id?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          change_order_id?: string
-          project_id?: string
-          action?: string
-          previous_record?: Json | null
-          record?: Json
-          actor_id?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
       change_orders: {
         Row: {
-          cost_impact: number | null
-          cost_notes: string
-          is_legacy: boolean
-          revision: number
-          updated_at: string
-          approved_on: string | null
-          approved_by: string | null
-          approval_reference: string | null
-          approval_review_token: string | null
-          cost_recorded_by: string | null
-          cost_recorded_at: string | null
-          adjusts_change_order_id: string | null
           amount: number
           approved_at: string | null
           code: string
@@ -774,18 +582,6 @@ export type Database = {
           status: string
         }
         Insert: {
-          cost_impact?: number | null
-          cost_notes?: string
-          is_legacy?: boolean
-          revision?: number
-          updated_at?: string
-          approved_on?: string | null
-          approved_by?: string | null
-          approval_reference?: string | null
-          approval_review_token?: string | null
-          cost_recorded_by?: string | null
-          cost_recorded_at?: string | null
-          adjusts_change_order_id?: string | null
           amount?: number
           approved_at?: string | null
           code: string
@@ -797,18 +593,6 @@ export type Database = {
           status?: string
         }
         Update: {
-          cost_impact?: number | null
-          cost_notes?: string
-          is_legacy?: boolean
-          revision?: number
-          updated_at?: string
-          approved_on?: string | null
-          approved_by?: string | null
-          approval_reference?: string | null
-          approval_review_token?: string | null
-          cost_recorded_by?: string | null
-          cost_recorded_at?: string | null
-          adjusts_change_order_id?: string | null
           amount?: number
           approved_at?: string | null
           code?: string
@@ -3887,36 +3671,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_manage_change_orders: { Args: Record<PropertyKey, never>; Returns: boolean }
-      save_project_change_order: {
-        Args: { _id: string; _project_id: string; _expected_revision: number | null; _description: string; _amount: number; _cost_impact: number; _cost_notes?: string; _adjusts_id?: string | null }
-        Returns: string
-      }
-      preview_change_order_approval: { Args: { _id: string }; Returns: Json }
-      transition_project_change_order: {
-        Args: { _id: string; _expected_revision: number; _status: string; _review_token?: string; _approval_reference?: string; _approved_on?: string }
-        Returns: string
-      }
-      record_earlier_change_order_cost: {
-        Args: { _id: string; _expected_revision: number; _cost_impact: number; _cost_notes: string }
-        Returns: string
-      }
-      preview_project_reconciliation: {
-        Args: { _version_id: string; _project_id: string }
-        Returns: Json
-      }
-      reconcile_estimate_project: {
-        Args: { _version_id: string; _project_id: string; _review_token: string; _decisions: Json; _notes?: string }
-        Returns: string
-      }
-      project_material_unit_key: {
-        Args: { _unit: string }
-        Returns: string
-      }
-      award_estimate_project: {
-        Args: { _version_id: string; _project_id?: string }
-        Returns: string
-      }
       assert_estimate_editable: {
         Args: { _version_id: string }
         Returns: undefined
