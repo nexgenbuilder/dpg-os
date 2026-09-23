@@ -309,12 +309,14 @@ function ChangeOrderEditor({
         const result = await supabase.rpc("save_project_change_order", {
           _id: id,
           _project_id: projectId,
-          _expected_revision: row?.revision ?? null,
+          // NULL revision means "create a new draft" in the RPC; the generated
+          // type is non-nullable, so cast the intentional null.
+          _expected_revision: (row?.revision ?? null) as unknown as number,
           _description: description.trim(),
           _amount: parseChangeAmount(amount),
           _cost_impact: costImpact,
           _cost_notes: notes.trim(),
-          _adjusts_id: row?.adjusts_change_order_id ?? adjusts?.id ?? null,
+          _adjusts_id: (row?.adjusts_change_order_id ?? adjusts?.id ?? null) as unknown as string,
         });
         if (result.error) throw result.error;
       }
