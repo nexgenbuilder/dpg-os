@@ -569,41 +569,153 @@ export type Database = {
         }
         Relationships: []
       }
+      change_order_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          change_order_id: string
+          created_at: string
+          id: string
+          previous_record: Json | null
+          project_id: string
+          record: Json
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          change_order_id: string
+          created_at?: string
+          id?: string
+          previous_record?: Json | null
+          project_id: string
+          record: Json
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          change_order_id?: string
+          created_at?: string
+          id?: string
+          previous_record?: Json | null
+          project_id?: string
+          record?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "change_order_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "change_order_events_change_order_id_fkey"
+            columns: ["change_order_id"]
+            isOneToOne: false
+            referencedRelation: "change_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "change_order_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       change_orders: {
         Row: {
+          adjusts_change_order_id: string | null
           amount: number
+          approval_reference: string | null
+          approval_review_token: string | null
           approved_at: string | null
+          approved_by: string | null
+          approved_on: string | null
           code: string
+          cost_impact: number | null
+          cost_notes: string
+          cost_recorded_at: string | null
+          cost_recorded_by: string | null
           created_at: string
           created_by: string | null
           description: string | null
           id: string
+          is_legacy: boolean
           project_id: string
+          revision: number
           status: string
+          updated_at: string
         }
         Insert: {
+          adjusts_change_order_id?: string | null
           amount?: number
+          approval_reference?: string | null
+          approval_review_token?: string | null
           approved_at?: string | null
+          approved_by?: string | null
+          approved_on?: string | null
           code: string
+          cost_impact?: number | null
+          cost_notes?: string
+          cost_recorded_at?: string | null
+          cost_recorded_by?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
+          is_legacy?: boolean
           project_id: string
+          revision?: number
           status?: string
+          updated_at?: string
         }
         Update: {
+          adjusts_change_order_id?: string | null
           amount?: number
+          approval_reference?: string | null
+          approval_review_token?: string | null
           approved_at?: string | null
+          approved_by?: string | null
+          approved_on?: string | null
           code?: string
+          cost_impact?: number | null
+          cost_notes?: string
+          cost_recorded_at?: string | null
+          cost_recorded_by?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
+          is_legacy?: boolean
           project_id?: string
+          revision?: number
           status?: string
+          updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "change_orders_adjusts_change_order_id_fkey"
+            columns: ["adjusts_change_order_id"]
+            isOneToOne: false
+            referencedRelation: "change_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "change_orders_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "change_orders_cost_recorded_by_fkey"
+            columns: ["cost_recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "change_orders_created_by_fkey"
             columns: ["created_by"]
@@ -2658,6 +2770,74 @@ export type Database = {
           },
         ]
       }
+      project_material_reconciliations: {
+        Row: {
+          budget_id: string
+          created_at: string
+          created_by: string | null
+          decisions: Json
+          id: string
+          notes: string
+          previous_materials: Json
+          project_id: string
+          review_token: string
+          version_id: string
+        }
+        Insert: {
+          budget_id: string
+          created_at?: string
+          created_by?: string | null
+          decisions: Json
+          id?: string
+          notes?: string
+          previous_materials: Json
+          project_id: string
+          review_token: string
+          version_id: string
+        }
+        Update: {
+          budget_id?: string
+          created_at?: string
+          created_by?: string | null
+          decisions?: Json
+          id?: string
+          notes?: string
+          previous_materials?: Json
+          project_id?: string
+          review_token?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_material_reconciliations_budget_id_fkey"
+            columns: ["budget_id"]
+            isOneToOne: true
+            referencedRelation: "project_original_budgets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_material_reconciliations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_material_reconciliations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_material_reconciliations_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_material_requirements: {
         Row: {
           assembly_id: string | null
@@ -2716,6 +2896,114 @@ export type Database = {
           },
         ]
       }
+      project_materials: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_archived: boolean
+          material_id: string | null
+          name: string
+          notes: string | null
+          project_id: string
+          quantity_allocated: number
+          quantity_consumed: number
+          quantity_required: number
+          reconciled_to_id: string | null
+          responsibility: string
+          revision: number
+          scope_name: string | null
+          source_kind: string
+          source_line_id: string | null
+          source_snapshot: Json
+          unit_code: string
+          unit_cost: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_archived?: boolean
+          material_id?: string | null
+          name: string
+          notes?: string | null
+          project_id: string
+          quantity_allocated?: number
+          quantity_consumed?: number
+          quantity_required?: number
+          reconciled_to_id?: string | null
+          responsibility?: string
+          revision?: number
+          scope_name?: string | null
+          source_kind?: string
+          source_line_id?: string | null
+          source_snapshot?: Json
+          unit_code: string
+          unit_cost?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_archived?: boolean
+          material_id?: string | null
+          name?: string
+          notes?: string | null
+          project_id?: string
+          quantity_allocated?: number
+          quantity_consumed?: number
+          quantity_required?: number
+          reconciled_to_id?: string | null
+          responsibility?: string
+          revision?: number
+          scope_name?: string | null
+          source_kind?: string
+          source_line_id?: string | null
+          source_snapshot?: Json
+          unit_code?: string
+          unit_cost?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_materials_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_materials_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_materials_reconciled_to_id_fkey"
+            columns: ["reconciled_to_id"]
+            isOneToOne: false
+            referencedRelation: "project_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_materials_source_line_id_fkey"
+            columns: ["source_line_id"]
+            isOneToOne: true
+            referencedRelation: "estimate_cost_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_milestones: {
         Row: {
           completed_at: string | null
@@ -2747,6 +3035,71 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_original_budgets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          estimate_id: string
+          id: string
+          project_id: string
+          projected_cost: number
+          selling_price: number
+          snapshot: Json
+          version_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          estimate_id: string
+          id?: string
+          project_id: string
+          projected_cost: number
+          selling_price: number
+          snapshot: Json
+          version_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          estimate_id?: string
+          id?: string
+          project_id?: string
+          projected_cost?: number
+          selling_price?: number
+          snapshot?: Json
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_original_budgets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_original_budgets_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: true
+            referencedRelation: "estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_original_budgets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_original_budgets_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: true
+            referencedRelation: "estimate_versions"
             referencedColumns: ["id"]
           },
         ]
@@ -3675,6 +4028,11 @@ export type Database = {
         Args: { _version_id: string }
         Returns: undefined
       }
+      award_estimate_project: {
+        Args: { _project_id?: string; _version_id: string }
+        Returns: string
+      }
+      can_manage_change_orders: { Args: never; Returns: boolean }
       can_write: { Args: { _module: string }; Returns: boolean }
       clone_estimate_revision: {
         Args: { _revision_reason?: string; _source_version_id: string }
@@ -3695,6 +4053,59 @@ export type Database = {
       my_roles: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"][]
+      }
+      preview_change_order_approval: { Args: { _id: string }; Returns: Json }
+      preview_project_reconciliation: {
+        Args: { _project_id: string; _version_id: string }
+        Returns: Json
+      }
+      project_material_unit_key: { Args: { _unit: string }; Returns: string }
+      reconcile_estimate_project: {
+        Args: {
+          _decisions: Json
+          _notes?: string
+          _project_id: string
+          _review_token: string
+          _version_id: string
+        }
+        Returns: string
+      }
+      record_earlier_change_order_cost: {
+        Args: {
+          _cost_impact: number
+          _cost_notes: string
+          _expected_revision: number
+          _id: string
+        }
+        Returns: string
+      }
+      save_project_change_order: {
+        Args: {
+          _adjusts_id?: string
+          _amount: number
+          _cost_impact: number
+          _cost_notes?: string
+          _description: string
+          _expected_revision: number
+          _id: string
+          _project_id: string
+        }
+        Returns: string
+      }
+      transition_project_change_order: {
+        Args: {
+          _approval_reference?: string
+          _approved_on?: string
+          _expected_revision: number
+          _id: string
+          _review_token?: string
+          _status: string
+        }
+        Returns: string
+      }
+      validate_change_order_amounts: {
+        Args: { _amount: number; _cost: number }
+        Returns: undefined
       }
     }
     Enums: {
