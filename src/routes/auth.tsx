@@ -81,6 +81,8 @@ function AuthPage() {
           </label>
           <input
             type="email"
+            autoCapitalize="none"
+            autoCorrect="off"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -92,6 +94,8 @@ function AuthPage() {
           </label>
           <input
             type="password"
+            autoCapitalize="none"
+            autoCorrect="off"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
