@@ -44,7 +44,10 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password: password.trim(),
+    });
     setBusy(false);
     if (signInError) {
       setError("That email and password combination didn't work.");
@@ -115,7 +118,10 @@ function AuthPage() {
               <li key={a.email} className="flex justify-between gap-3 text-xs">
                 <button
                   type="button"
-                  onClick={() => setEmail(a.email)}
+                  onClick={() => {
+                    setEmail(a.email);
+                    setPassword("DPGdemo2026!");
+                  }}
                   className="truncate text-foreground underline-offset-4 hover:underline"
                 >
                   {a.email}
