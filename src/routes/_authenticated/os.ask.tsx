@@ -1,10 +1,10 @@
-import { useNavigate, createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
-
+import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { nanoid } from "nanoid";
+import { ArrowRight, Plus } from "lucide-react";
+import { OsCard, OsPageHeader } from "@/components/os/os-ui";
 import { AssistantRail } from "@/components/os/assistant-rail";
-import { Button } from "@/components/ui/button";
-import { OsCard, OsPageHeader, OsSectionTitle } from "@/components/os/os-ui";
-import { useCreateAssistantThread } from "@/lib/assistant/conversations";
+import { createAssistantConversation } from "@/lib/assistant/conversations";
 
 const EXAMPLES = [
   "What needs my attention today?",
@@ -15,75 +15,104 @@ const EXAMPLES = [
   "What should the team chase today?",
 ];
 
-export const Route = createFileRoute("/_authenticated/os/ask")({
+export const Route = createFileRoute("/os/ask")({
+  validateSearch: (search: Record<string, unknown>): { ask: string } => ({
+    ask: typeof search.ask === "string" ? search.ask : "",
+  }),
   head: () => ({
     meta: [
-      { title: "DPG Intelligence · DPG OS" },
+      { title: "Ask DPG · DPG OS" },
       {
         name: "description",
-        content: "Ask DPG Intelligence about pipeline, customers, projects, materials and money.",
+        content: "Ask DPG about pipeline, projects, materials, money and follow-ups.",
       },
     ],
+    links: [],
   }),
-  component: AskPage,
+  component: OsAskRoute,
 });
 
-function AskPage() {
-  const navigate = useNavigate();
-  const create = useCreateAssistantThread();
+/**
+ * `/os/ask` is the parent of `/os/ask/$threadId`, so this component renders the
+ * landing UI for the index match and the matched thread for child matches.
+ */
+function OsAskRoute() {
+  const hasThreadMatch = useRouterState({
+    select: (state) => {
+      const last = state.matches[state.matches.length - 1];
+      return !!last && last.pathname !== "/os/ask";
+    },
+  });
 
-  const start = (prompt = "") =>
-    create.mutate(
-      {},
-      {
-        onSuccess: (thread) =>
-          navigate({
-            to: "/os/ask/$threadId",
-            params: { threadId: thread.id },
-            search: { ask: prompt },
-          }),
-      },
-    );
+  if (hasThreadMatch) return <Outlet />;
+  return <AssistantLanding />;
+}
+
+function AssistantLanding() {
+  const navigate = useNavigate();
+
+  async function startConversation(text?: string) {
+    const { id, error } = await createAssistantConversation({
+      title: "New conversation",
+      idHint: nanoid(10),
+    });
+    if (error || !id) return;
+    navigate({ to: "/os/ask/$threadId", params: { threadId: id }, search: { ask: text ?? "" } });
+  }
 
   return (
-    <>
-      <OsPageHeader
-        eyebrow="Assistant"
-        title="DPG Intelligence"
-        subtitle="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
-      />
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <AssistantRail className="max-h-64 lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)] lg:max-h-none" />
-        <div className="min-w-0 flex-1 space-y-4">
-          <OsCard>
-            <OsSectionTitle>Start a conversation</OsSectionTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+      <AssistantRail />
+
+      <div className="min-w-0 flex-1 space-y-5">
+        <OsPageHeader
+          eyebrow="Assistant"
+          title="DPG Intelligence"
+          description="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
+        />
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <OsCard className="p-6">
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+              START A CONVERSATION
+            </p>
+            <h2 className="mt-2 font-display text-[22px] leading-[1.2] text-foreground">
+              Ask in plain words
+            </h2>
+            <p className="mt-2 max-w-md text-[13px] leading-[1.6] text-muted-foreground">
               Pick an example below or start from a blank page. Answers come only from records your
               account can access.
             </p>
-            <Button className="mt-4 gap-2" onClick={() => start()} disabled={create.isPending}>
+            <button
+              type="button"
+              onClick={() => void startConversation()}
+              className="mt-5 inline-flex items-center gap-2 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-[var(--os-accent)]"
+            >
               <Plus className="size-4" />
               New conversation
-            </Button>
+            </button>
           </OsCard>
-          <OsCard>
-            <OsSectionTitle>People ask things like</OsSectionTitle>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+
+          <OsCard className="p-6">
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+              PEOPLE ASK THINGS LIKE
+            </p>
+            <div className="mt-4 grid gap-2.5">
               {EXAMPLES.map((example) => (
                 <button
                   key={example}
                   type="button"
-                  onClick={() => start(example)}
-                  disabled={create.isPending}
-                  className="rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+                  onClick={() => void startConversation(example)}
+                  className="group flex items-center justify-between gap-3 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-3 text-left text-[13px] text-foreground/90 transition-colors hover:border-[var(--os-accent)]"
                 >
                   {example}
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))}
             </div>
           </OsCard>
         </div>
       </div>
-    </>
+    </div>
   );
 }
