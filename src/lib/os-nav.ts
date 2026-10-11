@@ -138,12 +138,6 @@ export const navGroups: NavGroup[] = [
         icon: FileText,
         roles: ["owner_admin", "business_development", "accounting"],
       },
-      {
-        label: "Website media",
-        to: "/os/media",
-        icon: Images,
-        roles: ["owner_admin", "business_development", "accounting"],
-      },
       { label: "Website appearance", to: "/os/appearance", icon: Palette, roles: ["owner_admin"] },
       { label: "Admin", to: "/os/admin", icon: Settings, roles: ["owner_admin"] },
     ],
