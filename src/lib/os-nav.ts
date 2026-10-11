@@ -21,6 +21,7 @@ import {
   Settings,
   Target,
   Users,
+  Workflow,
   Wrench,
 } from "lucide-react";
 
@@ -138,6 +139,7 @@ export const navGroups: NavGroup[] = [
         roles: ["owner_admin", "business_development", "accounting"],
       },
       { label: "Website appearance", to: "/os/appearance", icon: Palette, roles: ["owner_admin"] },
+      { label: "Automation Center", to: "/os/automations", icon: Workflow, roles: ["owner_admin"] },
       { label: "Admin", to: "/os/admin", icon: Settings, roles: ["owner_admin"] },
     ],
   },

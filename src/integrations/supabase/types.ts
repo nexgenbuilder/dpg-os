@@ -401,6 +401,33 @@ export type Database = {
           },
         ]
       }
+      automation_settings: {
+        Row: {
+          id: boolean
+          live_voice_enabled: boolean
+          n8n_base_url: string | null
+          outbound_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: boolean
+          live_voice_enabled?: boolean
+          n8n_base_url?: string | null
+          outbound_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          live_voice_enabled?: boolean
+          n8n_base_url?: string | null
+          outbound_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       automations: {
         Row: {
           actions: Json
@@ -2506,6 +2533,7 @@ export type Database = {
           tags: string[]
           uploaded_by: string | null
           url: string
+          visibility: string
         }
         Insert: {
           alt_text?: string | null
@@ -2523,6 +2551,7 @@ export type Database = {
           tags?: string[]
           uploaded_by?: string | null
           url: string
+          visibility?: string
         }
         Update: {
           alt_text?: string | null
@@ -2540,6 +2569,7 @@ export type Database = {
           tags?: string[]
           uploaded_by?: string | null
           url?: string
+          visibility?: string
         }
         Relationships: [
           {
@@ -2553,6 +2583,7 @@ export type Database = {
       }
       media_project_links: {
         Row: {
+          album: string
           created_at: string
           id: string
           linked_by: string | null
@@ -2560,6 +2591,7 @@ export type Database = {
           project_id: string
         }
         Insert: {
+          album?: string
           created_at?: string
           id?: string
           linked_by?: string | null
@@ -2567,6 +2599,7 @@ export type Database = {
           project_id: string
         }
         Update: {
+          album?: string
           created_at?: string
           id?: string
           linked_by?: string | null

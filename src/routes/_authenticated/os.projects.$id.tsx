@@ -1,3 +1,5 @@
+import { ProjectPhotos } from "@/components/os/project-photos";
+import { RecordTimeline } from "@/components/os/record-timeline";
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
 import { ProjectChangeOrders } from "@/components/os/project-change-orders";
@@ -41,6 +43,8 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
       typeof search["view"] === "string" &&
       [
         "overview",
+        "photos",
+        "history",
         "scope",
         "materials",
         "changes",
@@ -284,6 +288,8 @@ function ProjectDetail() {
           { id: "tasks", label: "Tasks" },
           { id: "timeline", label: "Timeline" },
           { id: "client", label: "Client" },
+          { id: "photos", label: "Photos" },
+          { id: "history", label: "History" },
           { id: "activity", label: "Activity" },
         ]}
         active={tab}
@@ -530,6 +536,8 @@ function ProjectDetail() {
         </OsCard>
       ) : null}
 
+      {tab === "photos" ? <ProjectPhotos projectId={id} /> : null}
+      {tab === "history" ? <RecordTimeline projectId={id} /> : null}
       {tab === "timeline" ? (
         <OsCard>
           <ul className="space-y-4">

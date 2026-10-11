@@ -67,6 +67,7 @@ function useMediaData() {
           .select(
             "id, filename, url, alt_text, mime_type, size_bytes, storage_path, media_kind, is_archived, created_at",
           )
+          .eq("visibility", "public")
           .order("created_at", { ascending: false }),
         supabase
           .from("site_media_placements")
