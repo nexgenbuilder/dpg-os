@@ -847,6 +847,38 @@ export type Database = {
           },
         ]
       }
+      communication_mentions: {
+        Row: {
+          communication_id: string
+          created_at: string
+          id: string
+          mentioned_by: string | null
+          mentioned_user_id: string
+        }
+        Insert: {
+          communication_id: string
+          created_at?: string
+          id?: string
+          mentioned_by?: string | null
+          mentioned_user_id: string
+        }
+        Update: {
+          communication_id?: string
+          created_at?: string
+          id?: string
+          mentioned_by?: string | null
+          mentioned_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communication_mentions_communication_id_fkey"
+            columns: ["communication_id"]
+            isOneToOne: false
+            referencedRelation: "communications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       communications: {
         Row: {
           actor_id: string | null
@@ -2460,7 +2492,9 @@ export type Database = {
       media: {
         Row: {
           alt_text: string | null
+          category: string
           created_at: string
+          description: string | null
           filename: string
           id: string
           is_archived: boolean
@@ -2469,12 +2503,15 @@ export type Database = {
           poster_url: string | null
           size_bytes: number | null
           storage_path: string | null
+          tags: string[]
           uploaded_by: string | null
           url: string
         }
         Insert: {
           alt_text?: string | null
+          category?: string
           created_at?: string
+          description?: string | null
           filename: string
           id?: string
           is_archived?: boolean
@@ -2483,12 +2520,15 @@ export type Database = {
           poster_url?: string | null
           size_bytes?: number | null
           storage_path?: string | null
+          tags?: string[]
           uploaded_by?: string | null
           url: string
         }
         Update: {
           alt_text?: string | null
+          category?: string
           created_at?: string
+          description?: string | null
           filename?: string
           id?: string
           is_archived?: boolean
@@ -2497,6 +2537,7 @@ export type Database = {
           poster_url?: string | null
           size_bytes?: number | null
           storage_path?: string | null
+          tags?: string[]
           uploaded_by?: string | null
           url?: string
         }
@@ -2506,6 +2547,45 @@ export type Database = {
             columns: ["uploaded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_project_links: {
+        Row: {
+          created_at: string
+          id: string
+          linked_by: string | null
+          media_id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          linked_by?: string | null
+          media_id: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          linked_by?: string | null
+          media_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_project_links_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_project_links_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -4199,6 +4279,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_communication_mentions: {
+        Args: { _communication_id: string; _user_ids: string[] }
+        Returns: number
+      }
       assert_estimate_editable: {
         Args: { _version_id: string }
         Returns: undefined

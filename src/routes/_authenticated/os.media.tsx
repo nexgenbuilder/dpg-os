@@ -1,3 +1,4 @@
+import { MediaProjectLinks } from "@/components/os/media-project-links";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Grid2X2, ImageIcon, List, Lock, RotateCcw, Search, Upload, Video, X } from "lucide-react";
@@ -660,6 +661,7 @@ function AssetDrawer({
               </p>
             )}
           </div>
+          <MediaProjectLinks mediaId={item.id} />
           {archive.error ? (
             <p role="alert" className="text-sm text-destructive">
               {archive.error.message}
