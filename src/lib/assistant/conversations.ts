@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -14,8 +14,8 @@ export type AssistantThread = {
 
 const THREADS_KEY = ["assistant", "threads"];
 
-export function useAssistantThreads() {
-  return useQuery({
+export function assistantThreadsQueryOptions() {
+  return queryOptions({
     queryKey: THREADS_KEY,
     queryFn: async (): Promise<AssistantThread[]> => {
       const { data, error } = await supabase
@@ -30,8 +30,23 @@ export function useAssistantThreads() {
   });
 }
 
-export function useAssistantMessages(threadId: string) {
-  return useQuery({
+export function assistantThreadQueryOptions(threadId: string) {
+  return queryOptions({
+    queryKey: ["assistant", "thread", threadId],
+    queryFn: async (): Promise<AssistantThread | null> => {
+      const { data, error } = await supabase
+        .from("assistant_conversations")
+        .select("id, title, context_type, context_id, created_at, updated_at")
+        .eq("id", threadId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data ?? null) as AssistantThread | null;
+    },
+  });
+}
+
+export function assistantMessagesQueryOptions(threadId: string) {
+  return queryOptions({
     queryKey: ["assistant", "messages", threadId],
     queryFn: async (): Promise<UIMessage[]> => {
       const { data, error } = await supabase
@@ -48,10 +63,22 @@ export function useAssistantMessages(threadId: string) {
   });
 }
 
+export function useAssistantThreads() {
+  return useQuery(assistantThreadsQueryOptions());
+}
+
+export function useAssistantThread(threadId: string) {
+  return useQuery(assistantThreadQueryOptions(threadId));
+}
+
+export function useAssistantMessages(threadId: string) {
+  return useQuery(assistantMessagesQueryOptions(threadId));
+}
+
 export function useCreateAssistantThread() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { title?: string; contextType?: string; contextId?: string }) => {
+    mutationFn: async (input: { title?: string; contextType?: string; contextId?: string } = {}) => {
       const { data, error } = await supabase
         .from("assistant_conversations")
         .insert({

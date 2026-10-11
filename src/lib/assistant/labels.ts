@@ -1,0 +1,21 @@
+/**
+ * Client-safe display names for the assistant's tools. Kept out of
+ * tools.server.ts so the transcript can label a tool card without pulling
+ * server code into the browser bundle.
+ */
+export const TOOL_LABELS: Record<string, string> = {
+  business_snapshot: "Company snapshot",
+  sales_pipeline: "Sales pipeline",
+  project_overview: "Project status",
+  project_financials: "Project money",
+  material_needs: "Material needs",
+  customer_history: "Customer history",
+  follow_up_gaps: "Follow-up gaps",
+  team_workload: "Team workload",
+  create_task: "Create a task",
+};
+
+export function toolLabel(name: string | undefined): string {
+  if (!name) return "Company record";
+  return TOOL_LABELS[name] ?? name.replace(/_/g, " ");
+}
