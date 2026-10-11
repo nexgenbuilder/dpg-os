@@ -98,7 +98,7 @@ function Approvals() {
   );
 }
 
-function Section({ title, empty, count, children }: { title: string; empty: string; count?: number; children: React.ReactNode }) {
+function Section({ title, empty, count, children }: { title: string; empty: string; count?: number | undefined; children: React.ReactNode }) {
   return (
     <OsCard className="p-0">
       <h2 className="border-b border-[var(--os-border)] px-4 py-3 text-sm font-semibold text-foreground">
