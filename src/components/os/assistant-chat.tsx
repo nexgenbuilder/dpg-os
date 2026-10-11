@@ -1,7 +1,8 @@
 import { useChat } from "@ai-sdk/react";
 import type { ChatAddToolApproveResponseFunction, UIMessage } from "ai";
-import { BrainIcon, ChevronDownIcon, DraftingCompassIcon } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { BrainIcon, ChevronDownIcon, DraftingCompassIcon, Loader2, Mic, Square } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Conversation,
@@ -34,6 +35,9 @@ import {
 } from "@/components/ui/collapsible";
 import { createAssistantTransport } from "@/lib/assistant/conversations";
 import { toolLabel } from "@/lib/assistant/labels";
+import { useDictation } from "@/hooks/use-dictation";
+
+import { AssistantVoice } from "./assistant-voice";
 
 export function AssistantChat({
   threadId,
@@ -47,7 +51,23 @@ export function AssistantChat({
   autoSend?: string | null;
 }) {
   const transport = useMemo(() => createAssistantTransport(threadId), [threadId]);
-  const chat = useChat<UIMessage>({ id: threadId, messages: initialMessages, transport });
+  const queryClient = useQueryClient();
+  const chat = useChat<UIMessage>({
+    id: threadId,
+    messages: initialMessages,
+    transport,
+    // Saved history is refreshed as soon as an answer is stored, so reopening never shows stale data.
+    onFinish: () => {
+      void queryClient.invalidateQueries({ queryKey: ["assistant", "messages", threadId] });
+      void queryClient.invalidateQueries({ queryKey: ["assistant", "threads"] });
+    },
+  });
+  const [input, setInput] = useState("");
+  const appendDictation = useCallback(
+    (text: string) => setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text)),
+    [],
+  );
+  const dictation = useDictation(appendDictation);
   const busy = chat.status === "submitted" || chat.status === "streaming";
   const sentAuto = useRef(false);
 
@@ -63,6 +83,7 @@ export function AssistantChat({
     const value = text.trim();
     if (!value || busy) return;
     chat.clearError();
+    setInput("");
     void chat.sendMessage({ text: value });
   };
 
@@ -102,15 +123,42 @@ export function AssistantChat({
         </p>
       ) : null}
 
+      <AssistantVoice threadId={threadId} />
+
       <PromptInput
         className="mx-auto w-full max-w-3xl border-t border-[var(--os-border)] px-3 pt-3 pb-3 sm:px-5"
         onSubmit={(message) => send(message.text)}
       >
         <PromptInputTextarea
+          value={input}
+          onChange={(event) => setInput(event.currentTarget.value)}
           placeholder={contextLabel ? `Ask about ${contextLabel}…` : "Ask DPG Intelligence…"}
         />
         <PromptInputFooter>
           <PromptInputTools>
+            <Button
+              type="button"
+              size="sm"
+              variant={dictation.state === "recording" ? "destructive" : "ghost"}
+              className="gap-1.5"
+              disabled={dictation.state === "transcribing"}
+              onClick={dictation.toggle}
+              aria-label={dictation.state === "recording" ? "Stop dictation" : "Dictate a message"}
+            >
+              {dictation.state === "transcribing" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : dictation.state === "recording" ? (
+                <Square className="size-3.5" />
+              ) : (
+                <Mic className="size-4" />
+              )}
+              <span className="text-xs">
+                {dictation.state === "recording" ? "Stop" : dictation.state === "transcribing" ? "Writing…" : "Dictate"}
+              </span>
+            </Button>
+            {dictation.error ? (
+              <span className="text-[11px] text-destructive">{dictation.error}</span>
+            ) : null}
             <span className="hidden text-[11px] text-muted-foreground sm:inline">
               Answers come only from records you can access.
             </span>

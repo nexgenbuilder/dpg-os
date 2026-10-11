@@ -47,6 +47,7 @@ export function assistantThreadQueryOptions(threadId: string) {
 export function assistantMessagesQueryOptions(threadId: string) {
   return queryOptions({
     queryKey: ["assistant", "messages", threadId],
+    staleTime: 0,
     queryFn: async (): Promise<UIMessage[]> => {
       const { data, error } = await supabase
         .from("assistant_messages")
