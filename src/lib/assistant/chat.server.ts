@@ -97,6 +97,7 @@ async function persist(
     .from("assistant_conversations")
     .update({
       updated_at: new Date().toISOString(),
+      last_message_at: new Date().toISOString(),
       ...(label ? { title: label } : {}),
     })
     .eq("id", conversationId);

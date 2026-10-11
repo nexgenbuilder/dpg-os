@@ -78,9 +78,12 @@ export function useCreateAssistantThread() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { title?: string; contextType?: string; contextId?: string } = {}) => {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) throw new Error("Please sign in again.");
       const { data, error } = await supabase
         .from("assistant_conversations")
         .insert({
+          owner_id: userData.user.id,
           title: input.title?.trim() || "New conversation",
           context_type: input.contextType ?? null,
           context_id: input.contextId ?? null,
