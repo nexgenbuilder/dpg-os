@@ -13,6 +13,8 @@ export const TOOL_LABELS: Record<string, string> = {
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
+  proposal_status: "Check proposals",
+  generate_proposal_pdf: "Generate proposal PDF",
 };
 
 export function toolLabel(name: string | undefined): string {

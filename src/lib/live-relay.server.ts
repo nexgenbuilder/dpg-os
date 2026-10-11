@@ -290,7 +290,7 @@ export function bindLiveConnection(
   function backendFor() {
     const all = caller ? buildBusinessTools(caller) : {};
     // Voice is read-only: anything that saves needs an on-screen approval.
-    const tools = Object.fromEntries(Object.entries(all).filter(([name]) => name !== "create_task")) as ToolSet;
+    const tools = Object.fromEntries(Object.entries(all).filter(([name]) => name !== "create_task" && name !== "generate_proposal_pdf")) as ToolSet;
     const system = `${ASSISTANT_SYSTEM_PROMPT}
 
 SPOKEN MODE
