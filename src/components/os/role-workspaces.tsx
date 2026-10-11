@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -59,6 +60,9 @@ function useMyWork(userId: string | undefined) {
           .order("created_at", { ascending: false })
           .limit(6),
       ]);
+      for (const result of [tasks, leads, opps, projects, activities]) {
+        if (result.error) throw result.error;
+      }
       return {
         tasks: tasks.data ?? [],
         leads: leads.data ?? [],
@@ -116,9 +120,23 @@ function Recommendations({ items }: { items: string[] }) {
 
 export function RoleWorkspace({ role }: { role: string }) {
   const { data: session } = useOsSession();
-  const { data, isLoading } = useMyWork(session?.userId);
+  const { data, isLoading, error, refetch } = useMyWork(session?.userId);
   const firstName = session?.fullName?.split(" ")[0] ?? "there";
   const uid = session?.userId;
+
+  if (error) {
+    return (
+      <>
+        <OsPageHeader eyebrow="My day" title={`${greeting()}, ${firstName}.`} />
+        <OsCard>
+          <p role="alert" className="text-sm text-destructive">We couldn't load your workspace: {error.message}</p>
+          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+            Try again
+          </OsActionButton>
+        </OsCard>
+      </>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -138,9 +156,9 @@ export function RoleWorkspace({ role }: { role: string }) {
   const dueToday = myTasks.filter((t) => t.due_at && new Date(t.due_at) <= today);
 
   if (role === "project_manager" || role === "field") {
-    const myProjects = data.projects.filter(
-      (p) => p.project_manager_id === uid || role === "field",
-    );
+    const myProjects = role === "field"
+      ? data.projects
+      : data.projects.filter((p) => p.project_manager_id === uid);
     const active = myProjects.filter((p) => !["COMPLETE", "CANCELLED"].includes(p.status));
     const attention = active.filter((p) => p.status === "ON_HOLD" || Number(p.progress) < 20);
 
@@ -149,7 +167,7 @@ export function RoleWorkspace({ role }: { role: string }) {
         <OsPageHeader
           eyebrow={role === "field" ? "Field workspace" : "Project management workspace"}
           title={`${greeting()}, ${firstName}.`}
-          subtitle="Your projects, your tasks and what needs a decision today."
+          subtitle={role === "field" ? "Available job information and your assigned tasks." : "Your projects, tasks, materials, and decisions for today."}
         />
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <OsMetric label="Active projects" value={String(active.length)} accent />
@@ -159,7 +177,7 @@ export function RoleWorkspace({ role }: { role: string }) {
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <OsCard className="lg:col-span-2">
-            <OsSectionTitle>Active projects</OsSectionTitle>
+            <OsSectionTitle>{role === "field" ? "Available projects" : "Assigned projects"}</OsSectionTitle>
             <ul className="space-y-4">
               {active.map((p) => (
                 <li key={p.id}>
@@ -184,7 +202,7 @@ export function RoleWorkspace({ role }: { role: string }) {
                 </li>
               ))}
               {active.length === 0 ? (
-                <OsEmpty message="No active projects assigned to you." />
+                <OsEmpty message={role === "field" ? "No active projects are available." : "No active projects assigned to you."} />
               ) : null}
             </ul>
           </OsCard>
@@ -207,6 +225,7 @@ export function RoleWorkspace({ role }: { role: string }) {
                 ...dueToday.slice(0, 2).map((t) => `${t.title} is due today.`),
               ]}
             />
+            <OsActionLink to="/os/projects">Open all projects</OsActionLink>
           </div>
         </div>
         <div className="mt-4">
@@ -243,6 +262,9 @@ export function RoleWorkspace({ role }: { role: string }) {
       o.proposal_sent_at &&
       Date.now() - new Date(o.proposal_sent_at).getTime() > 3 * 86_400_000,
   );
+  const followUpsDue = myLeads.filter(
+    (lead) => lead.next_action_at && new Date(lead.next_action_at).getTime() <= today.getTime(),
+  );
 
   return (
     <>
@@ -255,7 +277,7 @@ export function RoleWorkspace({ role }: { role: string }) {
         <OsMetric label="My pipeline" value={money(pipelineValue)} accent />
         <OsMetric label="Open deals" value={String(myOpps.length)} />
         <OsMetric label="New leads" value={String(newLeads.length)} />
-        <OsMetric label="Follow-ups due" value={String(dueToday.length)} />
+        <OsMetric label="Follow-ups due" value={String(followUpsDue.length)} />
         <OsMetric
           label="Open proposals"
           value={String(myOpps.filter((o) => o.stage === "PROPOSAL").length)}
@@ -320,6 +342,9 @@ export function RoleWorkspace({ role }: { role: string }) {
                   (l) =>
                     `New lead ${l.first_name} ${l.last_name} in ${l.city ?? "your area"} hasn't been contacted.`,
                 ),
+              ...followUpsDue.slice(0, 3).map((lead) =>
+                `${lead.first_name} ${lead.last_name}: ${lead.next_action ?? "Follow up is due"}.`,
+              ),
             ]}
           />
         </div>
@@ -372,7 +397,7 @@ function AccountingWorkspace({
   firstName: string;
   myTasks: { id: string; title: string; due_at: string | null; task_type: string }[];
 }) {
-  const { data } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["os-accounting-workspace"],
     queryFn: async () => {
       const [invoices, payments, expenses, projects] = await Promise.all([
@@ -387,6 +412,9 @@ function AccountingWorkspace({
           .order("expense_date", { ascending: false }),
         supabase.from("projects").select("id, name, contract_value, estimated_cost, status"),
       ]);
+      for (const result of [invoices, payments, expenses, projects]) {
+        if (result.error) throw result.error;
+      }
       return {
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
@@ -405,6 +433,20 @@ function AccountingWorkspace({
   const overdue = invoices.filter((i) => i.status === "OVERDUE");
   const expenses = data?.expenses ?? [];
   const expenseTotal = expenses.reduce((s, e) => s + Number(e.amount), 0);
+
+  if (error) {
+    return (
+      <>
+        <OsPageHeader eyebrow="Accounting workspace" title={`${greeting()}, ${firstName}.`} />
+        <OsCard>
+          <p role="alert" className="text-sm text-destructive">We couldn't load accounting records: {error.message}</p>
+          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>Try again</OsActionButton>
+        </OsCard>
+      </>
+    );
+  }
+
+  if (isLoading) return <OsEmpty message="Loading accounting workspace…" />;
 
   return (
     <>
@@ -427,9 +469,9 @@ function AccountingWorkspace({
             {invoices
               .filter((i) => ["OVERDUE", "SENT", "PARTIAL", "VIEWED"].includes(i.status))
               .map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="text-sm text-foreground">{i.invoice_number}</span>
-                  <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+                  <span className="truncate text-sm text-foreground">{i.invoice_number}</span>
+                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
                     due {shortDate(i.due_date)}
                     <OsPill
                       label={labelize(i.status)}
@@ -485,19 +527,32 @@ function EstimatorWorkspace({
       const [estimates, versions] = await Promise.all([
         supabase
           .from("estimates")
-          .select("id, name, estimate_code")
+          .select("id, name, estimate_code, contact_id, company_id, property_id")
           .eq("is_archived", false)
           .order("created_at", { ascending: false }),
-        supabase.from("estimate_versions").select("estimate_id, version_number, status"),
+        supabase.from("estimate_versions").select("id, estimate_id, version_number, status"),
+        supabase.from("contacts").select("id, first_name, last_name"),
+        supabase.from("companies").select("id, name"),
+        supabase.from("properties").select("id, address, city"),
       ]);
-      if (estimates.error) throw estimates.error;
-      if (versions.error) throw versions.error;
+      for (const result of [estimates, versions, contacts, companies, properties]) {
+        if (result.error) throw result.error;
+      }
+      const contactNames = new Map((contacts.data ?? []).map((contact) => [contact.id, `${contact.first_name} ${contact.last_name}`]));
+      const companyNames = new Map((companies.data ?? []).map((company) => [company.id, company.name]));
+      const propertyLabels = new Map((properties.data ?? []).map((property) => [property.id, [property.address, property.city].filter(Boolean).join(", ")]));
       return (estimates.data ?? [])
         .map((estimate) => ({
           ...estimate,
           latest: (versions.data ?? [])
             .filter((version) => version.estimate_id === estimate.id)
             .sort((a, b) => b.version_number - a.version_number)[0],
+          customer: estimate.contact_id
+            ? contactNames.get(estimate.contact_id)
+            : estimate.company_id
+              ? companyNames.get(estimate.company_id)
+              : null,
+          property: estimate.property_id ? propertyLabels.get(estimate.property_id) : null,
         }))
         .filter((estimate) =>
           ["DRAFT", "IN_REVIEW", "APPROVED", "SENT"].includes(estimate.latest?.status ?? ""),
@@ -548,7 +603,7 @@ function EstimatorWorkspace({
                       {estimate.name}
                     </Link>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {estimate.estimate_code} · Version {estimate.latest?.version_number}
+                      {[estimate.estimate_code, estimate.customer, estimate.property, `Version ${estimate.latest?.version_number}`].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <OsPill label={labelize(estimate.latest?.status)} />
