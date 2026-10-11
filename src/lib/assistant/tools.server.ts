@@ -322,6 +322,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           };
         }
         const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
         const [tasks, requirements, changeOrders] = await Promise.all([
           ctx.supabase
             .from("tasks")
@@ -392,6 +393,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           };
         }
         const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
         const [budget, invoices, payments, expenses, changeOrders] = await Promise.all([
           ctx.supabase
             .from("project_original_budgets")
@@ -467,6 +469,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           };
         }
         const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
         const { data } = await ctx.supabase
           .from("project_material_requirements")
           .select("id, material_name, unit, quantity_required, notes")
@@ -706,7 +709,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
             title,
             description: short(args.description, 1000) || null,
             task_type: taskType,
-            priority,
+            priority: priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
             due_at: dueAt,
             status: OPEN_TASK,
             assigned_to: ctx.userId,

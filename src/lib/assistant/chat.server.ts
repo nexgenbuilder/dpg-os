@@ -5,6 +5,7 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 
 import {
   ASSISTANT_CHAT_MODEL,
