@@ -1,20 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Mail, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 
+import { CommunicationComposer, MESSAGE_TEMPLATES } from "@/components/os/communication-composer";
+import { OsActionButton } from "@/components/os/os-actions";
+import { OsButton, OsInput, OsSelect, OsTextarea } from "@/components/os/os-form";
+import { labelize, OsCard, OsEmpty, OsFilterBar, OsPageHeader, OsPill, OsSectionTitle, shortDate } from "@/components/os/os-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
-import {
-  labelize,
-  OsCard,
-  OsEmpty,
-  OsFilterBar,
-  OsPageHeader,
-  OsPill,
-  OsSectionTitle,
-  shortDate,
-} from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/communications")({
   head: () => ({ meta: [{ title: "Communications — DPG OS" }, { name: "robots", content: "noindex" }] }),
@@ -22,33 +16,33 @@ export const Route = createFileRoute("/_authenticated/os/communications")({
 });
 
 const COMM_TYPES = ["CALL", "EMAIL", "SMS", "NOTE", "MEETING"] as const;
-
-const DRAFT_TEMPLATES: Record<string, string> = {
-  Introduction:
-    "Hi {name} — Dave asked me to reach out about your outdoor living project. I'd like to schedule a short site visit so we can walk the property and talk through scope, materials and timeline.",
-  "Follow-up":
-    "Hi {name} — checking in on the project we discussed. Let me know if any questions came up and I can put together next steps.",
-  "Proposal follow-up":
-    "Hi {name} — wanted to make sure the proposal came through clearly. Happy to walk through the scope line by line or adjust materials to fit the budget.",
-  "Appointment confirmation":
-    "Hi {name} — confirming our visit. We'll walk the property, take measurements and review design direction. It usually takes about 45 minutes.",
-  "Payment reminder":
-    "Hi {name} — a friendly reminder that the current invoice is now due. Let me know if you'd like a copy resent or need a different payment method.",
-  "Project update":
-    "Hi {name} — quick update on your project: work is progressing on schedule and the next milestone is coming up. I'll send photos as the phase wraps.",
-  "Relationship follow-up":
-    "Hi {name} — it's been a while since we last connected. Would you like to catch up on upcoming projects where we could work together?",
-};
+type Relation = { key: string; type: string; id: string; label: string; contactId: string | null; email: string | null; name: string | null };
 
 function useCommunications() {
   return useQuery({
     queryKey: ["os-communications"],
     queryFn: async () => {
-      const [comms, staff] = await Promise.all([
-        supabase.from("communications").select("*").order("occurred_at", { ascending: false }).limit(100),
+      const [comms, staff, contacts, leads, opportunities, projects] = await Promise.all([
+        supabase.from("communications").select("*").order("occurred_at", { ascending: false }).limit(200),
         supabase.from("profiles").select("id, full_name").order("full_name"),
+        supabase.from("contacts").select("id, first_name, last_name, email").order("last_name").limit(200),
+        supabase.from("leads").select("id, first_name, last_name, email, contact_id, lead_code").eq("archived", false).limit(200),
+        supabase.from("opportunities").select("id, name, opportunity_code, contact_id").limit(200),
+        supabase.from("projects").select("id, name, project_code, contact_id").limit(200),
       ]);
-      return { comms: comms.data ?? [], staff: staff.data ?? [] };
+      for (const result of [comms, staff, contacts, leads, opportunities, projects]) if (result.error) throw result.error;
+      const contactMap = new Map((contacts.data ?? []).map((item) => [item.id, item]));
+      const contactMeta = (contactId: string | null) => {
+        const contact = contactId ? contactMap.get(contactId) : undefined;
+        return { contactId, email: contact?.email ?? null, name: contact ? `${contact.first_name} ${contact.last_name}` : null };
+      };
+      const relations: Relation[] = [
+        ...(contacts.data ?? []).map((item) => ({ key: `contact:${item.id}`, type: "contact", id: item.id, label: `${item.first_name} ${item.last_name}`, contactId: item.id, email: item.email, name: `${item.first_name} ${item.last_name}` })),
+        ...(leads.data ?? []).map((item) => ({ key: `lead:${item.id}`, type: "lead", id: item.id, label: `${item.lead_code} · ${item.first_name} ${item.last_name}`, ...contactMeta(item.contact_id), email: item.email ?? contactMeta(item.contact_id).email })),
+        ...(opportunities.data ?? []).map((item) => ({ key: `opportunity:${item.id}`, type: "opportunity", id: item.id, label: `${item.opportunity_code} · ${item.name}`, ...contactMeta(item.contact_id) })),
+        ...(projects.data ?? []).map((item) => ({ key: `project:${item.id}`, type: "project", id: item.id, label: `${item.project_code} · ${item.name}`, ...contactMeta(item.contact_id) })),
+      ];
+      return { comms: comms.data ?? [], staff: staff.data ?? [], relations };
     },
   });
 }
@@ -56,182 +50,112 @@ function useCommunications() {
 function CommunicationsPage() {
   const qc = useQueryClient();
   const { data: session } = useOsSession();
-  const { data, isLoading } = useCommunications();
-  const [filter, setFilter] = useState("all");
-  const [form, setForm] = useState({
-    comm_type: "CALL",
-    direction: "OUTBOUND",
-    subject: "",
-    body: "",
-    related_label: "",
-  });
-  const [template, setTemplate] = useState("");
+  const { data, isLoading, error, refetch } = useCommunications();
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [direction, setDirection] = useState("all");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<(NonNullable<typeof data>["comms"])[number] | null>(null);
+  const [composerRelation, setComposerRelation] = useState<Relation | null>(null);
+  const [form, setForm] = useState({ comm_type: "CALL", direction: "OUTBOUND", subject: "", body: "", relationKey: "" });
 
-  const comms = data?.comms ?? [];
-  const staff = data?.staff ?? [];
-  const actorOf = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? "DPG";
-
-  const list = filter === "all" ? comms : comms.filter((c) => c.comm_type === filter);
+  const relation = data?.relations.find((item) => item.key === form.relationKey);
+  const list = useMemo(() => (data?.comms ?? []).filter((item) => {
+    const query = search.trim().toLowerCase();
+    return (typeFilter === "all" || item.comm_type === typeFilter) &&
+      (direction === "all" || item.direction === direction) &&
+      (!query || [item.subject, item.body, item.related_label, item.status].some((value) => value?.toLowerCase().includes(query)));
+  }), [data, typeFilter, direction, search]);
 
   const log = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("communications").insert({
+      if (!form.subject.trim() && !form.body.trim()) throw new Error("Add a subject or note before saving.");
+      const internal = form.comm_type === "NOTE" || form.comm_type === "MEETING";
+      const { error: insertError } = await supabase.from("communications").insert({
         comm_type: form.comm_type,
-        direction: form.comm_type === "NOTE" || form.comm_type === "MEETING" ? "INTERNAL" : form.direction,
+        direction: internal ? "INTERNAL" : form.direction,
         subject: form.subject.trim() || null,
         body: form.body.trim() || null,
-        related_label: form.related_label.trim() || null,
+        related_type: relation?.type ?? null,
+        related_id: relation?.id ?? null,
+        related_label: relation?.label ?? null,
+        contact_id: relation?.contactId ?? null,
         status: "LOGGED",
         actor_id: session?.userId ?? null,
         occurred_at: new Date().toISOString(),
       });
-      if (error) throw error;
+      if (insertError) throw insertError;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["os-communications"] });
-      setForm({ comm_type: "CALL", direction: "OUTBOUND", subject: "", body: "", related_label: "" });
-      setTemplate("");
+      void qc.invalidateQueries({ queryKey: ["os-communications"] });
+      setForm({ comm_type: "CALL", direction: "OUTBOUND", subject: "", body: "", relationKey: "" });
     },
   });
 
-  const input =
-    "h-9 w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent";
+  const staffName = (id: string | null) => data?.staff.find((person) => person.id === id)?.full_name ?? "DPG";
 
   return (
     <>
-      <OsPageHeader
-        eyebrow="Work"
-        title="Communications"
-        subtitle="Calls, emails, texts and internal notes, kept on the record they belong to."
-      />
+      <OsPageHeader eyebrow="Customer relationships" title="COMMUNICATIONS" subtitle="Review every customer touchpoint, prepare messages, and keep activity connected to the right record." actions={<OsButton onClick={() => setComposerRelation(data?.relations[0] ?? null)}><Mail className="size-4" />Prepare email</OsButton>} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-1">
+      {composerRelation ? <div className="mb-5"><CommunicationComposer context={{ contactId: composerRelation.contactId, recipient: composerRelation.email, recipientName: composerRelation.name, relatedType: composerRelation.type, relatedId: composerRelation.id, relatedLabel: composerRelation.label }} onClose={() => setComposerRelation(null)} /></div> : null}
+
+      <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <aside className="space-y-4">
           <OsCard>
             <OsSectionTitle>Log a communication</OsSectionTitle>
             <div className="space-y-3">
-              <select
-                className={input}
-                value={form.comm_type}
-                onChange={(e) => setForm({ ...form, comm_type: e.target.value })}
-              >
-                {COMM_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {labelize(t)}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={input}
-                value={form.direction}
-                onChange={(e) => setForm({ ...form, direction: e.target.value })}
-                disabled={form.comm_type === "NOTE" || form.comm_type === "MEETING"}
-              >
-                <option value="OUTBOUND">Outbound</option>
-                <option value="INBOUND">Inbound</option>
-                <option value="INTERNAL">Internal</option>
-              </select>
-              <input
-                className={input}
-                placeholder="Related record (e.g. Smith Residence)"
-                value={form.related_label}
-                onChange={(e) => setForm({ ...form, related_label: e.target.value })}
-              />
-              <input
-                className={input}
-                placeholder="Subject"
-                value={form.subject}
-                onChange={(e) => setForm({ ...form, subject: e.target.value })}
-              />
-              <textarea
-                rows={5}
-                className="w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] p-3 text-sm text-foreground outline-none focus:border-accent"
-                placeholder="What was said?"
-                value={form.body}
-                onChange={(e) => setForm({ ...form, body: e.target.value })}
-              />
+              <OsSelect label="Type" value={form.comm_type} onChange={(event) => setForm({ ...form, comm_type: event.target.value })}>{COMM_TYPES.map((type) => <option key={type} value={type}>{labelize(type)}</option>)}</OsSelect>
+              <OsSelect label="Direction" value={form.direction} disabled={form.comm_type === "NOTE" || form.comm_type === "MEETING"} onChange={(event) => setForm({ ...form, direction: event.target.value })}><option value="OUTBOUND">Outbound</option><option value="INBOUND">Inbound</option><option value="INTERNAL">Internal</option></OsSelect>
+              <OsSelect label="Related customer or record" value={form.relationKey} onChange={(event) => setForm({ ...form, relationKey: event.target.value })}><option value="">No linked record</option>{data?.relations.map((item) => <option key={item.key} value={item.key}>{labelize(item.type)} · {item.label}</option>)}</OsSelect>
+              <OsInput label="Subject" value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} />
+              <OsTextarea label="Details" rows={6} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} />
             </div>
-            <button
-              disabled={(!form.subject.trim() && !form.body.trim()) || log.isPending}
-              onClick={() => log.mutate()}
-              className="mt-4 w-full rounded-sm bg-accent py-2 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-40"
-            >
-              Save to timeline
-            </button>
+            {log.error ? <p role="alert" className="mt-3 text-sm text-destructive">{log.error.message}</p> : null}
+            {log.isSuccess ? <p role="status" className="mt-3 text-sm text-accent">Communication saved to the linked timeline.</p> : null}
+            <OsButton className="mt-4 w-full" disabled={log.isPending} onClick={() => log.mutate()}>{log.isPending ? "Saving…" : "Save to timeline"}</OsButton>
           </OsCard>
 
           <OsCard>
-            <OsSectionTitle>
-              <span className="inline-flex items-center gap-2 text-accent">
-                <Sparkles className="h-3.5 w-3.5" /> Draft with AI
-              </span>
-            </OsSectionTitle>
-            <select
-              className={input}
-              value={template}
-              onChange={(e) => {
-                setTemplate(e.target.value);
-                const text = DRAFT_TEMPLATES[e.target.value];
-                if (text) setForm((f) => ({ ...f, subject: f.subject || e.target.value, body: text }));
-              }}
-            >
-              <option value="">Choose a draft type…</option>
-              {Object.keys(DRAFT_TEMPLATES).map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-              <option value="Custom">Custom</option>
-            </select>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Drafts are written for you to review and edit before anything is sent. A live AI provider and the email
-              and text providers are connected separately — until then, nothing leaves DPG OS and messages are logged
-              only.
-            </p>
+            <OsSectionTitle>Email templates</OsSectionTitle>
+            <p className="text-sm text-muted-foreground">Seven professional starting points are available in the composer. Messages remain drafts until delivery is connected.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{Object.keys(MESSAGE_TEMPLATES).join(" · ")}</p>
           </OsCard>
-        </div>
+        </aside>
 
-        <div className="lg:col-span-2">
-          <OsFilterBar
-            active={filter}
-            onChange={setFilter}
-            options={[
-              { id: "all", label: "All", count: comms.length },
-              ...COMM_TYPES.map((t) => ({
-                id: t,
-                label: labelize(t),
-                count: comms.filter((c) => c.comm_type === t).length,
-              })),
-            ]}
-          />
+        <section className="min-w-0 space-y-4">
           <OsCard>
-            {isLoading ? (
-              <OsEmpty message="Loading the timeline…" />
-            ) : list.length === 0 ? (
-              <OsEmpty message="Nothing logged in this view yet." />
-            ) : (
-              <ul className="space-y-4">
-                {list.map((c) => (
-                  <li key={c.id} className="border-l-2 border-[var(--os-border)] pl-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <OsPill label={labelize(c.comm_type)} tone="accent" />
-                      <OsPill label={labelize(c.direction)} />
-                      <span className="text-xs text-muted-foreground">
-                        {shortDate(c.occurred_at)} · {actorOf(c.actor_id)}
-                      </span>
-                    </div>
-                    {c.subject ? <p className="mt-1.5 text-sm font-medium text-foreground">{c.subject}</p> : null}
-                    {c.body ? <p className="text-sm text-muted-foreground">{c.body}</p> : null}
-                    {c.related_label ? (
-                      <p className="mt-1 text-xs text-accent">{c.related_label}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
+              <div className="relative"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" /><input aria-label="Search communications" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subject, message, customer, or status" className="h-10 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] pl-9 pr-3 text-sm text-foreground" /></div>
+              <OsSelect aria-label="Direction filter" value={direction} onChange={(event) => setDirection(event.target.value)}><option value="all">All directions</option><option value="OUTBOUND">Outbound</option><option value="INBOUND">Inbound</option><option value="INTERNAL">Internal</option></OsSelect>
+            </div>
+            <div className="mt-4"><OsFilterBar active={typeFilter} onChange={setTypeFilter} options={[{ id: "all", label: "All", count: data?.comms.length ?? 0 }, ...COMM_TYPES.map((type) => ({ id: type, label: labelize(type), count: data?.comms.filter((item) => item.comm_type === type).length ?? 0 }))]} /></div>
           </OsCard>
-        </div>
+
+          {error ? <OsCard><p role="alert" className="text-destructive">Could not load communications: {error.message}</p><OsActionButton action="open" className="mt-3" onClick={() => void refetch()}>Try again</OsActionButton></OsCard> : null}
+          {isLoading ? <OsCard><OsEmpty message="Loading communication history…" /></OsCard> : null}
+          {!isLoading && !error && list.length === 0 ? <OsCard><OsEmpty message="No communications match these filters." /></OsCard> : null}
+
+          <div className="space-y-2">
+            {list.map((item) => (
+              <article key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-lg border border-[var(--os-border)] bg-[var(--os-card)] p-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><OsPill label={labelize(item.comm_type)} tone="accent" /><OsPill label={labelize(item.direction)} /><OsPill label={labelize(item.status)} /></div>
+                  <p className="mt-3 font-medium text-foreground">{item.subject ?? "No subject"}</p>
+                  {item.body ? <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.body}</p> : null}
+                  <p className="mt-2 text-xs text-muted-foreground">{shortDate(item.occurred_at)} · {staffName(item.actor_id)}{item.related_label ? ` · ${item.related_label}` : ""}</p>
+                  {item.related_type === "contact" && item.related_id ? <Link to="/os/contacts/$id" params={{ id: item.related_id }} className="mt-2 inline-block text-xs text-accent">Open contact →</Link> : null}
+                  {item.related_type === "lead" && item.related_id ? <Link to="/os/leads/$id" params={{ id: item.related_id }} className="mt-2 inline-block text-xs text-accent">Open lead →</Link> : null}
+                  {item.related_type === "opportunity" && item.related_id ? <Link to="/os/opportunities/$id" params={{ id: item.related_id }} className="mt-2 inline-block text-xs text-accent">Open opportunity →</Link> : null}
+                  {item.related_type === "project" && item.related_id ? <Link to="/os/projects/$id" params={{ id: item.related_id }} className="mt-2 inline-block text-xs text-accent">Open project →</Link> : null}
+                </div>
+                <OsActionButton action="open" onClick={() => setSelected(item)}>Inspect</OsActionButton>
+              </article>
+            ))}
+          </div>
+        </section>
       </div>
+
+      {selected ? <div className="fixed inset-0 z-50 grid place-items-end bg-background/70 p-3 sm:place-items-center" onClick={() => setSelected(null)}><OsCard className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto" onClick={(event) => event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><OsSectionTitle>{selected.subject ?? "Communication"}</OsSectionTitle><div className="flex flex-wrap gap-2"><OsPill label={labelize(selected.comm_type)} tone="accent" /><OsPill label={labelize(selected.direction)} /><OsPill label={labelize(selected.status)} /></div></div><OsButton variant="ghost" onClick={() => setSelected(null)}>Close</OsButton></div><p className="mt-5 whitespace-pre-wrap text-sm text-foreground">{selected.body || "No message body recorded."}</p><p className="mt-5 text-xs text-muted-foreground">{shortDate(selected.occurred_at)} · {staffName(selected.actor_id)}{selected.related_label ? ` · ${selected.related_label}` : ""}</p></OsCard></div> : null}
     </>
   );
 }
