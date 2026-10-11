@@ -1,100 +1,123 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Bot, Send } from "lucide-react";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { ArrowRight, Plus } from "lucide-react";
 
-import { OsCard, OsPageHeader, OsSectionTitle } from "@/components/os/os-ui";
+import { OsCard, OsPageHeader } from "@/components/os/os-ui";
+import { AssistantRail } from "@/components/os/assistant-rail";
+import { useCreateAssistantThread } from "@/lib/assistant/conversations";
+
+const EXAMPLES = [
+  "What needs my attention today?",
+  "Which proposals have gone quiet?",
+  "What's still owed to us?",
+  "Who hasn't been followed up with?",
+  "What materials does the active job still need?",
+  "What should the team chase today?",
+];
 
 export const Route = createFileRoute("/_authenticated/os/ask")({
-  head: () => ({ meta: [{ title: "Ask DPG — DPG OS" }, { name: "robots", content: "noindex" }] }),
-  component: AskDpg,
+  head: () => ({
+    meta: [
+      { title: "Ask DPG · DPG OS" },
+      {
+        name: "description",
+        content: "Ask DPG about pipeline, projects, materials, money and follow-ups.",
+      },
+    ],
+    links: [],
+  }),
+  component: OsAskRoute,
 });
 
-const READ_EXAMPLES = [
-  "What's our current pipeline?",
-  "Which proposals need follow-up?",
-  "Which projects have materials still to allocate?",
-  "What materials does Smith Residence still need?",
-  "How much business has ABC Custom Homes generated?",
-  "Which invoices are overdue?",
-];
+/**
+ * `/os/ask` is the parent route of `/os/ask/$threadId`, so this component renders
+ * the landing UI for the index match and hands the matched thread to `<Outlet />`.
+ */
+function OsAskRoute() {
+  const hasThreadMatch = useRouterState({
+    select: (state) => {
+      const last = state.matches[state.matches.length - 1];
+      return !!last && last.pathname !== "/os/ask";
+    },
+  });
 
-const ACT_EXAMPLES = [
-  "Create a follow-up task for Smith tomorrow.",
-  "Assign this lead to Ricardo.",
-  "Draft an email to John.",
-  "Create an opportunity from this lead.",
-  "Allocate 2,000 square feet of this paver to Smith Residence.",
-];
+  if (hasThreadMatch) return <Outlet />;
+  return <AssistantLanding />;
+}
 
-function AskDpg() {
-  const [question, setQuestion] = useState("");
+function AssistantLanding() {
+  const navigate = useNavigate();
+  const create = useCreateAssistantThread();
+
+  const start = (text?: string) => {
+    if (create.isPending) return;
+    create.mutate(
+      { title: "New conversation" },
+      {
+        onSuccess: (thread) =>
+          navigate({
+            to: "/os/ask/$threadId",
+            params: { threadId: thread.id },
+            search: { ask: text ?? "" },
+          }),
+      },
+    );
+  };
 
   return (
-    <>
-      <OsPageHeader
-        eyebrow="Assistant"
-        title="Ask DPG"
-        subtitle="Ask about the business, or ask it to do something — with your confirmation."
-      />
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+      <AssistantRail className="max-h-64 lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)] lg:max-h-none" />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <OsCard className="lg:col-span-2">
-          <div className="flex items-start gap-3 rounded-sm bg-[var(--os-surface)] p-4">
-            <Bot className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-            <p className="text-sm text-muted-foreground">
-              The assistant interface is wired to the DPG OS data model. Live answers switch on once
-              the assistant is connected in a later sprint — until then it won't invent results.
+      <div className="min-w-0 flex-1 space-y-5">
+        <OsPageHeader
+          eyebrow="Assistant"
+          title="DPG Intelligence"
+          subtitle="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
+        />
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <OsCard className="p-6">
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+              START A CONVERSATION
             </p>
-          </div>
-
-          <form
-            className="mt-4 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-            }}
-          >
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask about pipeline, projects, materials or money…"
-              className="h-11 flex-1 rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent"
-            />
+            <h2 className="mt-2 font-display text-[22px] leading-[1.2] text-foreground">
+              Ask in plain words
+            </h2>
+            <p className="mt-2 max-w-md text-[13px] leading-[1.6] text-muted-foreground">
+              Pick an example below or start from a blank page. Answers come only from records your
+              account can access.
+            </p>
             <button
-              type="submit"
-              disabled
-              className="flex h-11 items-center gap-2 rounded-sm bg-accent px-4 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-50"
+              type="button"
+              disabled={create.isPending}
+              onClick={() => start()}
+              className="mt-5 inline-flex items-center gap-2 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-[var(--os-accent)] disabled:opacity-60"
             >
-              <Send className="h-4 w-4" /> Ask
+              <Plus className="size-4" />
+              New conversation
             </button>
-          </form>
+          </OsCard>
 
-          <p className="mt-3 text-xs text-muted-foreground">
-            Anything that would change company data always shows a confirmation step first, and
-            never works around a person's permissions.
-          </p>
-        </OsCard>
-
-        <OsCard>
-          <OsSectionTitle>Questions it will answer</OsSectionTitle>
-          <ul className="space-y-2 text-sm text-foreground">
-            {READ_EXAMPLES.map((q) => (
-              <li key={q} className="border-l-2 border-accent/50 pl-3">
-                {q}
-              </li>
-            ))}
-          </ul>
-          <OsSectionTitle>
-            <span className="mt-6 block">Actions it will prepare</span>
-          </OsSectionTitle>
-          <ul className="space-y-2 text-sm text-foreground">
-            {ACT_EXAMPLES.map((q) => (
-              <li key={q} className="border-l-2 border-accent/50 pl-3">
-                {q}
-              </li>
-            ))}
-          </ul>
-        </OsCard>
+          <OsCard className="p-6">
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+              PEOPLE ASK THINGS LIKE
+            </p>
+            <div className="mt-4 grid gap-2.5">
+              {EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  disabled={create.isPending}
+                  onClick={() => start(example)}
+                  className="group flex items-center justify-between gap-3 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-3 text-left text-[13px] text-foreground/90 transition-colors hover:border-[var(--os-accent)] disabled:opacity-60"
+                >
+                  {example}
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </button>
+              ))}
+            </div>
+          </OsCard>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

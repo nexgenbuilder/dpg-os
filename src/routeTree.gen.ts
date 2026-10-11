@@ -26,6 +26,7 @@ import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as JournalIndexRouteImport } from './routes/journal.index'
 import { Route as JournalSlugRouteImport } from './routes/journal.$slug'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
@@ -52,6 +53,7 @@ import { Route as AuthenticatedOsPropertiesRouteImport } from './routes/_authent
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
+import { Route as AuthenticatedOsAskThreadIdRouteImport } from './routes/_authenticated/os.ask.$threadId'
 import { Route as AuthenticatedOsBlogIndexRouteImport } from './routes/_authenticated/os.blog.index'
 import { Route as AuthenticatedOsBlogIdRouteImport } from './routes/_authenticated/os.blog.$id'
 import { Route as AuthenticatedOsCompaniesIndexRouteImport } from './routes/_authenticated/os.companies.index'
@@ -157,6 +159,11 @@ const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
   id: '/os',
   path: '/os',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const JournalIndexRoute = JournalIndexRouteImport.update({
   id: '/',
@@ -299,6 +306,12 @@ const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsAskThreadIdRoute =
+  AuthenticatedOsAskThreadIdRouteImport.update({
+    id: '/$threadId',
+    path: '/$threadId',
+    getParentRoute: () => AuthenticatedOsAskRoute,
+  } as any)
 const AuthenticatedOsBlogIndexRoute =
   AuthenticatedOsBlogIndexRouteImport.update({
     id: '/',
@@ -440,13 +453,14 @@ export interface FileRoutesByFullPath {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
+  '/api/chat': typeof ApiChatRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
-  '/os/ask': typeof AuthenticatedOsAskRoute
+  '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -466,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os/': typeof AuthenticatedOsIndexRoute
+  '/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
@@ -502,13 +517,14 @@ export interface FileRoutesByTo {
   '/pools': typeof PoolsRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/api/chat': typeof ApiChatRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal': typeof JournalIndexRoute
   '/portfolio': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
-  '/os/ask': typeof AuthenticatedOsAskRoute
+  '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/labor': typeof AuthenticatedOsLaborRoute
@@ -519,6 +535,7 @@ export interface FileRoutesByTo {
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
   '/os': typeof AuthenticatedOsIndexRoute
+  '/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
@@ -560,13 +577,14 @@ export interface FileRoutesById {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
+  '/api/chat': typeof ApiChatRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
   '/_authenticated/os/appearance': typeof AuthenticatedOsAppearanceRoute
-  '/_authenticated/os/ask': typeof AuthenticatedOsAskRoute
+  '/_authenticated/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/_authenticated/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -586,6 +604,7 @@ export interface FileRoutesById {
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
+  '/_authenticated/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/_authenticated/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
   '/_authenticated/os/companies/$id': typeof AuthenticatedOsCompaniesIdRoute
   '/_authenticated/os/contacts/$id': typeof AuthenticatedOsContactsIdRoute
@@ -627,6 +646,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/os'
+    | '/api/chat'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal/'
@@ -653,6 +673,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os/'
+    | '/os/ask/$threadId'
     | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
@@ -689,6 +710,7 @@ export interface FileRouteTypes {
     | '/pools'
     | '/process'
     | '/services'
+    | '/api/chat'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal'
@@ -706,6 +728,7 @@ export interface FileRouteTypes {
     | '/os/reports'
     | '/os/tasks'
     | '/os'
+    | '/os/ask/$threadId'
     | '/os/blog/$id'
     | '/os/companies/$id'
     | '/os/contacts/$id'
@@ -746,6 +769,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/_authenticated/os'
+    | '/api/chat'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal/'
@@ -772,6 +796,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
     | '/_authenticated/os/'
+    | '/_authenticated/os/ask/$threadId'
     | '/_authenticated/os/blog/$id'
     | '/_authenticated/os/companies/$id'
     | '/_authenticated/os/contacts/$id'
@@ -812,6 +837,7 @@ export interface RootRouteChildren {
   PortfolioRoute: typeof PortfolioRouteWithChildren
   ProcessRoute: typeof ProcessRoute
   ServicesRoute: typeof ServicesRoute
+  ApiChatRoute: typeof ApiChatRoute
   ApiPublicMediaIdRoute: typeof ApiPublicMediaIdRoute
 }
 
@@ -935,6 +961,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/os'
       preLoaderRoute: typeof AuthenticatedOsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/journal/': {
       id: '/journal/'
@@ -1118,6 +1151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/ask/$threadId': {
+      id: '/_authenticated/os/ask/$threadId'
+      path: '/$threadId'
+      fullPath: '/os/ask/$threadId'
+      preLoaderRoute: typeof AuthenticatedOsAskThreadIdRouteImport
+      parentRoute: typeof AuthenticatedOsAskRoute
+    }
     '/_authenticated/os/blog/': {
       id: '/_authenticated/os/blog/'
       path: '/'
@@ -1268,6 +1308,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedOsAskRouteChildren {
+  AuthenticatedOsAskThreadIdRoute: typeof AuthenticatedOsAskThreadIdRoute
+}
+
+const AuthenticatedOsAskRouteChildren: AuthenticatedOsAskRouteChildren = {
+  AuthenticatedOsAskThreadIdRoute: AuthenticatedOsAskThreadIdRoute,
+}
+
+const AuthenticatedOsAskRouteWithChildren =
+  AuthenticatedOsAskRoute._addFileChildren(AuthenticatedOsAskRouteChildren)
+
 interface AuthenticatedOsBlogRouteChildren {
   AuthenticatedOsBlogIdRoute: typeof AuthenticatedOsBlogIdRoute
   AuthenticatedOsBlogIndexRoute: typeof AuthenticatedOsBlogIndexRoute
@@ -1413,7 +1464,7 @@ const AuthenticatedOsPropertiesRouteWithChildren =
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
   AuthenticatedOsAppearanceRoute: typeof AuthenticatedOsAppearanceRoute
-  AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRoute
+  AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRouteWithChildren
   AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRouteWithChildren
   AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
   AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -1439,7 +1490,7 @@ interface AuthenticatedOsRouteChildren {
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
   AuthenticatedOsAppearanceRoute: AuthenticatedOsAppearanceRoute,
-  AuthenticatedOsAskRoute: AuthenticatedOsAskRoute,
+  AuthenticatedOsAskRoute: AuthenticatedOsAskRouteWithChildren,
   AuthenticatedOsBlogRoute: AuthenticatedOsBlogRouteWithChildren,
   AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
   AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRouteWithChildren,
@@ -1522,6 +1573,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortfolioRoute: PortfolioRouteWithChildren,
   ProcessRoute: ProcessRoute,
   ServicesRoute: ServicesRoute,
+  ApiChatRoute: ApiChatRoute,
   ApiPublicMediaIdRoute: ApiPublicMediaIdRoute,
 }
 export const routeTree = rootRouteImport

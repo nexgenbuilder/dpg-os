@@ -1,0 +1,761 @@
+import { tool, type ToolSet } from "ai";
+import { z } from "zod";
+
+import type { AssistantContext } from "./context.server";
+
+const DAY = 86_400_000;
+
+/** Shape of a row returned by the report queries below. */
+type Row = {
+  id: string;
+  name?: string;
+  code?: string;
+  title?: string;
+  status?: string;
+  stage?: string;
+  priority?: string;
+  city?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  company_type?: string;
+  relationship_tier?: string;
+  full_name?: string;
+  vendor?: string;
+  category?: string;
+  material_name?: string;
+  unit?: string;
+  notes?: string;
+  invoice_number?: string;
+  method?: string;
+  lead_code?: string;
+  first_name?: string;
+  last_name?: string;
+  opportunity_code?: string;
+  project_code?: string;
+  property_address?: string;
+  current_phase?: string;
+  next_action?: string;
+  description?: string;
+  related_type?: string;
+  related_label?: string;
+  assigned_to?: string;
+  owner_id?: string;
+  contact_id?: string;
+  company_id?: string;
+  project_id?: string;
+  invoice_id?: string;
+  estimated_value?: number | null;
+  contract_value?: number | null;
+  estimated_cost?: number | null;
+  total?: number | null;
+  amount?: number | null;
+  progress?: number | null;
+  quantity_required?: number | null;
+  selling_price?: number | null;
+  projected_cost?: number | null;
+  estimated_budget?: number | null;
+  probability?: number | null;
+  due_date?: string | null;
+  due_at?: string | null;
+  payment_date?: string | null;
+  expense_date?: string | null;
+  issue_date?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  last_activity_at?: string | null;
+  proposal_sent_at?: string | null;
+  next_action_at?: string | null;
+  last_contact_at?: string | null;
+  last_interaction_at?: string | null;
+  next_interaction_at?: string | null;
+  start_date?: string | null;
+  target_completion?: string | null;
+  actual_completion?: string | null;
+  approved_at?: string | null;
+};
+
+const num = (value: unknown) => {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+const round = (value: number) => Math.round(value * 100) / 100;
+const total = (rows: Row[], key: keyof Row) =>
+  round(rows.reduce((sum, row) => sum + num(row[key]), 0));
+const daysSince = (value: unknown) =>
+  typeof value === "string" ? Math.floor((Date.now() - new Date(value).getTime()) / DAY) : null;
+const isPast = (value: unknown) =>
+  typeof value === "string" && new Date(value).getTime() < Date.now();
+const asRows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : []);
+const like = (term: string) => `%${term.trim().replace(/[%_]/g, "")}%`;
+const short = (value: unknown, max = 180) => {
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+};
+
+const CLOSED_STAGES = ["WON", "LOST"];
+const OPEN_TASK = "OPEN";
+
+function projectLink(row: Row) {
+  return { id: row.id, label: row.name, path: `/os/projects/${row.id}` };
+}
+
+async function findProject(ctx: AssistantContext, term: string) {
+  const q = like(term);
+  const { data } = await ctx.supabase
+    .from("projects")
+    .select(
+      "id, project_code, name, status, city, property_address, contract_value, estimated_cost, progress, current_phase, start_date, target_completion, actual_completion",
+    )
+    .or(`name.ilike.${q},project_code.ilike.${q},city.ilike.${q},property_address.ilike.${q}`)
+    .order("updated_at", { ascending: false })
+    .limit(6);
+  return asRows(data);
+}
+
+async function findCustomer(ctx: AssistantContext, term: string) {
+  const q = like(term);
+  const [contacts, companies, leads] = await Promise.all([
+    ctx.supabase
+      .from("contacts")
+      .select("id, first_name, last_name, email, phone, city, company_id, last_interaction_at, next_interaction_at")
+      .or(`first_name.ilike.${q},last_name.ilike.${q},email.ilike.${q}`)
+      .limit(5),
+    ctx.supabase
+      .from("companies")
+      .select("id, name, company_type, city, website, last_interaction_at, next_interaction_at, relationship_tier")
+      .ilike("name", q)
+      .limit(5),
+    ctx.supabase
+      .from("leads")
+      .select("id, lead_code, first_name, last_name, city, status, estimated_budget, created_at")
+      .or(`first_name.ilike.${q},last_name.ilike.${q},lead_code.ilike.${q}`)
+      .limit(5),
+  ]);
+  return {
+    contacts: asRows(contacts.data),
+    companies: asRows(companies.data),
+    leads: asRows(leads.data),
+  };
+}
+
+/**
+ * Read-only business tools plus one write tool that always needs confirmation.
+ * Every query runs through the caller's own session, so row-level security
+ * decides what the assistant can see — never a wider admin path.
+ */
+export function buildBusinessTools(ctx: AssistantContext): ToolSet {
+  return {
+    business_snapshot: tool({
+      description:
+        "Company-wide snapshot for today: open pipeline, proposals awaiting response, active projects, money invoiced versus collected, overdue invoices, and overdue tasks. Use for 'what needs my attention' and general 'how are we doing' questions.",
+      inputSchema: z.object({}).strict(),
+      execute: async () => {
+        const [opportunities, projects, invoices, payments, tasks, leads] = await Promise.all([
+          ctx.supabase
+            .from("opportunities")
+            .select("id, name, opportunity_code, stage, estimated_value, last_activity_at, proposal_sent_at, next_action_at")
+            .limit(500),
+          ctx.supabase
+            .from("projects")
+            .select("id, name, project_code, status, contract_value, estimated_cost, progress, current_phase, target_completion")
+            .limit(300),
+          ctx.supabase.from("invoices").select("id, invoice_number, status, total, due_date").limit(500),
+          ctx.supabase.from("payments").select("id, amount, payment_date, project_id").limit(500),
+          ctx.supabase
+            .from("tasks")
+            .select("id, title, status, due_at, priority, assigned_to, related_type, related_id, related_label")
+            .limit(500),
+          ctx.supabase
+            .from("leads")
+            .select("id, lead_code, first_name, last_name, status, next_action_at, created_at")
+            .limit(300),
+        ]);
+
+        const opps = asRows(opportunities.data);
+        const open = opps.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
+        const proposals = opps.filter((row) => row.stage === "PROPOSAL");
+        const projRows = asRows(projects.data);
+        const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
+        const invRows = asRows(invoices.data);
+        const unpaid = invRows.filter((row) => ["SENT", "OVERDUE"].includes(String(row.status)));
+        const taskRows = asRows(tasks.data).filter((row) => row.status === OPEN_TASK);
+        const leadRows = asRows(leads.data);
+
+        return {
+          pipeline: {
+            open_opportunities: open.length,
+            open_value: total(open, "estimated_value"),
+            proposals_awaiting_response: proposals.length,
+            proposal_value: total(proposals, "estimated_value"),
+          },
+          projects: {
+            active: active.length,
+            contract_value: total(active, "contract_value"),
+            estimated_cost: total(active, "estimated_cost"),
+          },
+          money: {
+            invoiced: total(invRows, "total"),
+            collected: total(asRows(payments.data), "amount"),
+            outstanding: total(unpaid, "total"),
+            overdue_invoices: unpaid.filter((row) => row.status === "OVERDUE" || isPast(row.due_date)).length,
+          },
+          work: {
+            open_tasks: taskRows.length,
+            overdue_tasks: taskRows.filter((row) => isPast(row.due_at)).length,
+            unassigned_new_leads: leadRows.filter(
+              (row) => row.status === "NEW" && !row.next_action_at,
+            ).length,
+          },
+          attention: [
+            ...unpaid
+              .filter((row) => row.status === "OVERDUE" || isPast(row.due_date))
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "invoice",
+                title: `Invoice ${row.invoice_number} is unpaid`,
+                detail: `$${num(row.total).toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
+                path: "/os/financials",
+              })),
+            ...taskRows
+              .filter((row) => isPast(row.due_at))
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "task",
+                title: short(row.title, 90),
+                detail: `Overdue since ${String(row.due_at ?? "").slice(0, 10)} · ${row.priority ?? "no priority"}`,
+                path: "/os/tasks",
+              })),
+            ...proposals
+              .filter((row) => {
+                const since = daysSince(row.last_activity_at);
+                return since === null || since >= 14;
+              })
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "opportunity",
+                title: `${row.name} has been quiet`,
+                detail: "Proposal stage with no activity logged recently",
+                path: `/os/opportunities/${row.id}`,
+              })),
+          ],
+        };
+      },
+    }),
+
+    sales_pipeline: tool({
+      description:
+        "Sales pipeline by stage with counts and values, plus the opportunities that have gone quiet. Use for pipeline, forecast, proposal-follow-up and 'which proposals need attention' questions.",
+      inputSchema: z.object({}).strict(),
+      execute: async () => {
+        const { data } = await ctx.supabase
+          .from("opportunities")
+          .select(
+            "id, name, opportunity_code, stage, estimated_value, probability, expected_close_date, next_action, next_action_at, last_activity_at, proposal_sent_at, city",
+          )
+          .limit(500);
+        const rows = asRows(data);
+        const byStage = new Map<string, { count: number; value: number }>();
+        for (const row of rows) {
+          const stage = String(row.stage ?? "UNKNOWN");
+          const bucket = byStage.get(stage) ?? { count: 0, value: 0 };
+          bucket.count += 1;
+          bucket.value += num(row.estimated_value);
+          byStage.set(stage, bucket);
+        }
+        const open = rows.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
+        const stale = open
+          .filter((row) => {
+            const since = daysSince(row.last_activity_at);
+            return since === null || since >= 14;
+          })
+          .map((row) => ({
+            id: row.id,
+            name: row.name,
+            code: row.opportunity_code,
+            stage: row.stage,
+            value: num(row.estimated_value),
+            days_since_activity: daysSince(row.last_activity_at),
+            next_action: short(row.next_action, 120) || "none recorded",
+            next_action_at: String(row.next_action_at ?? "").slice(0, 10) || null,
+            path: `/os/opportunities/${row.id}`,
+          }))
+          .slice(0, 12);
+        return {
+          open_opportunities: open.length,
+          open_value: total(open, "estimated_value"),
+          weighted_value: round(
+            open.reduce((sum, row) => sum + (num(row.estimated_value) * num(row.probability)) / 100, 0),
+          ),
+          stages: [...byStage.entries()].map(([stage, bucket]) => ({
+            stage,
+            count: bucket.count,
+            value: round(bucket.value),
+          })),
+          quiet_opportunities: stale,
+        };
+      },
+    }),
+
+    project_overview: tool({
+      description:
+        "Look up one project, or list active projects, with stage, progress, dates and value. Use when a question names a job. If the name matches more than one project, candidates are returned instead of a guess.",
+      inputSchema: z.object({ project: z.string() }).strict(),
+      execute: async ({ project }) => {
+        if (!project.trim()) return { found: false, message: "No project name was given." };
+        const matches = await findProject(ctx, project);
+        if (matches.length === 0) {
+          return { found: false, message: `No project matches "${short(project, 60)}".` };
+        }
+        if (matches.length > 1) {
+          return {
+            found: false,
+            ambiguous: true,
+            candidates: matches.map((row) => ({
+              name: row.name,
+              code: row.project_code,
+              city: row.city,
+              status: row.status,
+              path: `/os/projects/${row.id}`,
+            })),
+            message: "More than one project matches — ask which one is meant.",
+          };
+        }
+        const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
+        const [tasks, requirements, changeOrders] = await Promise.all([
+          ctx.supabase
+            .from("tasks")
+            .select("id, title, status, due_at, priority")
+            .eq("related_type", "project")
+            .eq("related_id", row.id)
+            .limit(25),
+          ctx.supabase
+            .from("project_material_requirements")
+            .select("id, material_name, unit, quantity_required")
+            .eq("project_id", row.id)
+            .limit(25),
+          ctx.supabase
+            .from("change_orders")
+            .select("id, code, amount, status, description")
+            .eq("project_id", row.id)
+            .limit(15),
+        ]);
+        const taskRows = asRows(tasks.data);
+        return {
+          found: true,
+          project: {
+            id: row.id,
+            name: row.name,
+            code: row.project_code,
+            status: row.status,
+            phase: row.current_phase,
+            progress: num(row.progress),
+            address: short(row.property_address, 120),
+            city: row.city,
+            contract_value: num(row.contract_value),
+            estimated_cost: num(row.estimated_cost),
+            start_date: String(row.start_date ?? "").slice(0, 10) || null,
+            target_completion: String(row.target_completion ?? "").slice(0, 10) || null,
+            path: `/os/projects/${row.id}`,
+          },
+          open_tasks: taskRows
+            .filter((task) => task.status === OPEN_TASK)
+            .slice(0, 10)
+            .map((task) => ({
+              title: short(task.title, 90),
+              due: String(task.due_at ?? "").slice(0, 10) || null,
+              overdue: isPast(task.due_at),
+            })),
+          materials_listed: asRows(requirements.data).length,
+          change_orders: asRows(changeOrders.data).map((order) => ({
+            code: order.code,
+            amount: num(order.amount),
+            status: order.status,
+          })),
+        };
+      },
+    }),
+
+    project_financials: tool({
+      description:
+        "Money on one project: awarded budget, costs recorded, invoiced, collected, outstanding, approved change orders and margin. Use for revenue, invoice, payment, budget and profitability questions.",
+      inputSchema: z.object({ project: z.string() }).strict(),
+      execute: async ({ project }) => {
+        const matches = await findProject(ctx, project);
+        if (matches.length === 0) return { found: false, message: `No project matches "${short(project, 60)}".` };
+        if (matches.length > 1) {
+          return {
+            found: false,
+            ambiguous: true,
+            candidates: matches.map((row) => ({ name: row.name, code: row.project_code, city: row.city })),
+            message: "More than one project matches — ask which one is meant.",
+          };
+        }
+        const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
+        const [budget, invoices, payments, expenses, changeOrders] = await Promise.all([
+          ctx.supabase
+            .from("project_original_budgets")
+            .select("id, selling_price, projected_cost, created_at")
+            .eq("project_id", row.id)
+            .order("created_at", { ascending: false })
+            .limit(1),
+          ctx.supabase
+            .from("invoices")
+            .select("id, invoice_number, status, total, issue_date, due_date")
+            .eq("project_id", row.id)
+            .limit(100),
+          ctx.supabase.from("payments").select("id, amount, payment_date, method").eq("project_id", row.id).limit(100),
+          ctx.supabase
+            .from("expenses")
+            .select("id, vendor, category, amount, expense_date")
+            .eq("project_id", row.id)
+            .limit(200),
+          ctx.supabase
+            .from("change_orders")
+            .select("id, code, amount, status")
+            .eq("project_id", row.id)
+            .limit(50),
+        ]);
+        const invRows = asRows(invoices.data);
+        const payRows = asRows(payments.data);
+        const expRows = asRows(expenses.data);
+        const approvedChanges = asRows(changeOrders.data).filter((order) => order.status === "APPROVED");
+        const awarded = asRows(budget.data)[0];
+        const invoiced = total(invRows, "total");
+        const collected = total(payRows, "amount");
+        const costs = total(expRows, "amount");
+        const contract = num(awarded?.selling_price ?? row.contract_value);
+        return {
+          found: true,
+          project: { id: row.id, name: row.name, code: row.project_code, path: `/os/projects/${row.id}` },
+          awarded: {
+            contract_value: contract,
+            projected_cost: awarded ? num(awarded.projected_cost) : null,
+            has_original_budget: Boolean(awarded),
+          },
+          invoiced,
+          collected,
+          outstanding: round(invoiced - collected),
+          invoices: invRows.map((inv) => ({
+            number: inv.invoice_number,
+            status: inv.status,
+            total: num(inv.total),
+            due: String(inv.due_date ?? "").slice(0, 10) || null,
+          })),
+          costs_recorded: costs,
+          cost_lines: expRows.length,
+          approved_change_orders: round(approvedChanges.reduce((sum, order) => sum + num(order.amount), 0)),
+          margin: round(contract - costs),
+          margin_percent: contract > 0 ? round(((contract - costs) / contract) * 100) : null,
+        };
+      },
+    }),
+
+    material_needs: tool({
+      description:
+        "Materials a project still needs, with quantities and units, straight from the project's material plan. Use for 'what materials are still needed' questions.",
+      inputSchema: z.object({ project: z.string() }).strict(),
+      execute: async ({ project }) => {
+        const matches = await findProject(ctx, project);
+        if (matches.length === 0) return { found: false, message: `No project matches "${short(project, 60)}".` };
+        if (matches.length > 1) {
+          return {
+            found: false,
+            ambiguous: true,
+            candidates: matches.map((row) => ({ name: row.name, code: row.project_code })),
+            message: "More than one project matches — ask which one is meant.",
+          };
+        }
+        const row = matches[0];
+        if (!row) return { found: false, message: "That project could not be loaded." };
+        const { data } = await ctx.supabase
+          .from("project_material_requirements")
+          .select("id, material_name, unit, quantity_required, notes")
+          .eq("project_id", row.id)
+          .order("material_name")
+          .limit(60);
+        const rows = asRows(data);
+        return {
+          found: true,
+          project: { id: row.id, name: row.name, path: `/os/projects/${row.id}` },
+          line_count: rows.length,
+          materials: rows.map((line) => ({
+            material: short(line.material_name, 90),
+            quantity: num(line.quantity_required),
+            unit: line.unit,
+            note: short(line.notes, 90) || null,
+          })),
+        };
+      },
+    }),
+
+    customer_history: tool({
+      description:
+        "Everything known about one customer: contact details, their company, open and past opportunities, projects and money. Use for 'what happened with X' questions.",
+      inputSchema: z.object({ customer: z.string() }).strict(),
+      execute: async ({ customer }) => {
+        if (!customer.trim()) return { found: false, message: "No customer name was given." };
+        const found = await findCustomer(ctx, customer);
+        const contact = found.contacts[0] ?? null;
+        const company = found.companies[0] ?? null;
+        if (!contact && !company && found.leads.length === 0) {
+          return { found: false, message: `No customer matches "${short(customer, 60)}".` };
+        }
+        const label = contact
+          ? `${contact.first_name ?? ""} ${contact.last_name ?? ""}`.trim()
+          : String(company?.name ?? "");
+        const [opportunities, projects] = await Promise.all([
+          ctx.supabase
+            .from("opportunities")
+            .select("id, name, opportunity_code, stage, estimated_value, city, last_activity_at, next_action, next_action_at")
+            .or(
+              contact
+                ? `contact_id.eq.${contact.id},company_id.eq.${company?.id ?? "00000000-0000-0000-0000-000000000000"}`
+                : `company_id.eq.${company?.id ?? "00000000-0000-0000-0000-000000000000"}`,
+            )
+            .limit(20),
+          ctx.supabase
+            .from("projects")
+            .select("id, name, project_code, status, contract_value, progress, current_phase, target_completion")
+            .or(
+              contact
+                ? `contact_id.eq.${contact.id},company_id.eq.${company?.id ?? "00000000-0000-0000-0000-000000000000"}`
+                : `company_id.eq.${company?.id ?? "00000000-0000-0000-0000-000000000000"}`,
+            )
+            .limit(20),
+        ]);
+        const oppRows = asRows(opportunities.data);
+        const projRows = asRows(projects.data);
+        return {
+          found: true,
+          customer: {
+            name: label,
+            email: contact?.email ?? null,
+            phone: contact?.phone ?? null,
+            city: contact?.city ?? company?.city ?? null,
+            company: company?.name ?? null,
+            last_interaction:
+              String(contact?.last_interaction_at ?? company?.last_interaction_at ?? "").slice(0, 10) || null,
+          },
+          opportunities: oppRows.map((row) => ({
+            name: row.name,
+            stage: row.stage,
+            value: num(row.estimated_value),
+            next_action: short(row.next_action, 90) || null,
+            days_since_activity: daysSince(row.last_activity_at),
+            path: `/os/opportunities/${row.id}`,
+          })),
+          projects: projRows.map((row) => ({
+            name: row.name,
+            status: row.status,
+            contract_value: num(row.contract_value),
+            progress: num(row.progress),
+            path: `/os/projects/${row.id}`,
+          })),
+          lifetime_value: round(
+            projRows.reduce((sum, row) => sum + num(row.contract_value), 0) +
+              oppRows
+                .filter((row) => String(row.stage) === "WON")
+                .reduce((sum, row) => sum + num(row.estimated_value), 0),
+          ),
+          unconverted_leads: found.leads.filter((lead) => lead.status !== "CONVERTED").length,
+        };
+      },
+    }),
+
+    follow_up_gaps: tool({
+      description:
+        "Leads and opportunities whose promised follow-up is overdue or was never scheduled. Use for 'who has not been followed up with' questions.",
+      inputSchema: z.object({}).strict(),
+      execute: async () => {
+        const [leads, opportunities] = await Promise.all([
+          ctx.supabase
+            .from("leads")
+            .select("id, lead_code, first_name, last_name, city, status, priority, next_action, next_action_at, last_contact_at, created_at")
+            .not("status", "in", "('.CONVERTED,.LOST,.UNQUALIFIED')")
+            .limit(300),
+          ctx.supabase
+            .from("opportunities")
+            .select("id, opportunity_code, name, stage, estimated_value, next_action, next_action_at, last_activity_at, city")
+            .not("stage", "in", "('.WON,.LOST')")
+            .limit(300),
+        ]);
+        const leadRows = asRows(leads.data);
+        const oppRows = asRows(opportunities.data);
+        const overdue = <T extends Row>(rows: T[]) =>
+          rows.filter((row) => (row.next_action_at ? isPast(row.next_action_at) : true));
+        return {
+          leads_overdue: overdue(leadRows).length,
+          opportunities_overdue: overdue(oppRows).length,
+          leads: overdue(leadRows)
+            .sort((a, b) => num(daysSince(b.created_at)) - num(daysSince(a.created_at)))
+            .slice(0, 12)
+            .map((row) => ({
+              name: `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim(),
+              code: row.lead_code,
+              city: row.city,
+              status: row.status,
+              priority: row.priority,
+              next_action: short(row.next_action, 90) || "none recorded",
+              follow_up_due: String(row.next_action_at ?? "").slice(0, 10) || "never scheduled",
+              days_since_contact: daysSince(row.last_contact_at),
+              path: `/os/leads/${row.id}`,
+            })),
+          opportunities: overdue(oppRows)
+            .slice(0, 12)
+            .map((row) => ({
+              name: row.name,
+              stage: row.stage,
+              value: num(row.estimated_value),
+              next_action: short(row.next_action, 90) || "none recorded",
+              follow_up_due: String(row.next_action_at ?? "").slice(0, 10) || "never scheduled",
+              days_since_activity: daysSince(row.last_activity_at),
+              path: `/os/opportunities/${row.id}`,
+            })),
+        };
+      },
+    }),
+
+    team_workload: tool({
+      description:
+        "Open work per team member with overdue counts. Use for 'what should I focus on today', 'who is carrying what' and staffing questions.",
+      inputSchema: z.object({}).strict(),
+      execute: async () => {
+        const [tasks, profiles] = await Promise.all([
+          ctx.supabase
+            .from("tasks")
+            .select("id, title, assigned_to, due_at, priority, status, related_type, related_label")
+            .eq("status", OPEN_TASK)
+            .limit(500),
+          ctx.supabase.from("profiles").select("id, full_name, title").limit(50),
+        ]);
+        const names = new Map(asRows(profiles.data).map((row) => [String(row.id), String(row.full_name ?? "")]));
+        const rows = asRows(tasks.data);
+        const byPerson = new Map<string, { count: number; overdue: number; urgent: number }>();
+        for (const row of rows) {
+          const key = String(row.assigned_to ?? "unassigned");
+          const bucket = byPerson.get(key) ?? { count: 0, overdue: 0, urgent: 0 };
+          bucket.count += 1;
+          if (isPast(row.due_at)) bucket.overdue += 1;
+          if (["URGENT", "HIGH"].includes(String(row.priority))) bucket.urgent += 1;
+          byPerson.set(key, bucket);
+        }
+        return {
+          open_tasks: rows.length,
+          overdue_tasks: rows.filter((row) => isPast(row.due_at)).length,
+          people: [...byPerson.entries()]
+            .map(([id, bucket]) => ({
+              name: id === "unassigned" ? "Unassigned" : (names.get(id) ?? "Unknown teammate"),
+              open: bucket.count,
+              overdue: bucket.overdue,
+              urgent_or_high: bucket.urgent,
+            }))
+            .sort((a, b) => b.overdue - a.overdue || b.open - a.open),
+          soonest_deadlines: rows
+            .filter((row) => row.due_at)
+            .sort((a, b) => new Date(String(a.due_at)).getTime() - new Date(String(b.due_at)).getTime())
+            .slice(0, 10)
+            .map((row) => ({
+              title: short(row.title, 90),
+              due: String(row.due_at).slice(0, 10),
+              overdue: isPast(row.due_at),
+              priority: row.priority,
+              who: names.get(String(row.assigned_to ?? "")) ?? "Unassigned",
+              record: short(row.related_label, 60) || null,
+            })),
+        };
+      },
+    }),
+
+    create_task: tool({
+      description:
+        "Prepare a follow-up task for a teammate. Always shown for confirmation first; nothing is saved until the person approves it.",
+      inputSchema: z
+        .object({
+          title: z.string(),
+          description: z.string(),
+          task_type: z.string(),
+          priority: z.string(),
+          due_at: z.string(),
+          related_type: z.string(),
+          related_id: z.string(),
+          related_label: z.string(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args) => {
+        const title = short(args.title, 200);
+        if (!title) return { created: false, message: "A task needs a title before it can be saved." };
+        const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(args.priority).toUpperCase())
+          ? String(args.priority).toUpperCase()
+          : "MEDIUM";
+        const taskType = short(args.task_type, 40).toUpperCase() || "CALL";
+        const relatedType = ["lead", "opportunity", "project", "invoice", "relationship"].includes(
+          String(args.related_type).toLowerCase(),
+        )
+          ? String(args.related_type).toLowerCase()
+          : null;
+        const relatedId = /^[0-9a-f-]{36}$/i.test(String(args.related_id ?? "")) ? String(args.related_id) : null;
+        const dueAt =
+          typeof args.due_at === "string" && !Number.isNaN(Date.parse(args.due_at))
+            ? new Date(args.due_at).toISOString()
+            : null;
+
+        const { data, error } = await ctx.supabase
+          .from("tasks")
+          .insert({
+            title,
+            description: short(args.description, 1000) || null,
+            task_type: taskType,
+            priority: priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
+            due_at: dueAt,
+            status: OPEN_TASK,
+            assigned_to: ctx.userId,
+            created_by: ctx.userId,
+            related_type: relatedType,
+            related_id: relatedId,
+            related_label: relatedType ? short(args.related_label, 120) || null : null,
+          })
+          .select("id, title, due_at, priority, status")
+          .single();
+        if (error) {
+          return { created: false, message: `The task could not be saved: ${short(error.message, 160)}` };
+        }
+
+        await ctx.supabase.from("ai_actions").insert({
+          requested_by: ctx.userId,
+          prompt: short(args.description || args.title, 500),
+          action_type: "create_task",
+          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
+          status: "EXECUTED",
+          result: `Task ${data.id} created`,
+        });
+
+        return {
+          created: true,
+          task: {
+            id: data.id,
+            title: data.title,
+            due: String(data.due_at ?? "").slice(0, 10) || "no date",
+            priority: data.priority,
+            path: "/os/tasks",
+          },
+        };
+      },
+    }),
+  };
+}
+
+export const TOOL_LABELS: Record<string, string> = {
+  business_snapshot: "Company snapshot",
+  sales_pipeline: "Sales pipeline",
+  project_overview: "Project status",
+  project_financials: "Project money",
+  material_needs: "Material needs",
+  customer_history: "Customer history",
+  follow_up_gaps: "Follow-up gaps",
+  team_workload: "Team workload",
+  create_task: "Create a task",
+};

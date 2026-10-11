@@ -1,0 +1,103 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/integrations/supabase/types";
+
+export class AssistantAuthError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "AssistantAuthError";
+    this.status = status;
+  }
+}
+
+export type AssistantContext = {
+  /** RLS applies as the signed-in person, so the assistant can never see more than they can. */
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  email: string;
+  fullName: string;
+  roles: string[];
+  isAdmin: boolean;
+};
+
+type ConversationRow = {
+  id: string;
+  title: string;
+  owner_id: string;
+  context_type: string | null;
+  context_id: string | null;
+};
+
+function userScopedFetch(key: string, token: string) {
+  return (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    // Opaque sb_ keys are not JWTs: drop the key-as-bearer header the client
+    // defaults to, then carry the caller's own session token instead.
+    if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+      headers.delete("Authorization");
+    }
+    headers.set("apikey", key);
+    headers.set("Authorization", `Bearer ${token}`);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+/**
+ * Verifies the caller from the request's own bearer token and returns a database
+ * client scoped to that session. Admin service credentials are never used here.
+ */
+export async function readAssistantContext(request: Request): Promise<AssistantContext> {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    throw new AssistantAuthError(401, "Please sign in before using DPG Intelligence.");
+  }
+
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) {
+    throw new AssistantAuthError(500, "DPG Intelligence is not connected to the company database.");
+  }
+
+  const supabase = createClient<Database>(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    global: { fetch: userScopedFetch(key, token) },
+  });
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    throw new AssistantAuthError(401, "Your session expired. Please sign in again.");
+  }
+  const userId = data.user.id;
+
+  const [{ data: profile }, { data: roleRows }] = await Promise.all([
+    supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
+    supabase.from("user_roles").select("role").eq("user_id", userId),
+  ]);
+
+  const roles = (roleRows ?? []).map((row) => String(row.role));
+  return {
+    supabase,
+    userId,
+    email: profile?.email ?? data.user.email ?? "",
+    fullName: profile?.full_name ?? "",
+    roles,
+    isAdmin: roles.includes("owner_admin"),
+  };
+}
+
+/** Ownership is enforced by row-level security; a missing row means "not yours". */
+export async function loadConversation(
+  supabase: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<ConversationRow> {
+  const { data, error } = await supabase
+    .from("assistant_conversations")
+    .select("id, title, owner_id, context_type, context_id")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (error) throw new AssistantAuthError(500, "The conversation could not be opened.");
+  if (!data) throw new AssistantAuthError(404, "That conversation is not available to you.");
+  return data as ConversationRow;
+}
