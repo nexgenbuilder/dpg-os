@@ -47,6 +47,13 @@ Ricardo requested a simpler, easier-to-understand CRM on September 20. This is a
 - [x] Verify owner/CRM primary workflows on mobile and desktop without backend changes.
 - [ ] Verify every non-owner workspace with separate authenticated role sessions; preview session injection prevented account switching in automated checks.
 
+## DPG OS commercial product — Sprint 2
+
+- [x] Build the customer-safe Proposal Studio and version workflow.
+- [x] Upgrade proposal email composition and Communications history.
+- [x] Build the Media Studio, safer uploads, reusable picker, and non-destructive archive.
+- [x] Verify proposal, communications, media, blog, CRM, and public-site flows across viewports.
+
 ## Project materials continuation — September 21
 
 PR #2 is merged and R requested continued work centered on each project's materials, allocation and value. The original live acceptance gates remain open. See [Project materials checkpoint](docs/project-materials-checkpoint.md) for the source changes, migration order and remaining work.

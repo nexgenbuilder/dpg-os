@@ -695,14 +695,28 @@ button[class*="bg-accent"]:active {
 
 /* Branded proposal sheet — customer-facing, printable to PDF. */
 .proposal-sheet {
-  background: #ffffff;
-  color: #14120f;
+  --proposal-paper: oklch(1 0 0);
+  --proposal-ink: oklch(0.18 0.01 75);
+  --proposal-muted: oklch(0.49 0.015 75);
+  --proposal-rule: oklch(0.9 0.012 75);
+  --proposal-accent: var(--accent);
+  background: var(--proposal-paper);
+  color: var(--proposal-ink);
 }
 .proposal-sheet .proposal-rule {
-  border-color: #e2ded7;
+  border-color: var(--proposal-rule);
 }
 .proposal-sheet .proposal-muted {
-  color: #6b665e;
+  color: var(--proposal-muted);
+}
+.proposal-sheet .proposal-strong {
+  color: var(--proposal-ink);
+}
+.proposal-sheet .proposal-accent {
+  color: var(--proposal-accent);
+}
+.proposal-section {
+  break-inside: avoid;
 }
 @media print {
   .no-print {
@@ -719,6 +733,9 @@ button[class*="bg-accent"]:active {
     margin: 0;
     max-width: none;
     box-shadow: none;
+  }
+  .proposal-section {
+    break-inside: avoid;
   }
   @page {
     margin: 14mm;

@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Keep role workspace insights read-only over existing records and shared calculation helpers, because dashboards must never create a second source of operational or financial truth.
+- Keep shared media archival non-destructive and reference-aware, because website, journal, and frozen proposal assets may reuse one stored file.
