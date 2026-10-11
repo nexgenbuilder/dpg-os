@@ -24,11 +24,7 @@ import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./prompt.server.ts";
 
 const MAX_TURNS = 60;
 
-type MessageRow = {
-  conversation_id: string;
-  role: string;
-  content: UIMessage;
-};
+type MessageRow = Database["public"]["Tables"]["assistant_messages"]["Insert"];
 
 function statusOf(error: unknown): number {
   const record = error as { statusCode?: unknown; status?: unknown };

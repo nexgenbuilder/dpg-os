@@ -21,7 +21,6 @@ export function assistantThreadsQueryOptions() {
       const { data, error } = await supabase
         .from("assistant_conversations")
         .select("id, title, context_type, context_id, created_at, updated_at")
-        .eq("archived", false)
         .order("updated_at", { ascending: false })
         .limit(50);
       if (error) throw new Error(error.message);

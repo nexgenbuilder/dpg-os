@@ -5,14 +5,83 @@ import type { AssistantContext } from "./context.server";
 
 const DAY = 86_400_000;
 
-type Row = Record<string, unknown>;
+/** Shape of a row returned by the report queries below. */
+type Row = {
+  id: string;
+  name?: string;
+  code?: string;
+  title?: string;
+  status?: string;
+  stage?: string;
+  priority?: string;
+  city?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  company_type?: string;
+  relationship_tier?: string;
+  full_name?: string;
+  vendor?: string;
+  category?: string;
+  material_name?: string;
+  unit?: string;
+  notes?: string;
+  invoice_number?: string;
+  method?: string;
+  lead_code?: string;
+  first_name?: string;
+  last_name?: string;
+  opportunity_code?: string;
+  project_code?: string;
+  property_address?: string;
+  current_phase?: string;
+  next_action?: string;
+  description?: string;
+  related_type?: string;
+  related_label?: string;
+  assigned_to?: string;
+  owner_id?: string;
+  contact_id?: string;
+  company_id?: string;
+  project_id?: string;
+  invoice_id?: string;
+  estimated_value?: number | null;
+  contract_value?: number | null;
+  estimated_cost?: number | null;
+  total?: number | null;
+  amount?: number | null;
+  progress?: number | null;
+  quantity_required?: number | null;
+  selling_price?: number | null;
+  projected_cost?: number | null;
+  estimated_budget?: number | null;
+  probability?: number | null;
+  due_date?: string | null;
+  due_at?: string | null;
+  payment_date?: string | null;
+  expense_date?: string | null;
+  issue_date?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  last_activity_at?: string | null;
+  proposal_sent_at?: string | null;
+  next_action_at?: string | null;
+  last_contact_at?: string | null;
+  last_interaction_at?: string | null;
+  next_interaction_at?: string | null;
+  start_date?: string | null;
+  target_completion?: string | null;
+  actual_completion?: string | null;
+  approved_at?: string | null;
+};
 
 const num = (value: unknown) => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 const round = (value: number) => Math.round(value * 100) / 100;
-const total = (rows: Row[], key: string) => round(rows.reduce((sum, row) => sum + num(row[key]), 0));
+const total = (rows: Row[], key: keyof Row) =>
+  round(rows.reduce((sum, row) => sum + num(row[key]), 0));
 const daysSince = (value: unknown) =>
   typeof value === "string" ? Math.floor((Date.now() - new Date(value).getTime()) / DAY) : null;
 const isPast = (value: unknown) =>
