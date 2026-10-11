@@ -7,6 +7,7 @@ import {
   Home,
   CalendarCheck,
   HardHat,
+  Target,
   LogOut,
   Menu,
   Search,
@@ -19,18 +20,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { canSee, navGroups, ROLE_LABELS } from "@/lib/os-nav";
 import { initials, useOsSession } from "@/lib/os-session";
 
-type SearchHit = { group: string; label: string; sub: string; to: string };
+type SearchHit = { group: string; label: string; sub: string; to: string; id?: string };
 
 function useNotifications(userId: string | undefined) {
   return useQuery({
     queryKey: ["os-notifications", userId],
     enabled: Boolean(userId),
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("notifications")
         .select("id, title, body, is_read, created_at")
         .order("created_at", { ascending: false })
         .limit(12);
+      if (error) throw error;
       return data ?? [];
     },
   });
@@ -81,6 +83,7 @@ function useGlobalSearch(term: string) {
           label: `${r.first_name} ${r.last_name}`,
           sub: `${r.lead_code} · ${r.city ?? ""}`,
           to: "/os/leads",
+          id: r.id,
         }),
       );
       (contacts.data ?? []).forEach((r) =>
@@ -100,6 +103,7 @@ function useGlobalSearch(term: string) {
           label: r.name,
           sub: `${r.opportunity_code} · ${r.stage}`,
           to: "/os/opportunities",
+          id: r.id,
         }),
       );
       (projects.data ?? []).forEach((r) =>
@@ -108,6 +112,7 @@ function useGlobalSearch(term: string) {
           label: r.name,
           sub: `${r.project_code} · ${r.status}`,
           to: "/os/projects",
+          id: r.id,
         }),
       );
       (tasks.data ?? []).forEach((r) =>
@@ -153,6 +158,18 @@ export function OsShell({ children }: { children: ReactNode }) {
   const isActive = (to: string) =>
     currentPath === to || (to !== "/os" && currentPath.startsWith(`${to}/`));
   const currentItem = visibleItems.find((item) => isActive(item.to));
+  const isSales = roles.some((role) => role === "sales_rep" || role === "business_development");
+  const mobileItems = isSales
+    ? [
+        { label: "Home", to: "/os", icon: Home },
+        { label: "Leads", to: "/os/leads", icon: Target },
+        { label: "Pipeline", to: "/os/opportunities", icon: HardHat },
+      ]
+    : [
+        { label: "Home", to: "/os", icon: Home },
+        { label: "Projects", to: "/os/projects", icon: HardHat },
+        { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
+      ];
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -385,10 +402,18 @@ export function OsShell({ children }: { children: ReactNode }) {
             ) : visibleHits.length === 0 ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">No matching records.</p>
             ) : (
-              visibleHits.map((hit, i) => (
-                <Link
+              visibleHits.map((hit, i) => {
+                const detailTo = hit.id && hit.to === "/os/leads"
+                  ? "/os/leads/$id"
+                  : hit.id && hit.to === "/os/opportunities"
+                    ? "/os/opportunities/$id"
+                    : hit.id && hit.to === "/os/projects"
+                      ? "/os/projects/$id"
+                      : hit.to;
+                return <Link
                   key={`${hit.group}-${i}`}
-                  to={hit.to}
+                  to={detailTo}
+                  params={hit.id ? { id: hit.id } : undefined}
                   onClick={() => setSearchOpen(false)}
                   className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-[var(--os-surface)]"
                 >
@@ -397,8 +422,8 @@ export function OsShell({ children }: { children: ReactNode }) {
                     <span className="block truncate text-xs text-muted-foreground">{hit.sub}</span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{hit.group}</span>
-                </Link>
-              ))
+                </Link>;
+              })
             )}
           </div>
         </DialogContent>
@@ -408,11 +433,7 @@ export function OsShell({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[var(--os-border)] bg-[var(--os-panel)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {[
-          { label: "Home", to: "/os", icon: Home },
-          { label: "Projects", to: "/os/projects", icon: HardHat },
-          { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
-        ].map((item) => (
+        {mobileItems.map((item) => (
           <Link
             key={item.to}
             to={item.to}

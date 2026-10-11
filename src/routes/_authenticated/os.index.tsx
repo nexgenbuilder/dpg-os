@@ -25,6 +25,7 @@ import {
 } from "@/components/os/os-ui";
 import heroImage from "@/assets/dpg-hero.jpg";
 import { OsActionLink } from "@/components/os/os-actions";
+import { OsActionButton } from "@/components/os/os-actions";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
 
 export const Route = createFileRoute("/_authenticated/os/")({
@@ -53,13 +54,13 @@ function useCommandCenter() {
           supabase
             .from("projects")
             .select(
-              "id, name, project_code, status, progress, contract_value, estimated_cost, current_phase",
+              "id, name, project_code, status, progress, contract_value, estimated_cost, current_phase, project_manager_id",
             ),
           supabase.from("invoices").select("id, invoice_number, total, status, due_date"),
           supabase.from("payments").select("amount, payment_date"),
           supabase
             .from("tasks")
-            .select("id, title, status, due_at, priority")
+            .select("id, title, status, due_at, priority, assigned_to")
             .in("status", ["OPEN", "IN_PROGRESS"])
             .order("due_at", { ascending: true }),
           supabase
@@ -145,6 +146,11 @@ function useCommandCenter() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const overdueTasks = (tasks.data ?? []).filter((t) => t.due_at && new Date(t.due_at) < today);
+      const workload = new Map<string, number>();
+      for (const task of tasks.data ?? []) {
+        const key = task.assigned_to ?? "Unassigned";
+        workload.set(key, (workload.get(key) ?? 0) + 1);
+      }
 
       return {
         activePipeline,
@@ -157,6 +163,7 @@ function useCommandCenter() {
         overdue,
         staleProposals,
         overdueTasks,
+        workload: [...workload.entries()].sort((a, b) => b[1] - a[1]),
         summaries: summaries.data ?? [],
         activities: activities.data ?? [],
         schemaReady: changeOrders.schemaReady,
@@ -183,21 +190,16 @@ function OwnerCommandCenter() {
 
   return (
     <>
-      <section
-        className="os-home-hero mb-6 overflow-hidden rounded-2xl border border-[var(--os-border)]"
-        style={{
-          backgroundImage: `linear-gradient(90deg, #101010f5 0%, #101010b0 55%, #10101055 100%), url(${heroImage})`,
-        }}
-      >
+       <section className="os-home-hero mb-6 overflow-hidden rounded-xl border border-[var(--os-border)]" style={{ backgroundImage: `linear-gradient(90deg, var(--os-hero-start) 0%, var(--os-hero-mid) 55%, var(--os-hero-end) 100%), url(${heroImage})` }}>
         <div className="flex min-h-48 flex-wrap items-end justify-between gap-5 p-6 sm:p-8">
           <div>
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-orange-300">
+             <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-accent">
               DPG Outdoor Living · Your workspace
             </p>
-            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+             <h1 className="text-3xl font-semibold text-[var(--os-hero-foreground)] sm:text-4xl">
               {greeting()}, {firstName}.
             </h1>
-            <p className="mt-3 text-sm text-zinc-200">
+             <p className="mt-3 text-sm text-[var(--os-hero-muted)]">
               Your projects, priorities, and next steps in one place.
             </p>
           </div>
@@ -214,9 +216,7 @@ function OwnerCommandCenter() {
           <p role="alert" className="text-sm text-destructive">
             We couldn't load your workspace.
           </p>
-          <button onClick={() => refetch()} className="mt-3 text-sm text-accent hover:underline">
-            Try again
-          </button>
+           <OsActionButton action="open" className="mt-3" onClick={() => void refetch()}>Try again</OsActionButton>
         </OsCard>
       ) : isLoading || !data ? (
         <OsCard>
@@ -412,6 +412,19 @@ function OwnerCommandCenter() {
                       </li>
                     ))}
                   </ul>
+                </section>
+                <section>
+                  <OsSectionTitle>Open task workload</OsSectionTitle>
+                  {data.workload.length === 0 ? <OsEmpty message="No open assigned tasks." /> : (
+                    <ul className="space-y-3">
+                      {data.workload.slice(0, 6).map(([person, count]) => (
+                        <li key={person} className="flex items-center justify-between gap-3 text-sm">
+                          <span className="truncate">{person === "Unassigned" ? person : "Assigned team member"}</span>
+                          <span className="shrink-0 text-muted-foreground">{count} open</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
                 <section>
                   <OsSectionTitle>Opportunity value by source</OsSectionTitle>

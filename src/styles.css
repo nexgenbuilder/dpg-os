@@ -303,6 +303,11 @@ a[class*="bg-accent"]:active, button[class*="bg-accent"]:active { transform: sca
 
 /* DPG OS — internal operating system surfaces (near-black, orange accent). */
 .os-root {
+  --os-hero-start: color-mix(in oklab, var(--background) 96%, transparent);
+  --os-hero-mid: color-mix(in oklab, var(--background) 70%, transparent);
+  --os-hero-end: color-mix(in oklab, var(--background) 35%, transparent);
+  --os-hero-foreground: var(--foreground);
+  --os-hero-muted: var(--muted-foreground);
   --background: oklch(0.11 0 0);
   --foreground: oklch(1 0 0);
   --muted-foreground: oklch(0.78 0 0);

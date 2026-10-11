@@ -3,6 +3,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft, Sparkles } from "lucide-react";
+import { OsActionButton } from "@/components/os/os-actions";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -46,6 +47,8 @@ function useLead(id: string) {
           .eq("is_active", true)
           .order("full_name"),
       ]);
+      if (lead.error) throw lead.error;
+      if (profiles.error) throw profiles.error;
       return { lead: lead.data, staff: profiles.data ?? [] };
     },
   });
@@ -75,6 +78,9 @@ function useLeadThread(id: string, label: string) {
           .eq("related_id", id)
           .order("occurred_at", { ascending: false }),
       ]);
+      for (const result of [activities, tasks, comms]) {
+        if (result.error) throw result.error;
+      }
       void label;
       return {
         activities: activities.data ?? [],
@@ -89,10 +95,10 @@ function LeadDetail() {
   const { id } = useParams({ from: "/_authenticated/os/leads/$id" });
   const qc = useQueryClient();
   const { data: session } = useOsSession();
-  const { data, isLoading } = useLead(id);
+  const { data, isLoading, error, refetch } = useLead(id);
   const lead = data?.lead;
   const label = lead ? `${lead.first_name} ${lead.last_name}` : "";
-  const { data: thread } = useLeadThread(id, label);
+  const { data: thread, error: threadError, refetch: refetchThread } = useLeadThread(id, label);
   const [tab, setTab] = useState("overview");
   const [note, setNote] = useState("");
 
@@ -127,6 +133,12 @@ function LeadDetail() {
   });
 
   if (isLoading) return <OsEmpty message="Loading lead…" />;
+  if (error) return (
+    <OsCard>
+      <p role="alert" className="text-sm text-destructive">Could not load this lead: {error.message}</p>
+      <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>Try again</OsActionButton>
+    </OsCard>
+  );
   if (!lead) return <OsEmpty message="That lead no longer exists." />;
 
   return (
@@ -179,6 +191,19 @@ function LeadDetail() {
           <OsPill key={t} label={labelize(t)} />
         ))}
       </div>
+
+      {patch.error || logActivity.error ? (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {(patch.error ?? logActivity.error)?.message}
+        </p>
+      ) : null}
+
+      {threadError ? (
+        <OsCard className="mb-4">
+          <p role="alert" className="text-sm text-destructive">Could not load lead activity: {threadError.message}</p>
+          <OsActionButton action="open" className="mt-3" onClick={() => void refetchThread()}>Try again</OsActionButton>
+        </OsCard>
+      ) : null}
 
       <OsTabs
         active={tab}
@@ -267,7 +292,8 @@ function LeadDetail() {
                 placeholder="What happened on this lead?"
                 className="w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] p-3 text-sm text-foreground outline-none focus:border-accent"
               />
-              <button
+              <OsActionButton
+                action="save"
                 disabled={!note.trim() || logActivity.isPending}
                 onClick={() => {
                   logActivity.mutate(
@@ -276,10 +302,10 @@ function LeadDetail() {
                   );
                   patch.mutate({ last_contact_at: new Date().toISOString() });
                 }}
-                className="mt-3 w-full rounded-sm bg-accent py-2 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-40"
+                className="mt-3 w-full"
               >
                 Save note
-              </button>
+              </OsActionButton>
             </OsCard>
           </div>
         </div>

@@ -524,7 +524,7 @@ function EstimatorWorkspace({
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["os-estimator-workspace"],
     queryFn: async () => {
-      const [estimates, versions] = await Promise.all([
+      const [estimates, versions, contacts, companies, properties] = await Promise.all([
         supabase
           .from("estimates")
           .select("id, name, estimate_code, contact_id, company_id, property_id")
