@@ -85,13 +85,23 @@ function OpportunitiesPage() {
   const [search, setSearch] = useState("");
 
   const query = search.trim().toLowerCase();
-  const scoped = (scope === "mine" ? opps.filter((o) => o.assigned_to === session?.userId) : opps)
-    .filter((opportunity) =>
+  const scoped = (
+    scope === "mine" ? opps.filter((o) => o.assigned_to === session?.userId) : opps
+  ).filter(
+    (opportunity) =>
       !query ||
-      [opportunity.name, opportunity.opportunity_code, opportunity.contactName, opportunity.companyName, opportunity.city, opportunity.rep, opportunity.next_action]
+      [
+        opportunity.name,
+        opportunity.opportunity_code,
+        opportunity.contactName,
+        opportunity.companyName,
+        opportunity.city,
+        opportunity.rep,
+        opportunity.next_action,
+      ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query)),
-    );
+  );
   const open = scoped.filter((o) => (OPEN_STAGES as readonly string[]).includes(o.stage));
   const openValue = open.reduce((s, o) => s + Number(o.estimated_value ?? 0), 0);
   const weighted = open.reduce(
@@ -161,12 +171,19 @@ function OpportunitiesPage() {
 
       {error ? (
         <OsCard>
-          <p role="alert" className="text-sm text-destructive">Could not load the pipeline: {error.message}</p>
-          <button className="mt-3 text-sm font-medium text-accent hover:underline" onClick={() => void refetch()}>
+          <p role="alert" className="text-sm text-destructive">
+            Could not load the pipeline: {error.message}
+          </p>
+          <button
+            className="mt-3 text-sm font-medium text-accent hover:underline"
+            onClick={() => void refetch()}
+          >
             Try again
           </button>
         </OsCard>
-      ) : isLoading ? <OsEmpty message="Loading pipeline…" /> : null}
+      ) : isLoading ? (
+        <OsEmpty message="Loading pipeline…" />
+      ) : null}
 
       {!isLoading && !error && view === "kanban" ? (
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">

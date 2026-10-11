@@ -129,7 +129,9 @@ export function RoleWorkspace({ role }: { role: string }) {
       <>
         <OsPageHeader eyebrow="My day" title={`${greeting()}, ${firstName}.`} />
         <OsCard>
-          <p role="alert" className="text-sm text-destructive">We couldn't load your workspace: {error.message}</p>
+          <p role="alert" className="text-sm text-destructive">
+            We couldn't load your workspace: {error.message}
+          </p>
           <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
             Try again
           </OsActionButton>
@@ -156,9 +158,8 @@ export function RoleWorkspace({ role }: { role: string }) {
   const dueToday = myTasks.filter((t) => t.due_at && new Date(t.due_at) <= today);
 
   if (role === "project_manager" || role === "field") {
-    const myProjects = role === "field"
-      ? data.projects
-      : data.projects.filter((p) => p.project_manager_id === uid);
+    const myProjects =
+      role === "field" ? data.projects : data.projects.filter((p) => p.project_manager_id === uid);
     const active = myProjects.filter((p) => !["COMPLETE", "CANCELLED"].includes(p.status));
     const attention = active.filter((p) => p.status === "ON_HOLD" || Number(p.progress) < 20);
 
@@ -167,7 +168,11 @@ export function RoleWorkspace({ role }: { role: string }) {
         <OsPageHeader
           eyebrow={role === "field" ? "Field workspace" : "Project management workspace"}
           title={`${greeting()}, ${firstName}.`}
-          subtitle={role === "field" ? "Available job information and your assigned tasks." : "Your projects, tasks, materials, and decisions for today."}
+          subtitle={
+            role === "field"
+              ? "Available job information and your assigned tasks."
+              : "Your projects, tasks, materials, and decisions for today."
+          }
         />
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <OsMetric label="Active projects" value={String(active.length)} accent />
@@ -177,7 +182,9 @@ export function RoleWorkspace({ role }: { role: string }) {
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <OsCard className="lg:col-span-2">
-            <OsSectionTitle>{role === "field" ? "Available projects" : "Assigned projects"}</OsSectionTitle>
+            <OsSectionTitle>
+              {role === "field" ? "Available projects" : "Assigned projects"}
+            </OsSectionTitle>
             <ul className="space-y-4">
               {active.map((p) => (
                 <li key={p.id}>
@@ -202,7 +209,13 @@ export function RoleWorkspace({ role }: { role: string }) {
                 </li>
               ))}
               {active.length === 0 ? (
-                <OsEmpty message={role === "field" ? "No active projects are available." : "No active projects assigned to you."} />
+                <OsEmpty
+                  message={
+                    role === "field"
+                      ? "No active projects are available."
+                      : "No active projects assigned to you."
+                  }
+                />
               ) : null}
             </ul>
           </OsCard>
@@ -342,9 +355,12 @@ export function RoleWorkspace({ role }: { role: string }) {
                   (l) =>
                     `New lead ${l.first_name} ${l.last_name} in ${l.city ?? "your area"} hasn't been contacted.`,
                 ),
-              ...followUpsDue.slice(0, 3).map((lead) =>
-                `${lead.first_name} ${lead.last_name}: ${lead.next_action ?? "Follow up is due"}.`,
-              ),
+              ...followUpsDue
+                .slice(0, 3)
+                .map(
+                  (lead) =>
+                    `${lead.first_name} ${lead.last_name}: ${lead.next_action ?? "Follow up is due"}.`,
+                ),
             ]}
           />
         </div>
@@ -439,8 +455,12 @@ function AccountingWorkspace({
       <>
         <OsPageHeader eyebrow="Accounting workspace" title={`${greeting()}, ${firstName}.`} />
         <OsCard>
-          <p role="alert" className="text-sm text-destructive">We couldn't load accounting records: {error.message}</p>
-          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>Try again</OsActionButton>
+          <p role="alert" className="text-sm text-destructive">
+            We couldn't load accounting records: {error.message}
+          </p>
+          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+            Try again
+          </OsActionButton>
         </OsCard>
       </>
     );
@@ -469,7 +489,10 @@ function AccountingWorkspace({
             {invoices
               .filter((i) => ["OVERDUE", "SENT", "PARTIAL", "VIEWED"].includes(i.status))
               .map((i) => (
-                <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+                <li
+                  key={i.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+                >
                   <span className="truncate text-sm text-foreground">{i.invoice_number}</span>
                   <span className="flex shrink-0 flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
                     due {shortDate(i.due_date)}
@@ -538,9 +561,21 @@ function EstimatorWorkspace({
       for (const result of [estimates, versions, contacts, companies, properties]) {
         if (result.error) throw result.error;
       }
-      const contactNames = new Map((contacts.data ?? []).map((contact) => [contact.id, `${contact.first_name} ${contact.last_name}`]));
-      const companyNames = new Map((companies.data ?? []).map((company) => [company.id, company.name]));
-      const propertyLabels = new Map((properties.data ?? []).map((property) => [property.id, [property.address, property.city].filter(Boolean).join(", ")]));
+      const contactNames = new Map(
+        (contacts.data ?? []).map((contact) => [
+          contact.id,
+          `${contact.first_name} ${contact.last_name}`,
+        ]),
+      );
+      const companyNames = new Map(
+        (companies.data ?? []).map((company) => [company.id, company.name]),
+      );
+      const propertyLabels = new Map(
+        (properties.data ?? []).map((property) => [
+          property.id,
+          [property.address, property.city].filter(Boolean).join(", "),
+        ]),
+      );
       return (estimates.data ?? [])
         .map((estimate) => ({
           ...estimate,
@@ -603,7 +638,14 @@ function EstimatorWorkspace({
                       {estimate.name}
                     </Link>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {[estimate.estimate_code, estimate.customer, estimate.property, `Version ${estimate.latest?.version_number}`].filter(Boolean).join(" · ")}
+                      {[
+                        estimate.estimate_code,
+                        estimate.customer,
+                        estimate.property,
+                        `Version ${estimate.latest?.version_number}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   </div>
                   <OsPill label={labelize(estimate.latest?.status)} />

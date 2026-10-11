@@ -78,11 +78,20 @@ function LeadsPage() {
   const query = search.trim().toLowerCase();
   const visible = leads
     .filter(filters[view as keyof typeof filters] ?? filters.all)
-    .filter((lead) =>
-      !query ||
-      [lead.first_name, lead.last_name, lead.lead_code, lead.city, lead.email, lead.phone, lead.source]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query)),
+    .filter(
+      (lead) =>
+        !query ||
+        [
+          lead.first_name,
+          lead.last_name,
+          lead.lead_code,
+          lead.city,
+          lead.email,
+          lead.phone,
+          lead.source,
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(query)),
     );
   const openLeads = leads.filter((l) => !["CONVERTED", "LOST", "UNQUALIFIED"].includes(l.status));
   const pipelineValue = openLeads.reduce((s, l) => s + Number(l.estimated_budget ?? 0), 0);
@@ -153,8 +162,13 @@ function LeadsPage() {
 
       {error ? (
         <OsCard>
-          <p role="alert" className="text-sm text-destructive">Could not load leads: {error.message}</p>
-          <button className="mt-3 text-sm font-medium text-accent hover:underline" onClick={() => void refetch()}>
+          <p role="alert" className="text-sm text-destructive">
+            Could not load leads: {error.message}
+          </p>
+          <button
+            className="mt-3 text-sm font-medium text-accent hover:underline"
+            onClick={() => void refetch()}
+          >
             Try again
           </button>
         </OsCard>
