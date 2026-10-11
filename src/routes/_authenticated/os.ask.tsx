@@ -15,7 +15,7 @@ const EXAMPLES = [
   "What should the team chase today?",
 ];
 
-export const Route = createFileRoute("/os/ask")({
+export const Route = createFileRoute("/_authenticated/os/ask")({
   validateSearch: (search: Record<string, unknown>): { ask: string } => ({
     ask: typeof search.ask === "string" ? search.ask : "",
   }),
