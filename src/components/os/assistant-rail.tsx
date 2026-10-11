@@ -17,9 +17,14 @@ import { relativeDays } from "./os-ui";
 export function AssistantRail({
   activeThreadId,
   className,
+  onSelect,
+  newContext,
 }: {
   activeThreadId?: string;
   className?: string;
+  /** When set (side panel), picking a thread stays on the current screen. */
+  onSelect?: (threadId: string | null) => void;
+  newContext?: { contextType?: string; contextId?: string; title?: string };
 }) {
   const navigate = useNavigate();
   const threads = useAssistantThreads();
@@ -31,10 +36,12 @@ export function AssistantRail({
 
   const startNew = () => {
     create.mutate(
-      {},
+      newContext ?? {},
       {
         onSuccess: (thread) =>
-          navigate({ to: "/os/ask/$threadId", params: { threadId: thread.id }, search: { ask: "" } }),
+          onSelect
+            ? onSelect(thread.id)
+            : navigate({ to: "/os/ask/$threadId", params: { threadId: thread.id }, search: { ask: "" } }),
       },
     );
   };
@@ -124,16 +131,30 @@ export function AssistantRail({
                   </>
                 ) : (
                   <>
-                    <Link
-                      to="/os/ask/$threadId"
-                      params={{ threadId: thread.id }} search={{ ask: "" }}
-                      className={cn(
-                        "min-w-0 flex-1 truncate py-1 text-sm",
-                        active ? "font-medium text-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      {thread.title || "Untitled conversation"}
-                    </Link>
+                    {onSelect ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelect(thread.id)}
+                        className={cn(
+                          "min-w-0 flex-1 truncate py-1 text-left text-sm",
+                          active ? "font-medium text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {thread.title || "Untitled conversation"}
+                      </button>
+                    ) : (
+                      <Link
+                        to="/os/ask/$threadId"
+                        params={{ threadId: thread.id }}
+                        search={{ ask: "" }}
+                        className={cn(
+                          "min-w-0 flex-1 truncate py-1 text-sm",
+                          active ? "font-medium text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {thread.title || "Untitled conversation"}
+                      </Link>
+                    )}
                     <span className="shrink-0 text-[11px] text-muted-foreground/70">
                       {relativeDays(thread.updated_at)}
                     </span>
@@ -156,7 +177,9 @@ export function AssistantRail({
                       onClick={() =>
                         remove.mutate(thread.id, {
                           onSuccess: () => {
-                            if (active) navigate({ to: "/os/ask" });
+                            if (!active) return;
+                            if (onSelect) onSelect(null);
+                            else navigate({ to: "/os/ask" });
                           },
                         })
                       }
