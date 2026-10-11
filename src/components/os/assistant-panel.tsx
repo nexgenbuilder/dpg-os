@@ -75,7 +75,7 @@ export function AssistantLauncher() {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="right"
-          className="flex w-full flex-col gap-0 p-0 sm:max-w-xl [&>button]:hidden"
+          className="os-root flex w-full flex-col gap-0 border-[var(--os-border)] bg-[var(--os-panel)] p-0 text-foreground sm:max-w-xl [&>button]:hidden"
         >
           <SheetTitle className="sr-only">DPG Intelligence</SheetTitle>
           <div className="flex items-center gap-2 border-b border-[var(--os-border)] px-3 py-2">

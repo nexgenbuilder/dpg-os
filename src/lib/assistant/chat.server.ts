@@ -138,6 +138,22 @@ export async function handleChat(request: Request): Promise<Response> {
       ignoreIncompleteToolCalls: true,
     });
 
+    const started = Date.now();
+    const logUsage = (status: string, usage?: { inputTokens?: number | undefined; outputTokens?: number | undefined }, error?: string) =>
+      ctx!.supabase
+        .from("ai_usage_events")
+        .insert({
+          user_id: ctx!.userId,
+          conversation_id: conversationId,
+          surface: "chat",
+          model: ASSISTANT_CHAT_MODEL,
+          input_tokens: usage?.inputTokens ?? 0,
+          output_tokens: usage?.outputTokens ?? 0,
+          duration_ms: Date.now() - started,
+          status,
+          error: error ? error.slice(0, 300) : null,
+        })
+        .then(({ error: e }) => e && console.error("usage log failed", e.message));
     const { provider, runIdFetch } = createAssistantProvider(getLovableAiGatewayRunId(request));
     const result = streamText({
       model: provider.responses(ASSISTANT_CHAT_MODEL),
@@ -153,6 +169,15 @@ export async function handleChat(request: Request): Promise<Response> {
       abortSignal: request.signal,
       maxRetries: 0,
       providerOptions: openaiResponsesOptions(),
+      onFinish: async ({ totalUsage }) => {
+        await logUsage("ok", totalUsage);
+      },
+      onError: async ({ error }) => {
+        await logUsage("error", undefined, messageOf(error));
+      },
+      onAbort: async () => {
+        await logUsage("cancelled");
+      },
     });
 
     const response = result.toUIMessageStreamResponse({
