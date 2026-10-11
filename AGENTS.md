@@ -13,3 +13,4 @@
 - Keep shared media archival non-destructive and reference-aware, because website, journal, and frozen proposal assets may reuse one stored file.
 
 - Live voice runs through `src/lib/live-relay.server.ts` (dispatched in `src/server.ts`, dev via `live-vite-plugin.ts`) and authenticates the caller's session token from `app.start` before opening a paid session; voice tools are read-only because writes need on-screen approval.
+- Final proposal PDFs are rendered server-side from the customer-safe Proposal model and stored append-only in private storage, because sent documents must stay immutable and never leak internal costs.
