@@ -7,10 +7,10 @@ export const Route = createFileRoute("/api/public/media/$id")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: media, error } = await supabaseAdmin
           .from("media")
-          .select("storage_path, filename, mime_type, is_archived")
+          .select("storage_path, filename, mime_type, is_archived, visibility")
           .eq("id", params.id)
           .maybeSingle();
-        if (error || !media?.storage_path || media.is_archived) return new Response("Not found", { status: 404 });
+        if (error || !media?.storage_path || media.is_archived || media.visibility !== "public") return new Response("Not found", { status: 404 });
         const { data, error: storageError } = await supabaseAdmin.storage.from("site-media").download(media.storage_path);
         if (storageError || !data) return new Response("Not found", { status: 404 });
         return new Response(data, {

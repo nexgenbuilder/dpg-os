@@ -1,0 +1,1 @@
+ALTER POLICY "media public read" ON public.media USING (visibility = 'public' OR auth.uid() IS NOT NULL);

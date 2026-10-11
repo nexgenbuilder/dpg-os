@@ -92,6 +92,20 @@
       "when": 1791755922332,
       "tag": "0012_mentions_and_media_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791756522348,
+      "tag": "0013_project_photos_and_automation_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791756538447,
+      "tag": "0014_hide_private_media_from_public",
+      "breakpoints": true
     }
   ]
 }

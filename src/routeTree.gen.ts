@@ -37,6 +37,7 @@ import { Route as AuthenticatedOsAdminRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedOsAppearanceRouteImport } from './routes/_authenticated/os.appearance'
 import { Route as AuthenticatedOsApprovalsRouteImport } from './routes/_authenticated/os.approvals'
 import { Route as AuthenticatedOsAskRouteImport } from './routes/_authenticated/os.ask'
+import { Route as AuthenticatedOsAutomationsRouteImport } from './routes/_authenticated/os.automations'
 import { Route as AuthenticatedOsBlogRouteImport } from './routes/_authenticated/os.blog'
 import { Route as AuthenticatedOsCommunicationsRouteImport } from './routes/_authenticated/os.communications'
 import { Route as AuthenticatedOsCompaniesRouteImport } from './routes/_authenticated/os.companies'
@@ -220,6 +221,12 @@ const AuthenticatedOsAskRoute = AuthenticatedOsAskRouteImport.update({
   path: '/ask',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsAutomationsRoute =
+  AuthenticatedOsAutomationsRouteImport.update({
+    id: '/automations',
+    path: '/automations',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 const AuthenticatedOsBlogRoute = AuthenticatedOsBlogRouteImport.update({
   id: '/blog',
   path: '/blog',
@@ -483,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
+  '/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -550,6 +558,7 @@ export interface FileRoutesByTo {
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
+  '/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/labor': typeof AuthenticatedOsLaborRoute
@@ -613,6 +622,7 @@ export interface FileRoutesById {
   '/_authenticated/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/_authenticated/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRouteWithChildren
+  '/_authenticated/os/automations': typeof AuthenticatedOsAutomationsRoute
   '/_authenticated/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -685,6 +695,7 @@ export interface FileRouteTypes {
     | '/os/appearance'
     | '/os/approvals'
     | '/os/ask'
+    | '/os/automations'
     | '/os/blog'
     | '/os/communications'
     | '/os/companies'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/os/appearance'
     | '/os/approvals'
     | '/os/ask'
+    | '/os/automations'
     | '/os/communications'
     | '/os/financials'
     | '/os/labor'
@@ -814,6 +826,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/appearance'
     | '/_authenticated/os/approvals'
     | '/_authenticated/os/ask'
+    | '/_authenticated/os/automations'
     | '/_authenticated/os/blog'
     | '/_authenticated/os/communications'
     | '/_authenticated/os/companies'
@@ -1076,6 +1089,13 @@ declare module '@tanstack/react-router' {
       path: '/ask'
       fullPath: '/os/ask'
       preLoaderRoute: typeof AuthenticatedOsAskRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/automations': {
+      id: '/_authenticated/os/automations'
+      path: '/automations'
+      fullPath: '/os/automations'
+      preLoaderRoute: typeof AuthenticatedOsAutomationsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/blog': {
@@ -1526,6 +1546,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAppearanceRoute: typeof AuthenticatedOsAppearanceRoute
   AuthenticatedOsApprovalsRoute: typeof AuthenticatedOsApprovalsRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRouteWithChildren
+  AuthenticatedOsAutomationsRoute: typeof AuthenticatedOsAutomationsRoute
   AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRouteWithChildren
   AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
   AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -1554,6 +1575,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsAppearanceRoute: AuthenticatedOsAppearanceRoute,
   AuthenticatedOsApprovalsRoute: AuthenticatedOsApprovalsRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRouteWithChildren,
+  AuthenticatedOsAutomationsRoute: AuthenticatedOsAutomationsRoute,
   AuthenticatedOsBlogRoute: AuthenticatedOsBlogRouteWithChildren,
   AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
   AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRouteWithChildren,

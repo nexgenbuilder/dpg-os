@@ -1,3 +1,4 @@
+import { RecordTimeline } from "@/components/os/record-timeline";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -157,7 +158,7 @@ function ContactDetail() {
           { id: "overview", label: "Overview" },
           { id: "opportunities", label: "Opportunities" },
           { id: "projects", label: "Projects" },
-          { id: "comms", label: "Communications" },
+          { id: "comms", label: "History" },
           { id: "files", label: "Files" },
         ]}
       />
@@ -242,7 +243,8 @@ function ContactDetail() {
         </OsCard>
       ) : null}
 
-      {tab === "comms" ? (
+      {tab === "comms" ? <RecordTimeline contactId={id} /> : null}
+      {false ? (
         <OsCard>
           {(data?.comms ?? []).length === 0 ? (
             <OsEmpty message="No communications logged." />

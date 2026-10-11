@@ -602,6 +602,13 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
     caller = await readAssistantContext(
       new Request("https://dpg.local/api/live", { headers: { authorization: `Bearer ${token}` } }),
     );
+    const { data: settings } = await caller.supabase
+      .from("automation_settings")
+      .select("live_voice_enabled")
+      .maybeSingle();
+    if (settings && settings.live_voice_enabled === false) {
+      throw new Error("Live voice has been turned off by an administrator.");
+    }
     if (requestedConversation) {
       const conversation = await loadConversation(caller.supabase, requestedConversation);
       conversationId = conversation.id;
