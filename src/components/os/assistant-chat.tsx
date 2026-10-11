@@ -218,7 +218,7 @@ function MessageView({
   return (
     <Message from={isUser ? "user" : "assistant"}>
       <MessageContent
-        className={isUser ? "rounded-2xl rounded-br-md border border-accent/30 bg-accent/15 px-4 py-2.5 text-foreground" : "gap-3 text-[15px] leading-relaxed"}
+        className={isUser ? "rounded-2xl rounded-br-md border border-accent/30 !bg-accent/15 px-4 py-2.5 !text-foreground" : "gap-3 text-[15px] leading-relaxed"}
       >
         {parts.map((part, index) => (
           <PartView key={`${message.id}-${index}`} part={part} onApprove={onApprove} />
