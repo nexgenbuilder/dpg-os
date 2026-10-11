@@ -211,7 +211,7 @@ function ToolView({
         {part.input !== undefined ? <ToolInput input={part.input as never} /> : null}
         <ToolOutput output={part.output as never} errorText={part.errorText} />
         {awaiting?.id ? (
-          <div className="rounded-lg border border-[var(--os-border)] bg-[var(--os-subtle)] p-3">
+          <div className="rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] p-3">
             <p className="text-sm text-foreground">
               This action needs your approval before anything is saved.
             </p>
@@ -236,7 +236,7 @@ function ToolView({
 
 function ReasoningView({ text }: { text: string }) {
   return (
-    <Collapsible className="group my-1 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-subtle)]">
+    <Collapsible className="group my-1 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)]">
       <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
         <BrainIcon className="size-3.5" />
         Thinking

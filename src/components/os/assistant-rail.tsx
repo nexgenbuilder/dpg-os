@@ -88,7 +88,7 @@ export function AssistantRail({
                 key={thread.id}
                 className={cn(
                   "group flex items-center gap-1 rounded-lg px-1.5 py-1",
-                  active ? "bg-[var(--os-subtle)]" : "hover:bg-[var(--os-subtle)]",
+                  active ? "bg-[var(--os-surface)]" : "hover:bg-[var(--os-surface)]",
                 )}
               >
                 {editing ? (
