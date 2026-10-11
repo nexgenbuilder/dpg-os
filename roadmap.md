@@ -78,3 +78,10 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [ ] Expiring pending-action table, voice approval cards, company knowledge docs, usage caps
 - [ ] Studio step strip, unified timeline, role-denial tests, full lifecycle run
 - [ ] Email delivery — blocked: sender domain
+
+## Sprint 3 (connected studio) — open
+- [x] Proposal Studio, Approvals, Media Studio in menu for all roles; home quick actions + Studio/Approvals cards; Studio stage tabs
+- [ ] @mentions in communications + unified record timeline
+- [ ] Media Studio: project links, albums/tags, private project media, soft-archive Trash
+- [ ] Event outbox + signed n8n delivery/callbacks + templates (blocked live: no n8n instance yet)
+- [ ] Automation Center + daily briefing; Admin status/kill switches
