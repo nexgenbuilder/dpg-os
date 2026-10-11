@@ -104,7 +104,7 @@ class Writer {
       this.y -= size + 4;
     });
     this.page.drawLine({ start: { x: M, y: this.y + 2 }, end: { x: W - M, y: this.y + 2 }, thickness: 0.5, color: RULE });
-    this.y -= 6;
+    this.y -= 12;
   }
   gap(n = 10) {
     this.y -= n;
@@ -250,7 +250,7 @@ export async function renderProposalPdf(p: Proposal, opts: RenderOptions = {}) {
   // Footers
   const pages = doc.getPages();
   const contact = [p.branding.companyName, p.branding.license && `Lic. ${p.branding.license}`, p.branding.phone, p.branding.email, p.branding.website]
-    .filter(Boolean)
+    .filter((v) => v && !/placeholder|set in admin/i.test(String(v)))
     .join("   ");
   pages.forEach((pg, i) => {
     if (i === 0) return;
