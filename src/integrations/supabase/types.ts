@@ -3447,6 +3447,66 @@ export type Database = {
           },
         ]
       }
+      proposal_documents: {
+        Row: {
+          byte_size: number
+          created_at: string
+          created_by: string
+          estimate_id: string
+          id: string
+          organization_id: string | null
+          page_count: number
+          sha256: string
+          status: string
+          storage_path: string
+          template: string
+          version_id: string
+        }
+        Insert: {
+          byte_size?: number
+          created_at?: string
+          created_by?: string
+          estimate_id: string
+          id?: string
+          organization_id?: string | null
+          page_count?: number
+          sha256: string
+          status?: string
+          storage_path: string
+          template?: string
+          version_id: string
+        }
+        Update: {
+          byte_size?: number
+          created_at?: string
+          created_by?: string
+          estimate_id?: string
+          id?: string
+          organization_id?: string | null
+          page_count?: number
+          sha256?: string
+          status?: string
+          storage_path?: string
+          template?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "proposal_documents_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposal_documents_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       relationships: {
         Row: {
           company_id: string | null
