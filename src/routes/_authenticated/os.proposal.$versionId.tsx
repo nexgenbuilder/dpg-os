@@ -120,7 +120,7 @@ function ProposalStudio() {
 
   if (sourceError || detailError || catalogError) return <OsCard><p role="alert" className="text-destructive">{(sourceError ?? detailError ?? catalogError)?.message}</p></OsCard>;
   if (!isLoading && !source) return <OsCard>Estimate version not found.</OsCard>;
-  if (isLoading || !proposal || !version) return <OsCard>Loading Proposal Studio…</OsCard>;
+  if (isLoading || !proposal || !version || !detail) return <OsCard>Loading Proposal Studio…</OsCard>;
 
   const estimate = source.estimate;
   const contact = estimate?.["contact"] as { first_name?: string; last_name?: string; email?: string } | null;
@@ -156,7 +156,7 @@ function ProposalStudio() {
         <span className="ml-auto text-xs text-muted-foreground">{saveDescriptions.isPending ? "Saving…" : dirty ? "Unsaved changes" : saveDescriptions.isSuccess ? "Saved" : "Up to date"}</span>
       </div>
 
-      {showComposer ? <div className="no-print mb-5"><CommunicationComposer context={{ contactId: estimate?.contact_id as string | null, recipient: contact?.email, recipientName: clientName, relatedType: estimate?.opportunity_id ? "opportunity" : "estimate", relatedId: (estimate?.opportunity_id as string | null) ?? (estimate?.id as string), relatedLabel: proposal.estimateName, proposalVersion: proposal.versionNumber, proposalStatus: proposal.status }} onClose={() => setShowComposer(false)} /></div> : null}
+      {showComposer ? <div className="no-print mb-5"><CommunicationComposer context={{ contactId: estimate?.contact_id as string | null, recipient: contact?.email ?? null, recipientName: clientName, relatedType: estimate?.opportunity_id ? "opportunity" : "estimate", relatedId: (estimate?.opportunity_id as string | null) ?? (estimate?.id as string), relatedLabel: proposal.estimateName, proposalVersion: proposal.versionNumber, proposalStatus: proposal.status }} onClose={() => setShowComposer(false)} /></div> : null}
 
       <div className="no-print mb-5 lg:hidden"><OsTabs tabs={[{ id: "edit", label: "Edit" }, { id: "preview", label: "Preview" }]} active={mode} onChange={setMode} /></div>
 

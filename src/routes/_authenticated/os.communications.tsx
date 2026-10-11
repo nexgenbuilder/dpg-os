@@ -26,7 +26,7 @@ function useCommunications() {
         supabase.from("communications").select("*").order("occurred_at", { ascending: false }).limit(200),
         supabase.from("profiles").select("id, full_name").order("full_name"),
         supabase.from("contacts").select("id, first_name, last_name, email").order("last_name").limit(200),
-        supabase.from("leads").select("id, first_name, last_name, email, contact_id, lead_code").eq("archived", false).limit(200),
+        supabase.from("leads").select("id, first_name, last_name, email, relationship_contact_id, lead_code").eq("archived", false).limit(200),
         supabase.from("opportunities").select("id, name, opportunity_code, contact_id").limit(200),
         supabase.from("projects").select("id, name, project_code, contact_id").limit(200),
       ]);
@@ -38,7 +38,7 @@ function useCommunications() {
       };
       const relations: Relation[] = [
         ...(contacts.data ?? []).map((item) => ({ key: `contact:${item.id}`, type: "contact", id: item.id, label: `${item.first_name} ${item.last_name}`, contactId: item.id, email: item.email, name: `${item.first_name} ${item.last_name}` })),
-        ...(leads.data ?? []).map((item) => ({ key: `lead:${item.id}`, type: "lead", id: item.id, label: `${item.lead_code} · ${item.first_name} ${item.last_name}`, ...contactMeta(item.contact_id), email: item.email ?? contactMeta(item.contact_id).email })),
+        ...(leads.data ?? []).map((item) => ({ key: `lead:${item.id}`, type: "lead", id: item.id, label: `${item.lead_code} · ${item.first_name} ${item.last_name}`, ...contactMeta(item.relationship_contact_id), email: item.email ?? contactMeta(item.relationship_contact_id).email })),
         ...(opportunities.data ?? []).map((item) => ({ key: `opportunity:${item.id}`, type: "opportunity", id: item.id, label: `${item.opportunity_code} · ${item.name}`, ...contactMeta(item.contact_id) })),
         ...(projects.data ?? []).map((item) => ({ key: `project:${item.id}`, type: "project", id: item.id, label: `${item.project_code} · ${item.name}`, ...contactMeta(item.contact_id) })),
       ];
@@ -155,7 +155,7 @@ function CommunicationsPage() {
         </section>
       </div>
 
-      {selected ? <div className="fixed inset-0 z-50 grid place-items-end bg-background/70 p-3 sm:place-items-center" onClick={() => setSelected(null)}><OsCard className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto" onClick={(event) => event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><OsSectionTitle>{selected.subject ?? "Communication"}</OsSectionTitle><div className="flex flex-wrap gap-2"><OsPill label={labelize(selected.comm_type)} tone="accent" /><OsPill label={labelize(selected.direction)} /><OsPill label={labelize(selected.status)} /></div></div><OsButton variant="ghost" onClick={() => setSelected(null)}>Close</OsButton></div><p className="mt-5 whitespace-pre-wrap text-sm text-foreground">{selected.body || "No message body recorded."}</p><p className="mt-5 text-xs text-muted-foreground">{shortDate(selected.occurred_at)} · {staffName(selected.actor_id)}{selected.related_label ? ` · ${selected.related_label}` : ""}</p></OsCard></div> : null}
+      {selected ? <div className="fixed inset-0 z-50 grid place-items-end bg-background/70 p-3 sm:place-items-center" onClick={() => setSelected(null)}><div className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto" onClick={(event) => event.stopPropagation()}><OsCard><div className="flex items-start justify-between gap-3"><div><OsSectionTitle>{selected.subject ?? "Communication"}</OsSectionTitle><div className="flex flex-wrap gap-2"><OsPill label={labelize(selected.comm_type)} tone="accent" /><OsPill label={labelize(selected.direction)} /><OsPill label={labelize(selected.status)} /></div></div><OsButton variant="ghost" onClick={() => setSelected(null)}>Close</OsButton></div><p className="mt-5 whitespace-pre-wrap text-sm text-foreground">{selected.body || "No message body recorded."}</p><p className="mt-5 text-xs text-muted-foreground">{shortDate(selected.occurred_at)} · {staffName(selected.actor_id)}{selected.related_label ? ` · ${selected.related_label}` : ""}</p></OsCard></div></div> : null}
     </>
   );
 }

@@ -69,11 +69,10 @@ function MediaStudio() {
 
   const refsFor = (item: MediaRow): MediaReference[] => findMediaReferences(
     item.url,
-    (data?.placements ?? []).map((placement) => ({
-      media_id: placement.media_id,
-      placement_label: placement.placement_label,
-      selectedUrl: (placement.media as { url?: string } | null)?.url,
-    })),
+    (data?.placements ?? []).map((placement) => {
+      const selectedUrl = (placement.media as { url?: string } | null)?.url;
+      return { media_id: placement.media_id, placement_label: placement.placement_label, ...(selectedUrl ? { selectedUrl } : {}) };
+    }),
     data?.posts ?? [],
     (data?.estimates ?? []).map((version) => {
       const estimate = version.estimate as { estimate_code?: string; name?: string } | null;
@@ -111,7 +110,7 @@ function MediaStudio() {
       setUploads((current) => current.map((row) => row.id === item.id ? { ...row, status: "uploading" } : row));
       try {
         await uploadMedia(item.file, item.file.name.replace(/\.[^.]+$/, ""), session?.userId);
-        setUploads((current) => current.map((row) => row.id === item.id ? { ...row, status: "complete", error: undefined } : row));
+        setUploads((current) => current.map((row) => row.id === item.id ? { id: row.id, file: row.file, status: "complete" } : row));
       } catch (uploadError) {
         setUploads((current) => current.map((row) => row.id === item.id ? { ...row, status: "failed", error: uploadError instanceof Error ? uploadError.message : "Upload failed" } : row));
       }
@@ -166,7 +165,7 @@ function AssetDrawer({ item, refs, archive, saveDetails, onClose }: { item: Medi
 
 function CollectionShell({ title, items, message }: { title: string; items: string[]; message: string }) { return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"><OsCard><OsSectionTitle>{title}</OsSectionTitle>{items.length ? <ul className="divide-y divide-[var(--os-border)]">{items.map((item, index) => <li key={`${item}-${index}`} className="py-3 text-sm text-foreground">{item}</li>)}</ul> : <OsEmpty message="No records available." />}</OsCard><OsCard className="h-fit border-accent/30"><OsSectionTitle>Association pending</OsSectionTitle><p className="text-sm text-muted-foreground">{message}</p></OsCard></div>; }
 
-function WebsitePlacements({ data, onRefresh, userId }: { data: NonNullable<ReturnType<typeof useMediaData>["data"]>; onRefresh: () => void; userId?: string }) {
+function WebsitePlacements({ data, onRefresh, userId }: { data: NonNullable<ReturnType<typeof useMediaData>["data"]>; onRefresh: () => void; userId: string | undefined }) {
   const placements = siteMediaDefinitions.map((definition) => ({ ...definition, db: data.placements.find((item) => item.placement_key === definition.key) }));
   const grouped = placements.reduce<Record<string, typeof placements>>((groups, placement) => ({ ...groups, [placement.page]: [...(groups[placement.page] ?? []), placement] }), {});
   const update = useMutation({ mutationFn: async ({ placement, mediaId }: { placement: (typeof placements)[number]; mediaId: string | null }) => { const payload = { placement_key: placement.key, page_label: placement.page, placement_label: placement.label, media_id: mediaId, default_url: placement.fallback, default_alt_text: placement.alt, sort_order: placement.order, updated_by: userId ?? null }; const { error } = await supabase.from("site_media_placements").upsert(payload, { onConflict: "placement_key" }); if (error) throw error; }, onSuccess: onRefresh });
