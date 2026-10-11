@@ -157,10 +157,14 @@ export async function handleChat(request: Request): Promise<Response> {
 
     const response = result.toUIMessageStreamResponse({
       originalMessages: messages,
+      // Without a generated id the finished answer cannot be saved or deduped.
+      generateMessageId: () => `msg_${crypto.randomUUID()}`,
       sendReasoning: true,
       onError: (error) => messageOf(error),
       onFinish: async ({ messages: allMessages }) => {
-        await persist(ctx!, conversationId, allMessages);
+        await persist(ctx!, conversationId, allMessages).catch((error) =>
+          console.error("assistant message save failed", error),
+        );
       },
     });
 

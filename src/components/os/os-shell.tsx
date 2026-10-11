@@ -1,3 +1,4 @@
+import { AssistantLauncher } from "./assistant-panel";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -341,6 +342,7 @@ export function OsShell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        <AssistantLauncher />
       </div>
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
