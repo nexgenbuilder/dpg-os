@@ -3,7 +3,6 @@ import {
   Bell,
   Bot,
   Building2,
-  Calculator,
   CalendarCheck,
   CheckCircle2,
   DollarSign,
