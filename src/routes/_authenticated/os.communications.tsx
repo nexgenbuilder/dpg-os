@@ -41,7 +41,7 @@ function useCommunications() {
   return useQuery({
     queryKey: ["os-communications"],
     queryFn: async () => {
-      const [comms, staff, contacts, leads, opportunities, projects] = await Promise.all([
+      const [comms, staff, contacts, leads, opportunities, projects, mentions] = await Promise.all([
         supabase
           .from("communications")
           .select("*")
@@ -60,6 +60,7 @@ function useCommunications() {
           .limit(200),
         supabase.from("opportunities").select("id, name, opportunity_code, contact_id").limit(200),
         supabase.from("projects").select("id, name, project_code, contact_id").limit(200),
+        supabase.from("communication_mentions").select("communication_id, mentioned_user_id"),
       ]);
       for (const result of [comms, staff, contacts, leads, opportunities, projects])
         if (result.error) throw result.error;
@@ -105,7 +106,7 @@ function useCommunications() {
           ...contactMeta(item.contact_id),
         })),
       ];
-      return { comms: comms.data ?? [], staff: staff.data ?? [], relations };
+      return { comms: comms.data ?? [], staff: staff.data ?? [], relations, mentions: mentions.data ?? [] };
     },
   });
 }
@@ -126,14 +127,18 @@ function CommunicationsPage() {
     body: "",
     relationKey: "",
   });
+  const [tagged, setTagged] = useState<string[]>([]);
 
   const relation = data?.relations.find((item) => item.key === form.relationKey);
   const list = useMemo(
     () =>
       (data?.comms ?? []).filter((item) => {
         const query = search.trim().toLowerCase();
+        const mine = (data?.mentions ?? []).some(
+          (m) => m.communication_id === item.id && m.mentioned_user_id === session?.userId,
+        );
         return (
-          (typeFilter === "all" || item.comm_type === typeFilter) &&
+          (typeFilter === "all" || item.comm_type === typeFilter || (typeFilter === "mentions" && mine)) &&
           (direction === "all" || item.direction === direction) &&
           (!query ||
             [item.subject, item.body, item.related_label, item.status].some((value) =>
@@ -141,7 +146,7 @@ function CommunicationsPage() {
             ))
         );
       }),
-    [data, typeFilter, direction, search],
+    [data, typeFilter, direction, search, session?.userId],
   );
 
   const log = useMutation({
@@ -149,7 +154,7 @@ function CommunicationsPage() {
       if (!form.subject.trim() && !form.body.trim())
         throw new Error("Add a subject or note before saving.");
       const internal = form.comm_type === "NOTE" || form.comm_type === "MEETING";
-      const { error: insertError } = await supabase.from("communications").insert({
+      const { data: saved, error: insertError } = await supabase.from("communications").insert({
         comm_type: form.comm_type,
         direction: internal ? "INTERNAL" : form.direction,
         subject: form.subject.trim() || null,
@@ -161,11 +166,19 @@ function CommunicationsPage() {
         status: "LOGGED",
         actor_id: session?.userId ?? null,
         occurred_at: new Date().toISOString(),
-      });
+      }).select("id").single();
       if (insertError) throw insertError;
+      if (tagged.length) {
+        const { error: mentionError } = await supabase.rpc("add_communication_mentions", {
+          _communication_id: saved.id,
+          _user_ids: tagged,
+        });
+        if (mentionError) throw new Error(`Saved, but tagging failed: ${mentionError.message}`);
+      }
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["os-communications"] });
+      setTagged([]);
       setForm({ comm_type: "CALL", direction: "OUTBOUND", subject: "", body: "", relationKey: "" });
     },
   });
@@ -252,6 +265,35 @@ function CommunicationsPage() {
                 value={form.body}
                 onChange={(event) => setForm({ ...form, body: event.target.value })}
               />
+              <fieldset>
+                <legend className="mb-2 text-xs font-medium text-muted-foreground">
+                  Tag teammates (they get a notification)
+                </legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {(data?.staff ?? [])
+                    .filter((person) => person.id !== session?.userId)
+                    .map((person) => {
+                      const on = tagged.includes(person.id);
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setTagged(on ? tagged.filter((id) => id !== person.id) : [...tagged, person.id])
+                          }
+                          className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                            on
+                              ? "border-accent bg-accent text-accent-foreground"
+                              : "border-[var(--os-border)] text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          @{person.full_name ?? "Teammate"}
+                        </button>
+                      );
+                    })}
+                </div>
+              </fieldset>
             </div>
             {log.error ? (
               <p role="alert" className="mt-3 text-sm text-destructive">
@@ -310,6 +352,11 @@ function CommunicationsPage() {
                 onChange={setTypeFilter}
                 options={[
                   { id: "all", label: "All", count: data?.comms.length ?? 0 },
+                  {
+                    id: "mentions",
+                    label: "Mentions me",
+                    count: (data?.mentions ?? []).filter((m) => m.mentioned_user_id === session?.userId).length,
+                  },
                   ...COMM_TYPES.map((type) => ({
                     id: type,
                     label: labelize(type),
