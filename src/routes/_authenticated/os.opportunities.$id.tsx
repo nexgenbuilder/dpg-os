@@ -153,12 +153,17 @@ function OpportunityDetail() {
   });
 
   if (isLoading) return <OsEmpty message="Loading opportunity…" />;
-  if (error) return (
-    <OsCard>
-      <p role="alert" className="text-sm text-destructive">Could not load this opportunity: {error.message}</p>
-      <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>Try again</OsActionButton>
-    </OsCard>
-  );
+  if (error)
+    return (
+      <OsCard>
+        <p role="alert" className="text-sm text-destructive">
+          Could not load this opportunity: {error.message}
+        </p>
+        <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+          Try again
+        </OsActionButton>
+      </OsCard>
+    );
   const o = data?.record;
   if (!o) return <OsEmpty message="Opportunity not found." />;
 
@@ -205,7 +210,9 @@ function OpportunityDetail() {
       />
 
       {setStage.error ? (
-        <p role="alert" className="mb-4 text-sm text-destructive">Could not update the stage: {setStage.error.message}</p>
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          Could not update the stage: {setStage.error.message}
+        </p>
       ) : null}
 
       {o.stage === "WON" ? (

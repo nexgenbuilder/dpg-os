@@ -133,12 +133,17 @@ function LeadDetail() {
   });
 
   if (isLoading) return <OsEmpty message="Loading lead…" />;
-  if (error) return (
-    <OsCard>
-      <p role="alert" className="text-sm text-destructive">Could not load this lead: {error.message}</p>
-      <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>Try again</OsActionButton>
-    </OsCard>
-  );
+  if (error)
+    return (
+      <OsCard>
+        <p role="alert" className="text-sm text-destructive">
+          Could not load this lead: {error.message}
+        </p>
+        <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+          Try again
+        </OsActionButton>
+      </OsCard>
+    );
   if (!lead) return <OsEmpty message="That lead no longer exists." />;
 
   return (
@@ -200,8 +205,12 @@ function LeadDetail() {
 
       {threadError ? (
         <OsCard className="mb-4">
-          <p role="alert" className="text-sm text-destructive">Could not load lead activity: {threadError.message}</p>
-          <OsActionButton action="open" className="mt-3" onClick={() => void refetchThread()}>Try again</OsActionButton>
+          <p role="alert" className="text-sm text-destructive">
+            Could not load lead activity: {threadError.message}
+          </p>
+          <OsActionButton action="open" className="mt-3" onClick={() => void refetchThread()}>
+            Try again
+          </OsActionButton>
         </OsCard>
       ) : null}
 
