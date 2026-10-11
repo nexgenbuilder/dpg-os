@@ -1,7 +1,15 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { stepCountIs, streamText, tool, type ModelMessage } from "ai";
+import { stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
 import process from "node:process";
-import { z } from "zod";
+
+import { readAssistantContext, loadConversation, type AssistantContext } from "./assistant/context.server";
+import { buildBusinessTools } from "./assistant/tools.server";
+import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./assistant/prompt.server";
+import {
+  ASSISTANT_CHAT_MODEL,
+  LIVE_VOICE_MODEL,
+  LOVABLE_GATEWAY_URL,
+} from "./assistant/gateway.server";
 
 export type LiveConfig = {
   baseURL: string;
@@ -12,7 +20,13 @@ export type LiveConfig = {
 };
 
 // Fill from co-loaded knowledge: the gateway URL, the Live model and the resolved chat model.
-const liveSettings = { baseURL: "", liveModel: "", backendModel: "" };
+const liveSettings = {
+  baseURL: LOVABLE_GATEWAY_URL,
+  liveModel: LIVE_VOICE_MODEL,
+  backendModel: ASSISTANT_CHAT_MODEL,
+  openingInstructions:
+    "Greet the caller warmly in one short sentence as DPG Intelligence, then ask what they want to check today.",
+};
 
 export type LiveSocket = {
   readonly readyState: number;
@@ -111,35 +125,18 @@ export function handleLiveRequest(request: Request): Response {
   return new Response(null, response);
 }
 
-const conversationInstructions = `You are Mira, a calm learning companion.
-Speak naturally in brief replies. Ask a focused question when details are unclear.
-Backchannel policy: Use moderate listening sounds without taking over.
+const conversationInstructions = `You are DPG Intelligence, the warm, calm voice assistant inside DPG OS for DPG Outdoor Living, a design-build outdoor living company.
+Speak American English naturally in brief replies, like a trusted operations coordinator. Ask one focused question when details are unclear.
+Backchannel policy: Use light listening sounds without taking over.
 Interruption policy: Stop your answer and listen when the user interrupts.
 Delegation policy:
-Backend tools: Reason through questions and plan study sessions across days.
-Delegate to the backend when: The user wants a study schedule or careful reasoning,
-or a correction changes a question already being worked on.
-Do not delegate to the backend when: Greeting, clarifying a question, or repeating
-a still-current answer. Wait for the backend result before presenting its answer.`;
+Backend tools: Read the company's real records the caller is allowed to see: pipeline, leads, customers, projects, project money, materials needed, follow-ups, team workload.
+Delegate to the backend when: The user asks anything about the business, a record, a number, a name, a date or a status, or corrects a question already being worked on.
+Do not delegate to the backend when: Greeting, clarifying, or repeating a still-current answer.
+Never state a business fact, number or name unless the backend returned it. Wait for the backend result before answering.
+You cannot save, send or change anything during a voice call. If asked to create a task or change a record, say they can ask in the typed chat where it shows an Approve button.`;
 
-const studyScheduleInput = z
-  .object({
-    total_minutes: z.number().int().min(1).max(10_080),
-    days: z.number().int().min(1).max(30),
-  })
-  .strict();
-
-function planStudySchedule(args: z.infer<typeof studyScheduleInput>) {
-  const daily = Math.floor(args.total_minutes / args.days);
-  return {
-    total_minutes: args.total_minutes,
-    days: args.days,
-    sessions: Array.from({ length: args.days }, (_, index) => ({
-      day: index + 1,
-      minutes: daily + (index < args.total_minutes % args.days ? 1 : 0),
-    })),
-  };
-}
+type PlanResult = Record<string, unknown>;
 
 function isListeningSound(text: string) {
   const normalized = text.toLowerCase().replace(/[\s\p{Pd}]/gu, "");
@@ -152,7 +149,7 @@ async function answerQuestion(
   correlation: { runID: string; sessionID: string | undefined; delegationID: string },
   signal: AbortSignal,
   consumeInput: () => void,
-  onPlan: (plan: ReturnType<typeof planStudySchedule>) => void,
+  backend: { tools: ToolSet; system: string },
 ) {
   signal.throwIfAborted();
   const provider = createOpenAI({
@@ -199,27 +196,9 @@ async function answerQuestion(
           : {}),
       },
     },
-    system:
-      "Help a spoken learning companion answer the latest user question. " +
-      "Transcripts may be incomplete or corrected. Use the latest correction. " +
-      "Continue from completed tool results; do not repeat completed actions. " +
-      "Return verified facts and useful next steps in at most 150 words. " +
-      "To display a study schedule for the current request, call plan_study_schedule with its total minutes and days. " +
-      "Ask for missing details instead of guessing. The tool only calculates a draft plan; " +
-      "it does not save calendar events. You have no other tools.",
+    system: backend.system,
     messages,
-    tools: {
-      plan_study_schedule: tool({
-        description: "Distribute a total study time evenly across days and return a draft schedule.",
-        inputSchema: studyScheduleInput,
-        execute: async (args) => {
-          signal.throwIfAborted();
-          const plan = planStudySchedule(args);
-          onPlan(plan);
-          return plan;
-        },
-      }),
-    },
+    tools: backend.tools,
   });
   let completed = false;
   let stepCompleted = false;
@@ -285,7 +264,7 @@ export function bindLiveConnection(
   let task: AbortController | undefined;
   const pendingDelegations: Array<{
     event: ProviderEvent;
-    plan?: ReturnType<typeof planStudySchedule>;
+    plan?: PlanResult;
   }> = [];
   let completedDelegation: (typeof pendingDelegations)[number] | undefined;
   const backendMessages: ModelMessage[] = [];
@@ -304,6 +283,60 @@ export function bindLiveConnection(
   }, 5000);
   const transcripts: Transcript[] = [];
   const delegations = new Set<string>();
+  let caller: AssistantContext | undefined;
+  let conversationId: string | undefined;
+  let contextKind: string | null = null;
+
+  function backendFor() {
+    const all = caller ? buildBusinessTools(caller) : {};
+    // Voice is read-only: anything that saves needs an on-screen approval.
+    const tools = Object.fromEntries(Object.entries(all).filter(([name]) => name !== "create_task")) as ToolSet;
+    const system = `${ASSISTANT_SYSTEM_PROMPT}
+
+SPOKEN MODE
+- Your answer is read aloud by a voice assistant. Plain sentences only, no tables, no markdown, at most 120 words.
+- Round money to the nearest dollar and say it naturally.
+- Transcripts may be incomplete or corrected; use the latest correction. Do not repeat completed tool calls.
+- You cannot create or change records in voice mode.
+
+${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null })}
+Today is ${new Date().toISOString().slice(0, 10)}.`;
+    return { tools, system };
+  }
+
+  async function saveTranscript() {
+    if (!caller || !conversationId) return;
+    const turns: Array<{ role: "user" | "assistant"; text: string }> = [];
+    for (const piece of transcripts) {
+      const last = turns[turns.length - 1];
+      if (last && last.role === piece.role) last.text += piece.text;
+      else turns.push({ role: piece.role, text: piece.text });
+    }
+    const rows = turns
+      .map((turn) => ({ ...turn, text: turn.text.replace(/\s+/g, " ").trim() }))
+      .filter((turn) => turn.text)
+      .map((turn) => ({
+        conversation_id: conversationId!,
+        role: turn.role,
+        content: {
+          id: `voice_${crypto.randomUUID()}`,
+          role: turn.role,
+          metadata: { source: "voice" },
+          parts: [{ type: "text", text: turn.text }],
+        } as never,
+      }));
+    if (!rows.length) return;
+    const { error } = await caller.supabase.from("assistant_messages").insert(rows);
+    if (error) {
+      console.error("voice transcript save failed", error.message);
+      return;
+    }
+    const now = new Date().toISOString();
+    await caller.supabase
+      .from("assistant_conversations")
+      .update({ updated_at: now, last_message_at: now })
+      .eq("id", conversationId);
+  }
 
   function emit(event: object) {
     if (browser.readyState !== 1) return;
@@ -364,6 +397,7 @@ export function bindLiveConnection(
   function finish() {
     if (finished) return;
     finished = closing = true;
+    execution.waitUntil(saveTranscript().catch(() => undefined));
     clearTimeout(startTimer);
     clearTimeout(startupTimer);
     clearTimeout(closeTimer);
@@ -406,7 +440,7 @@ export function bindLiveConnection(
     restartTimer = setTimeout(() => void runDelegation(), 300);
   }
 
-  function deliverResult(delegationID: string, answer: string, plan?: ReturnType<typeof planStudySchedule>) {
+  function deliverResult(delegationID: string, answer: string, plan?: PlanResult) {
     if (closing) return;
     if (gateway?.readyState !== 1) return stop();
     try {
@@ -449,9 +483,7 @@ export function bindLiveConnection(
           transcriptCursor = transcripts.length;
           taskRevision = revision;
         },
-        (plan) => {
-          pending.plan = plan;
-        },
+        backendFor(),
       );
       if (closing || controller.signal.aborted) return;
       if (taskRevision !== revision) return;
@@ -563,9 +595,19 @@ export function bindLiveConnection(
     }
   }
 
-  async function startSession(sdp: string) {
+  async function startSession(sdp: string, token: string, requestedConversation: string) {
     if (closing || browser.readyState !== 1) return;
     clearTimeout(startTimer);
+    // Only signed-in team members can open a paid voice session.
+    caller = await readAssistantContext(
+      new Request("https://dpg.local/api/live", { headers: { authorization: `Bearer ${token}` } }),
+    );
+    if (requestedConversation) {
+      const conversation = await loadConversation(caller.supabase, requestedConversation);
+      conversationId = conversation.id;
+      contextKind = conversation.context_type;
+    }
+    if (closing || browser.readyState !== 1) return;
     startupTimer = setTimeout(() => {
       emit({ type: "app.error", error: { message: "Voice startup timed out" } });
       stop();
@@ -596,7 +638,7 @@ export function bindLiveConnection(
         session: {
           model: config.liveModel,
           instructions: conversationInstructions,
-          audio: { output: { voice: "marin" } },
+          audio: { output: { voice: "gleam" } },
           delegation: { type: "client" },
         },
         transport: { type: "webrtc", sdp },
@@ -616,7 +658,11 @@ export function bindLiveConnection(
         }
         starting = true;
         execution.waitUntil(
-          startSession(event.sdp).catch((error) => {
+          startSession(
+            event.sdp,
+            typeof event.token === "string" ? event.token : "",
+            typeof event.conversationId === "string" ? event.conversationId : "",
+          ).catch((error) => {
             if (!closing)
               emit({
                 type: "app.error",
