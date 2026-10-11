@@ -39,7 +39,7 @@ export function CommunicationComposer({ context, onClose }: { context: ComposerC
   const [subject, setSubject] = useState(
     context.relatedLabel ? `Proposal for ${context.relatedLabel}` : "Your DPG Outdoor Living proposal",
   );
-  const [body, setBody] = useState(MESSAGE_TEMPLATES[template]);
+  const [body, setBody] = useState<string>(MESSAGE_TEMPLATES[template]);
   const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => setTo(context.recipient ?? ""), [context.recipient]);

@@ -35,7 +35,7 @@ const sections = [
   { id: "payment", label: "Payment & terms" },
   { id: "conditions", label: "Exclusions & allowances" },
   { id: "acceptance", label: "Acceptance" },
-+] as const;
+] as const;
 
 function ProposalStudio() {
   const { versionId } = Route.useParams();

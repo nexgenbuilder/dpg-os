@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Grid2X2, ImageIcon, List, Lock, RotateCcw, Search, Upload, Video, X } from "lucide-react";
+import { Grid2X2, ImageIcon, List, Lock, RotateCcw, Search, Upload, Video, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { OsActionButton } from "@/components/os/os-actions";
@@ -19,6 +19,16 @@ export const Route = createFileRoute("/_authenticated/os/media")({
 
 export type MediaRow = { id: string; filename: string; url: string; alt_text: string | null; mime_type: string | null; size_bytes: number | null; storage_path: string | null; media_kind: string; is_archived: boolean; created_at: string };
 type UploadItem = { id: string; file: File; status: "queued" | "uploading" | "complete" | "failed"; error?: string };
+type MediaArchiveMutation = {
+  isPending: boolean;
+  error: Error | null;
+  mutate: (item: MediaRow) => void;
+};
+type MediaSaveMutation = {
+  isPending: boolean;
+  error: Error | null;
+  mutate: (input: { item: MediaRow; filename: string; alt: string }) => void;
+};
 
 function useMediaData() {
   return useQuery({
@@ -148,7 +158,7 @@ function AssetCard({ item, refs, onOpen }: { item: MediaRow; refs: MediaReferenc
   return <button onClick={onOpen} className="overflow-hidden rounded-lg border border-[var(--os-border)] bg-[var(--os-card)] text-left hover:border-accent">{item.media_kind === "video" ? <video src={item.url} muted preload="metadata" className="aspect-video w-full bg-background object-cover" /> : <img src={item.url} alt={item.alt_text ?? ""} className="aspect-video w-full object-cover" />}<div className="p-3"><div className="flex items-center gap-2">{item.media_kind === "video" ? <Video className="size-4 text-accent" /> : <ImageIcon className="size-4 text-accent" />}<p className="min-w-0 flex-1 truncate text-sm">{item.filename}</p></div><p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{item.alt_text || "No description"}</p><div className="mt-3 flex justify-between text-[10px] text-muted-foreground"><span>{formatSize(item.size_bytes)}</span><span>{refs.length} use{refs.length === 1 ? "" : "s"}</span></div></div></button>;
 }
 
-function AssetDrawer({ item, refs, archive, saveDetails, onClose }: { item: MediaRow; refs: MediaReference[]; archive: ReturnType<typeof useMutation<void, Error, MediaRow>>; saveDetails: ReturnType<typeof useMutation<void, Error, { item: MediaRow; filename: string; alt: string }>>; onClose: () => void }) {
+function AssetDrawer({ item, refs, archive, saveDetails, onClose }: { item: MediaRow; refs: MediaReference[]; archive: MediaArchiveMutation; saveDetails: MediaSaveMutation; onClose: () => void }) {
   const [filename, setFilename] = useState(item.filename);
   const [alt, setAlt] = useState(item.alt_text ?? "");
   return <div className="fixed inset-0 z-50 flex justify-end bg-background/70" onClick={onClose}><aside className="h-full w-full max-w-xl overflow-y-auto border-l border-[var(--os-border)] bg-[var(--os-card)] p-5" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between"><OsSectionTitle>Asset details</OsSectionTitle><OsButton variant="ghost" aria-label="Close asset details" onClick={onClose}><X className="size-4" /></OsButton></div>{item.media_kind === "video" ? <video src={item.url} controls preload="metadata" className="mt-4 aspect-video w-full bg-background object-contain" /> : <img src={item.url} alt={item.alt_text ?? ""} className="mt-4 max-h-[45dvh] w-full object-contain" />}<div className="mt-5 space-y-4"><OsInput label="Filename" value={filename} onChange={(event) => setFilename(event.target.value)} /><label className="block text-xs text-muted-foreground">Description / alt text<textarea rows={4} value={alt} onChange={(event) => setAlt(event.target.value)} className="mt-1.5 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] p-3 text-sm text-foreground" /></label><div className="grid grid-cols-2 gap-3 text-sm"><p><span className="block text-xs text-muted-foreground">Type</span>{item.mime_type ?? item.media_kind}</p><p><span className="block text-xs text-muted-foreground">Size</span>{formatSize(item.size_bytes)}</p><p><span className="block text-xs text-muted-foreground">Uploaded</span>{shortDate(item.created_at)}</p><p><span className="block text-xs text-muted-foreground">Visibility</span>Public-capable</p></div><div><p className="text-xs font-medium uppercase text-muted-foreground">Known usage</p>{refs.length ? <ul className="mt-2 space-y-2">{refs.map((ref, index) => <li key={`${ref.type}-${ref.label}-${index}`} className="rounded-lg border border-[var(--os-border)] p-2 text-sm"><OsPill label={ref.type} /> <span className="ml-2">{ref.label}</span></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">No website, journal, or frozen branding references found.</p>}</div>{archive.error ? <p role="alert" className="text-sm text-destructive">{archive.error.message}</p> : null}{saveDetails.error ? <p role="alert" className="text-sm text-destructive">{saveDetails.error.message}</p> : null}<div className="flex flex-wrap gap-2"><OsButton disabled={saveDetails.isPending} onClick={() => saveDetails.mutate({ item, filename, alt })}>{saveDetails.isPending ? "Saving…" : "Save details"}</OsButton><OsActionButton action={item.is_archived ? "restore" : "archive"} disabled={archive.isPending || (!item.is_archived && refs.length > 0)} title={!item.is_archived && refs.length ? "Remove known usage before archiving" : undefined} onClick={() => archive.mutate(item)}>{item.is_archived ? "Restore asset" : "Archive asset"}</OsActionButton></div><p className="text-xs text-muted-foreground">Archiving is non-destructive. Stored files are retained, and known shared assets cannot be archived.</p></div></aside></div>;
