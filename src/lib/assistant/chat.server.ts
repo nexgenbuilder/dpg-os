@@ -81,7 +81,11 @@ async function persist(
     if (!message?.id || existing.has(message.id)) continue;
     if (message.role !== "user" && message.role !== "assistant") continue;
     if (!message.parts?.length) continue;
-    rows.push({ conversation_id: conversationId, role: message.role, content: message });
+    rows.push({
+      conversation_id: conversationId,
+      role: message.role,
+      content: message as never,
+    });
     existing.add(message.id);
   }
   if (rows.length === 0) return;
