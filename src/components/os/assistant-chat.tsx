@@ -209,7 +209,7 @@ function MessageView({
 }: {
   message: UIMessage;
   onApprove: ChatAddToolApproveResponseFunction;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
 }) {
   const [copied, setCopied] = useState(false);
   const text = (message.parts ?? []).filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n\n");

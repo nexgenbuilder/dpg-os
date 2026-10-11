@@ -77,7 +77,7 @@ function ProposalsIndex() {
                     <p className="truncate text-sm font-medium text-foreground">{est?.name ?? "Untitled estimate"}</p>
                     <p className="text-xs text-muted-foreground">{est?.estimate_code} · v{r.version_number}</p>
                   </div>
-                  <OsPill>{VERSION_STATUS_LABELS[r.status as keyof typeof VERSION_STATUS_LABELS] ?? r.status}</OsPill>
+                  <OsPill label={VERSION_STATUS_LABELS[r.status as keyof typeof VERSION_STATUS_LABELS] ?? r.status} tone={["APPROVED","SENT","ACCEPTED"].includes(r.status) ? "good" : "muted"} />
                   <span className="w-24 text-right text-sm tabular-nums text-foreground">{money(Number(r.selling_price))}</span>
                   <span className="w-16 text-right text-xs text-muted-foreground">{r.pdfs} PDF{r.pdfs === 1 ? "" : "s"}</span>
                   <span className="text-xs font-medium text-accent">Open →</span>

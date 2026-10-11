@@ -139,7 +139,7 @@ export async function handleChat(request: Request): Promise<Response> {
     });
 
     const started = Date.now();
-    const logUsage = (status: string, usage?: { inputTokens?: number; outputTokens?: number }, error?: string) =>
+    const logUsage = (status: string, usage?: { inputTokens?: number | undefined; outputTokens?: number | undefined }, error?: string) =>
       ctx!.supabase
         .from("ai_usage_events")
         .insert({
