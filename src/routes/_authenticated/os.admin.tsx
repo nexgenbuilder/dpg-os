@@ -1,4 +1,5 @@
 import { ProposalBrandingSettings } from "@/components/os/proposal-branding-settings";
+import { AiUsageCard } from "@/components/os/ai-usage-card";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -379,6 +380,7 @@ function AdminPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <ProposalBrandingSettings />
+          <AiUsageCard />
           <OsCard>
             <OsSectionTitle>Company</OsSectionTitle>
             <dl className="space-y-3 text-sm">
