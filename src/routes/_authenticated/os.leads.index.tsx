@@ -4,6 +4,7 @@ import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Search } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -42,6 +43,8 @@ export function useLeads() {
         supabase.from("profiles").select("id, full_name"),
       ]);
       const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
+      if (leads.error) throw leads.error;
+      if (profiles.error) throw profiles.error;
       return (leads.data ?? []).map((l) => ({
         ...l,
         assignee: l.assigned_to ? (names.get(l.assigned_to) ?? null) : null,
@@ -56,9 +59,10 @@ function priorityTone(priority: string) {
 
 function LeadsPage() {
   const { data: session } = useOsSession();
-  const { data: leads = [], isLoading } = useLeads();
+  const { data: leads = [], isLoading, error, refetch } = useLeads();
   const [view, setView] = useState("all");
   const [layout, setLayout] = useState<"table" | "board">("table");
+  const [search, setSearch] = useState("");
 
   const now = Date.now();
   type Lead = (typeof leads)[number];
@@ -71,7 +75,15 @@ function LeadsPage() {
       followup: (l) => !!l.next_action_at && new Date(l.next_action_at).getTime() <= now,
     };
 
-  const visible = leads.filter(filters[view as keyof typeof filters] ?? filters.all);
+  const query = search.trim().toLowerCase();
+  const visible = leads
+    .filter(filters[view as keyof typeof filters] ?? filters.all)
+    .filter((lead) =>
+      !query ||
+      [lead.first_name, lead.last_name, lead.lead_code, lead.city, lead.email, lead.phone, lead.source]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query)),
+    );
   const openLeads = leads.filter((l) => !["CONVERTED", "LOST", "UNQUALIFIED"].includes(l.status));
   const pipelineValue = openLeads.reduce((s, l) => s + Number(l.estimated_budget ?? 0), 0);
 
@@ -128,7 +140,25 @@ function LeadsPage() {
         />
       </div>
 
-      {isLoading ? (
+      <label className="mb-4 flex min-h-11 max-w-lg items-center gap-2 rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 focus-within:border-accent">
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="sr-only">Search leads</span>
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search name, code, location, email, phone…"
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        />
+      </label>
+
+      {error ? (
+        <OsCard>
+          <p role="alert" className="text-sm text-destructive">Could not load leads: {error.message}</p>
+          <button className="mt-3 text-sm font-medium text-accent hover:underline" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </OsCard>
+      ) : isLoading ? (
         <OsCard>
           <OsEmpty message="Loading leads…" />
         </OsCard>
