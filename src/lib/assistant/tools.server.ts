@@ -669,6 +669,119 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    review_estimate: tool({
+      description:
+        "Review one estimate version: scopes, quantities, Base/Optional/Alternate/Excluded class, totals from DPG's pricing engine, and missing information. Internal cost and margin are only included for people allowed to see them. Use the version id from proposal_status.",
+      inputSchema: z.object({ version_id: z.string() }).strict(),
+      execute: async ({ version_id }) => {
+        if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { found: false, message: "That is not a valid version id." };
+        const { data: version } = await ctx.supabase.from("estimate_versions").select("id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
+        if (!version) return { found: false, message: "That version was not found or you cannot see it." };
+        const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at").eq("version_id", version_id).order("sort_order");
+        const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        const { loadProposal } = await import("@/lib/proposals/documents.server");
+        let proposal: Awaited<ReturnType<typeof loadProposal>>["proposal"] | null = null;
+        try { proposal = (await loadProposal(ctx.supabase, version_id)).proposal; } catch { proposal = null; }
+        const scopeIds = (scopes ?? []).map((x) => x.id);
+        const { data: lines } = scopeIds.length ? await ctx.supabase.from("estimate_cost_lines").select("scope_id, unit_cost, line_type").in("scope_id", scopeIds) : { data: [] };
+        return {
+          found: true,
+          status: version.status,
+          editable: ["DRAFT", "IN_REVIEW"].includes(version.status),
+          version: version.version_number,
+          basePrice: proposal?.baseContractPrice ?? null,
+          ...(canCost ? { sellingPrice: Number(version.selling_price) } : {}),
+          scopes: (scopes ?? []).map((x) => ({
+            id: x.id,
+            name: x.name,
+            quantity: Number(x.quantity),
+            unit: x.unit_code,
+            class: x.commercial_class,
+            method: x.execution_method,
+            revision: x.updated_at,
+            hasCustomerDescription: Boolean(x.customer_description),
+            unpricedLines: (lines ?? []).filter((l) => l.scope_id === x.id && l.line_type !== "ALLOWANCE" && Number(l.unit_cost) === 0).length,
+            hasLines: (lines ?? []).some((l) => l.scope_id === x.id),
+          })),
+          note: "Prices come only from DPG's pricing engine and price lists. If a scope has no lines or unpriced lines, ask the person to choose the rate in the estimate workspace; never invent a price.",
+        };
+      },
+    }),
+
+    change_draft_scope: tool({
+      description:
+        "Propose one change to a DRAFT or IN_REVIEW estimate version: add a scope, set quantity, set class (BASE, OPTIONAL, ALTERNATE, EXCLUDED), rewrite the customer-facing description, or remove (marks EXCLUDED, nothing is deleted). Always shown for approval. Approved/sent/accepted versions are locked; suggest a revision instead. New scopes start without prices; the person picks rates in the estimate workspace.",
+      inputSchema: z
+        .object({
+          version_id: z.string(),
+          scope_id: z.string(),
+          action: z.enum(["add", "set_quantity", "set_class", "set_description", "remove"]),
+          name: z.string(),
+          quantity: z.number(),
+          unit_code: z.string(),
+          commercial_class: z.string(),
+          customer_description: z.string(),
+          expected_revision: z.string(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args) => {
+        const uuid = /^[0-9a-f-]{36}$/i;
+        if (!uuid.test(args.version_id)) return { changed: false, message: "That is not a valid version id." };
+        const { data: version } = await ctx.supabase.from("estimate_versions").select("id, status, estimate_id").eq("id", args.version_id).maybeSingle();
+        if (!version) return { changed: false, message: "That version was not found or you cannot edit it." };
+        if (!["DRAFT", "IN_REVIEW"].includes(version.status))
+          return { changed: false, message: `This version is ${version.status} and locked. Create a revision from the estimate page first.` };
+        const { data: allowed } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        if (!allowed) return { changed: false, message: "Your role cannot change estimates." };
+        const cls = ["BASE", "OPTIONAL", "ALTERNATE", "EXCLUDED"].includes(args.commercial_class.toUpperCase()) ? args.commercial_class.toUpperCase() : "BASE";
+        let scopeId = args.scope_id;
+        if (args.action === "add") {
+          const name = short(args.name, 120);
+          if (!name) return { changed: false, message: "A new scope needs a name." };
+          const { data, error } = await ctx.supabase.from("estimate_scopes").insert({
+            version_id: args.version_id, name,
+            quantity: Number.isFinite(args.quantity) && args.quantity > 0 ? args.quantity : 0,
+            unit_code: short(args.unit_code, 12) || "LS",
+            commercial_class: cls,
+            customer_description: short(args.customer_description, 2000) || null,
+            sort_order: 999,
+          }).select("id").single();
+          if (error) return { changed: false, message: short(error.message, 200) };
+          scopeId = data.id;
+        } else {
+          if (!uuid.test(scopeId)) return { changed: false, message: "Choose which scope to change." };
+          const { data: scope } = await ctx.supabase.from("estimate_scopes").select("id, version_id, updated_at").eq("id", scopeId).maybeSingle();
+          if (!scope || scope.version_id !== args.version_id) return { changed: false, message: "That scope does not belong to this version." };
+          if (args.expected_revision && scope.updated_at !== args.expected_revision)
+            return { changed: false, message: "This scope changed since the suggestion was made. Review it again before approving." };
+          const patch =
+            args.action === "set_quantity" ? (args.quantity >= 0 ? { quantity: args.quantity } : null)
+            : args.action === "set_class" ? { commercial_class: cls }
+            : args.action === "set_description" ? { customer_description: short(args.customer_description, 2000) }
+            : { commercial_class: "EXCLUDED" };
+          if (!patch) return { changed: false, message: "Quantity must be zero or more." };
+          const { error } = await ctx.supabase.from("estimate_scopes").update(patch).eq("id", scopeId);
+          if (error) return { changed: false, message: short(error.message, 200) };
+        }
+        await ctx.supabase.from("ai_actions").insert({
+          requested_by: ctx.userId,
+          prompt: short(`${args.action} ${args.name}`, 500),
+          action_type: "change_draft_scope",
+          payload: { ...args, scope_id: scopeId },
+          status: "EXECUTED",
+          result: `Scope ${scopeId} ${args.action}`,
+        });
+        return {
+          changed: true,
+          action: args.action,
+          scopeId,
+          path: `/os/estimating/${version.estimate_id}`,
+          next: args.action === "add" ? "Open the estimate to choose material, labor or subcontractor rates; totals recalculate in the pricing engine." : "Totals recalculate in the pricing engine.",
+        };
+      },
+    }),
+
     proposal_status: tool({
       description:
         "Look up estimates and their proposal versions (status, customer-facing price, missing information, generated PDFs). Use before preparing or generating a proposal.",
@@ -828,5 +941,7 @@ export const TOOL_LABELS: Record<string, string> = {
   team_workload: "Team workload",
   create_task: "Create a task",
   proposal_status: "Check proposals",
+  review_estimate: "Review estimate",
+  change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
 };
