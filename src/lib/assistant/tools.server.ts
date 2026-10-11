@@ -669,6 +669,75 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    proposal_status: tool({
+      description:
+        "Look up estimates and their proposal versions (status, customer-facing price, missing information, generated PDFs). Use before preparing or generating a proposal.",
+      inputSchema: z.object({ search: z.string() }).strict(),
+      execute: async ({ search }) => {
+        const term = short(search, 60).replace(/[%,()]/g, "");
+        const q = ctx.supabase.from("estimates").select("id, name, estimate_code").order("created_at", { ascending: false }).limit(5);
+        const { data: ests, error } = term ? await q.or(`name.ilike.%${term}%,estimate_code.ilike.%${term}%`) : await q;
+        if (error) return { found: false, message: short(error.message, 160) };
+        const { loadProposal } = await import("@/lib/proposals/documents.server");
+        const out = [];
+        for (const e of ests ?? []) {
+          const { data: versions } = await ctx.supabase.from("estimate_versions").select("id, version_number, status").eq("estimate_id", e.id).order("version_number", { ascending: false }).limit(3);
+          const items = [];
+          for (const v of versions ?? []) {
+            let summary: Record<string, unknown> = {};
+            try {
+              const { proposal } = await loadProposal(ctx.supabase, v.id);
+              const missing = [
+                !proposal.propertyAddress && "property address",
+                proposal.preparedFor === "Client not linked" && "linked client",
+                !proposal.branding.license && "license number",
+                !proposal.branding.terms && "terms",
+                ...proposal.baseScopes.filter((x) => !x.description).map((x) => `description for ${x.name}`),
+              ].filter(Boolean);
+              summary = { basePrice: proposal.baseContractPrice, options: proposal.options.length, alternates: proposal.alternates.length, allowances: proposal.allowances.length, missing };
+            } catch {
+              summary = { unavailable: true };
+            }
+            const { count } = await ctx.supabase.from("proposal_documents").select("id", { count: "exact", head: true }).eq("version_id", v.id);
+            items.push({ versionId: v.id, version: v.version_number, status: v.status, pdfs: count ?? 0, studio: `/os/proposal/${v.id}`, ...summary });
+          }
+          out.push({ estimate: e.name, code: e.estimate_code, versions: items });
+        }
+        return { found: out.length > 0, estimates: out };
+      },
+    }),
+
+    generate_proposal_pdf: tool({
+      description:
+        "Generate and store the final branded PDF for an approved proposal version. Always shown for confirmation first. Only works for approved, sent or accepted versions. Never sends email.",
+      inputSchema: z.object({ version_id: z.string(), label: z.string() }).strict(),
+      needsApproval: true,
+      execute: async ({ version_id, label }) => {
+        if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { created: false, message: "That is not a valid version id." };
+        const { generateProposalDocument } = await import("@/lib/proposals/documents.server");
+        let origin: string | undefined;
+        try {
+          const { getRequest } = await import("@tanstack/react-start/server");
+          origin = new URL(getRequest().url).origin;
+        } catch {
+          origin = undefined;
+        }
+        try {
+          const doc = await generateProposalDocument(ctx.supabase, ctx.userId, version_id, "luxury", origin);
+          await ctx.supabase.from("ai_actions").insert({
+            requested_by: ctx.userId,
+            prompt: short(label, 500),
+            action_type: "generate_proposal_pdf",
+            payload: { version_id, document_id: doc.id },
+            status: "EXECUTED",
+            result: `PDF ${doc.id} (${doc.page_count} pages)`,
+          });
+          return { created: true, pages: doc.page_count, path: `/os/proposal/${version_id}` };
+        } catch (e) {
+          return { created: false, message: short((e as Error).message, 200) };
+        }
+      },
+    }),
     create_task: tool({
       description:
         "Prepare a follow-up task for a teammate. Always shown for confirmation first; nothing is saved until the person approves it.",
@@ -758,4 +827,6 @@ export const TOOL_LABELS: Record<string, string> = {
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
+  proposal_status: "Check proposals",
+  generate_proposal_pdf: "Generate proposal PDF",
 };

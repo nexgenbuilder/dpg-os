@@ -64,3 +64,10 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [ ] Apply migrations 0005, 0006 and 0007 and verify the authenticated desktop/mobile workflow with realistic data, multiple sessions and role accounts.
 - [x] Draft source: change-order drafts, customer-approval review, signed price/cost adjustments, immutable history and consistent current-budget totals. See [Change-order checkpoint](docs/project-change-orders-checkpoint.md).
 - [ ] Continue labor/subcontractor actuals, detailed change-order cost/material lines, and document/contract workflows.
+
+## Engineering Sprint 1 (proposals/PDF/email)
+- [x] Server-generated branded PDF (Luxury), private storage, download history
+- [x] Ask DPG: check proposals + generate PDF with approval
+- [ ] Email delivery — blocked: sender domain not set up
+- [ ] Company license/contact/terms/payment schedule — waiting on Dave
+- [ ] Essential/Detailed templates, photos, Studio wizard, unified timeline, role-denial tests, lifecycle run, tenant doc
