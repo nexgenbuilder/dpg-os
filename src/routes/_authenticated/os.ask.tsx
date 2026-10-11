@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 
 import { AssistantRail } from "@/components/os/assistant-rail";
