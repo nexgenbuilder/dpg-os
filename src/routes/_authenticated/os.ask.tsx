@@ -15,9 +15,6 @@ const EXAMPLES = [
 ];
 
 export const Route = createFileRoute("/_authenticated/os/ask")({
-  validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
-    ask: typeof search.ask === "string" ? search.ask.slice(0, 500) : undefined,
-  }),
   head: () => ({
     meta: [
       { title: "Ask DPG · DPG OS" },
