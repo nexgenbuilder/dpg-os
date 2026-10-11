@@ -27,6 +27,7 @@ import heroImage from "@/assets/dpg-hero.jpg";
 import { OsActionLink } from "@/components/os/os-actions";
 import { OsActionButton } from "@/components/os/os-actions";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
+import { HomeSnapshot } from "@/components/os/home-snapshot";
 
 export const Route = createFileRoute("/_authenticated/os/")({
   head: () => ({
@@ -177,8 +178,12 @@ function CommandCenter() {
   const isOwner = session?.roles.includes("owner_admin") ?? false;
 
   if (!session) return <OsEmpty message="Loading your workspace…" />;
-  if (!isOwner) return <RoleWorkspace role={session.primaryRole} />;
-  return <OwnerCommandCenter />;
+  return (
+    <>
+      <HomeSnapshot />
+      {isOwner ? <OwnerCommandCenter /> : <RoleWorkspace role={session.primaryRole} />}
+    </>
+  );
 }
 
 function OwnerCommandCenter() {
