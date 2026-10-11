@@ -71,3 +71,10 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [ ] Email delivery — blocked: sender domain not set up
 - [ ] Company license/contact/terms/payment schedule — waiting on Dave
 - [ ] Essential/Detailed templates, photos, Studio wizard, unified timeline, role-denial tests, lifecycle run, tenant doc
+
+## Sprint 2 (DPG Intelligence)
+- [x] Proposal Studio in menu + index; Ask DPG portal styling; usage log + Admin card
+- [x] Review/change draft estimate tools with approval and lock checks
+- [ ] Expiring pending-action table, voice approval cards, company knowledge docs, usage caps
+- [ ] Studio step strip, unified timeline, role-denial tests, full lifecycle run
+- [ ] Email delivery — blocked: sender domain
