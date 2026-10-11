@@ -403,26 +403,22 @@ export function OsShell({ children }: { children: ReactNode }) {
               <p className="px-3 py-3 text-sm text-muted-foreground">No matching records.</p>
             ) : (
               visibleHits.map((hit, i) => {
-                const detailTo = hit.id && hit.to === "/os/leads"
-                  ? "/os/leads/$id"
-                  : hit.id && hit.to === "/os/opportunities"
-                    ? "/os/opportunities/$id"
-                    : hit.id && hit.to === "/os/projects"
-                      ? "/os/projects/$id"
-                      : hit.to;
-                return <Link
-                  key={`${hit.group}-${i}`}
-                  to={detailTo}
-                  params={hit.id ? { id: hit.id } : undefined}
-                  onClick={() => setSearchOpen(false)}
-                  className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-[var(--os-surface)]"
-                >
+                const content = <>
                   <span className="min-w-0">
                     <span className="block truncate text-sm text-foreground">{hit.label}</span>
                     <span className="block truncate text-xs text-muted-foreground">{hit.sub}</span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{hit.group}</span>
-                </Link>;
+                </>;
+                const props = {
+                  key: `${hit.group}-${i}`,
+                  onClick: () => setSearchOpen(false),
+                  className: "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-[var(--os-surface)]",
+                };
+                if (hit.id && hit.to === "/os/leads") return <Link {...props} to="/os/leads/$id" params={{ id: hit.id }}>{content}</Link>;
+                if (hit.id && hit.to === "/os/opportunities") return <Link {...props} to="/os/opportunities/$id" params={{ id: hit.id }}>{content}</Link>;
+                if (hit.id && hit.to === "/os/projects") return <Link {...props} to="/os/projects/$id" params={{ id: hit.id }}>{content}</Link>;
+                return <Link {...props} to={hit.to}>{content}</Link>;
               })
             )}
           </div>
