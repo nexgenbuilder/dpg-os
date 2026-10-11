@@ -11,3 +11,5 @@
 
 - Keep role workspace insights read-only over existing records and shared calculation helpers, because dashboards must never create a second source of operational or financial truth.
 - Keep shared media archival non-destructive and reference-aware, because website, journal, and frozen proposal assets may reuse one stored file.
+
+- Live voice runs through `src/lib/live-relay.server.ts` (dispatched in `src/server.ts`, dev via `live-vite-plugin.ts`) and authenticates the caller's session token from `app.start` before opening a paid session; voice tools are read-only because writes need on-screen approval.
