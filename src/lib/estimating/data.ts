@@ -241,7 +241,7 @@ export function useProposalSource(versionId: string) {
       const { data: estimate, error: estimateError } = await supabase
         .from("estimates")
         .select(
-          "*, contact:contact_id(first_name, last_name), company:company_id(name), property:property_id(address, city, state, postal_code)",
+          "*, contact:contact_id(first_name, last_name, email), company:company_id(name), property:property_id(address, city, state, postal_code)",
         )
         .eq("id", version.estimate_id)
         .maybeSingle();
