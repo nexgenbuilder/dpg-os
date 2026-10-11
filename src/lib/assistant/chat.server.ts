@@ -161,8 +161,11 @@ export async function handleChat(request: Request): Promise<Response> {
       generateMessageId: () => `msg_${crypto.randomUUID()}`,
       sendReasoning: true,
       onError: (error) => messageOf(error),
-      onFinish: async ({ messages: allMessages }) => {
-        await persist(ctx!, conversationId, allMessages);
+      onFinish: async ({ messages: allMessages, isAborted }) => {
+        console.log("assistant finish", allMessages.length, isAborted, allMessages.map((m) => `${m.role}:${m.id}:${m.parts?.length}`).join(","));
+        await persist(ctx!, conversationId, allMessages).catch((error) =>
+          console.error("assistant message save failed", error),
+        );
       },
     });
 
