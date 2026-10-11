@@ -12,6 +12,12 @@ export async function uploadMedia(file: File, altText: string, userId?: string) 
   if (error) { await supabase.storage.from("site-media").remove([path]); throw error; }
   const url = `/api/public/media/${data.id}`;
   const { error: updateError } = await supabase.from("media").update({ url }).eq("id", data.id);
-  if (updateError) throw updateError;
+  if (updateError) {
+    await Promise.all([
+      supabase.from("media").delete().eq("id", data.id),
+      supabase.storage.from("site-media").remove([path]),
+    ]);
+    throw updateError;
+  }
   return { id: data.id, url, kind: file.type.startsWith("video/") ? "video" : "image" };
 }
