@@ -119,10 +119,11 @@ export async function generateProposalDocument(
   await supabase.from("audit_events").insert({
     actor_id: userId,
     action: "proposal_document.generated",
-    entity_type: "estimate_version",
-    entity_id: versionId,
-    details: { document_id: documentId, template, sha256: checksum, pages: pageCount },
-  } as never);
+    record_type: "estimate_version",
+    record_id: versionId,
+    record_label: `${proposal.estimateCode} v${proposal.versionNumber}`,
+    new_value: `PDF ${documentId} (${template}, ${pageCount} pages, sha256 ${checksum.slice(0, 16)})`,
+  });
   return data;
 }
 

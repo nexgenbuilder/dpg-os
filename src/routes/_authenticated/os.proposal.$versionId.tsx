@@ -214,10 +214,7 @@ function ProposalStudio() {
           <Printer className="size-4" />
           Print / save PDF
         </OsButton>
-        <OsButton disabled title="Private generated PDFs require the document service">
-          <FileText className="size-4" />
-          Generate final PDF
-        </OsButton>
+
         <span className="ml-auto text-xs text-muted-foreground">
           {saveDescriptions.isPending
             ? "Saving…"
@@ -228,6 +225,7 @@ function ProposalStudio() {
                 : "Up to date"}
         </span>
       </div>
+      <ProposalDocumentsPanel versionId={versionId} enabled={printable && canWrite} />
 
       {showComposer ? (
         <div className="no-print mb-5">
