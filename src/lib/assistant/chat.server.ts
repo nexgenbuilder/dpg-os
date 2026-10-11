@@ -157,6 +157,8 @@ export async function handleChat(request: Request): Promise<Response> {
 
     const response = result.toUIMessageStreamResponse({
       originalMessages: messages,
+      // Without a generated id the finished answer cannot be saved or deduped.
+      generateMessageId: () => `msg_${crypto.randomUUID()}`,
       sendReasoning: true,
       onError: (error) => messageOf(error),
       onFinish: async ({ messages: allMessages }) => {

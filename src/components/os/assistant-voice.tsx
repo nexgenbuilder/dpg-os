@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Mic, MicOff, PhoneOff, Play, AudioLines } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
@@ -13,7 +13,6 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   const queryClient = useQueryClient();
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [thinking, setThinking] = useState(false);
-  const lastRole = useRef<string | null>(null);
 
   const onEvent = useCallback(
     (event: LiveEvent) => {
@@ -22,11 +21,11 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
       if ((type === "session.input_transcript.delta" || type === "session.output_transcript.delta") && delta) {
         const role = type === "session.input_transcript.delta" ? "user" : "assistant";
         setCaptions((prev) => {
-          const next = [...prev];
-          const last = next[next.length - 1];
-          if (last && last.role === role && lastRole.current === role) last.text += delta;
-          else next.push({ role, text: delta });
-          lastRole.current = role;
+          const last = prev[prev.length - 1];
+          const next =
+            last && last.role === role
+              ? [...prev.slice(0, -1), { role, text: last.text + delta }]
+              : [...prev, { role, text: delta }];
           return next.slice(-8);
         });
         if (role === "assistant") setThinking(false);
