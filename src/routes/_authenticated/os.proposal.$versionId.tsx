@@ -16,7 +16,9 @@ import {
   useProposalSource,
   useVersionDetail,
 } from "@/lib/estimating/data";
-import { buildProposal, type ProposalMeta } from "@/lib/estimating/proposal";
+import { buildProposal } from "@/lib/estimating/proposal";
+import { buildProposalMeta } from "@/lib/estimating/proposal-meta";
+import { ProposalDocumentsPanel } from "@/components/os/proposal-documents-panel";
 import { useCanWrite } from "@/lib/os-permissions";
 import { isVersionLocked, VERSION_STATUS_LABELS } from "@/lib/estimating/types";
 import logoAsset from "@/assets/dpg-logo-black.png.asset.json";
@@ -81,53 +83,14 @@ function ProposalStudio() {
       Number(version.selling_price) || 0,
       included,
     );
-    const estimate = source?.estimate;
-    const contact = estimate?.["contact"] as {
-      first_name?: string;
-      last_name?: string;
-      email?: string;
-    } | null;
-    const company = estimate?.["company"] as { name?: string } | null;
-    const property = estimate?.["property"] as {
-      address?: string;
-      city?: string;
-      state?: string;
-      postal_code?: string;
-    } | null;
-    const branding = { ...(version.proposal_branding ?? catalog?.branding ?? {}) } as Record<
-      string,
-      unknown
-    >;
-    if (!branding["logo_url"]) branding["logo_url"] = logoAsset.url;
-    const meta: ProposalMeta = {
-      estimateCode: (estimate?.["estimate_code"] as string) ?? "",
-      estimateName: (estimate?.["name"] as string) ?? "",
-      versionNumber: version.version_number,
-      status: version.status,
-      preparedFor:
-        company?.name ??
-        [contact?.first_name, contact?.last_name].filter(Boolean).join(" ") ??
-        "Client not linked",
-      propertyAddress: property
-        ? [property.address, property.city, property.state, property.postal_code]
-            .filter(Boolean)
-            .join(", ")
-        : "",
-      date: new Date().toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      }),
-      customerDescriptions: descriptions,
-      allowanceDescriptions: detail.lines
-        .filter((line) => line.line_type === "ALLOWANCE")
-        .map((line) => ({
-          scopeId: line.scope_id,
-          description: line.description,
-          amount: Number(line.allowance_amount),
-        })),
-      branding,
-    };
+    const meta = buildProposalMeta({
+      version,
+      estimate: source?.estimate as Record<string, unknown> | null,
+      lines: detail.lines,
+      descriptions,
+      catalogBranding: catalog?.branding,
+      fallbackLogoUrl: logoAsset.url,
+    });
     return buildProposal(input, meta);
   }, [version, detail, source, catalog, included, descriptions]);
 
