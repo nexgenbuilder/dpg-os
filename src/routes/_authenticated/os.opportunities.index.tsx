@@ -4,6 +4,7 @@ import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Search } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
@@ -52,6 +53,9 @@ export function useOpportunities() {
         supabase.from("companies").select("id, name"),
       ]);
       const reps = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
+      for (const result of [opps, profiles, contacts, companies]) {
+        if (result.error) throw result.error;
+      }
       const people = new Map(
         (contacts.data ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`]),
       );
@@ -75,11 +79,29 @@ function stageTone(stage: string) {
 
 function OpportunitiesPage() {
   const { data: session } = useOsSession();
-  const { data: opps = [], isLoading } = useOpportunities();
+  const { data: opps = [], isLoading, error, refetch } = useOpportunities();
   const [view, setView] = useState<"kanban" | "table" | "forecast">("kanban");
   const [scope, setScope] = useState<"all" | "mine">("all");
+  const [search, setSearch] = useState("");
 
-  const scoped = scope === "mine" ? opps.filter((o) => o.assigned_to === session?.userId) : opps;
+  const query = search.trim().toLowerCase();
+  const scoped = (
+    scope === "mine" ? opps.filter((o) => o.assigned_to === session?.userId) : opps
+  ).filter(
+    (opportunity) =>
+      !query ||
+      [
+        opportunity.name,
+        opportunity.opportunity_code,
+        opportunity.contactName,
+        opportunity.companyName,
+        opportunity.city,
+        opportunity.rep,
+        opportunity.next_action,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query)),
+  );
   const open = scoped.filter((o) => (OPEN_STAGES as readonly string[]).includes(o.stage));
   const openValue = open.reduce((s, o) => s + Number(o.estimated_value ?? 0), 0);
   const weighted = open.reduce(
@@ -136,9 +158,34 @@ function OpportunitiesPage() {
         />
       </div>
 
-      {isLoading ? <OsEmpty message="Loading pipeline…" /> : null}
+      <label className="mb-4 flex min-h-11 max-w-lg items-center gap-2 rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 focus-within:border-accent">
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="sr-only">Search opportunities</span>
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search deal, customer, owner, next action…"
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        />
+      </label>
 
-      {!isLoading && view === "kanban" ? (
+      {error ? (
+        <OsCard>
+          <p role="alert" className="text-sm text-destructive">
+            Could not load the pipeline: {error.message}
+          </p>
+          <button
+            className="mt-3 text-sm font-medium text-accent hover:underline"
+            onClick={() => void refetch()}
+          >
+            Try again
+          </button>
+        </OsCard>
+      ) : isLoading ? (
+        <OsEmpty message="Loading pipeline…" />
+      ) : null}
+
+      {!isLoading && !error && view === "kanban" ? (
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           {OPEN_STAGES.map((stage) => {
             const cards = scoped.filter((o) => o.stage === stage);
@@ -188,7 +235,7 @@ function OpportunitiesPage() {
         </div>
       ) : null}
 
-      {!isLoading && view === "table" ? (
+      {!isLoading && !error && view === "table" ? (
         <OsCard className="overflow-x-auto p-0">
           <OsTable head={["Deal", "Stage", "Value", "Prob.", "Owner", "Close", "Actions"]}>
             {scoped.map((o) => (
@@ -230,7 +277,7 @@ function OpportunitiesPage() {
         </OsCard>
       ) : null}
 
-      {!isLoading && view === "forecast" ? (
+      {!isLoading && !error && view === "forecast" ? (
         <OsCard>
           <OsSectionTitle>Weighted forecast by stage</OsSectionTitle>
           <div className="space-y-3">

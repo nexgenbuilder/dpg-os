@@ -1,4 +1,4 @@
-import { OsActionLink } from "@/components/os/os-actions";
+import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +44,7 @@ function OpportunityDetail() {
   const { data: session } = useOsSession();
   const [tab, setTab] = useState("overview");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["os-opportunity", id],
     queryFn: async () => {
       const [opp, scopes, profiles, activities, comms, tasks] = await Promise.all([
@@ -74,6 +74,9 @@ function OpportunityDetail() {
           .eq("related_id", id)
           .order("due_at"),
       ]);
+      for (const result of [opp, scopes, profiles, activities, comms, tasks]) {
+        if (result.error) throw result.error;
+      }
       const reps = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name]));
       const record = opp.data;
       let contactName: string | null = null;
@@ -150,6 +153,17 @@ function OpportunityDetail() {
   });
 
   if (isLoading) return <OsEmpty message="Loading opportunity…" />;
+  if (error)
+    return (
+      <OsCard>
+        <p role="alert" className="text-sm text-destructive">
+          Could not load this opportunity: {error.message}
+        </p>
+        <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+          Try again
+        </OsActionButton>
+      </OsCard>
+    );
   const o = data?.record;
   if (!o) return <OsEmpty message="Opportunity not found." />;
 
@@ -183,16 +197,23 @@ function OpportunityDetail() {
               ))}
             </select>
             {o.stage !== "WON" && o.stage !== "LOST" ? (
-              <button
+              <OsActionButton
+                action="save"
                 onClick={() => setStage.mutate("WON")}
-                className="rounded-sm bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent-foreground"
+                disabled={setStage.isPending}
               >
                 Mark won
-              </button>
+              </OsActionButton>
             ) : null}
           </div>
         }
       />
+
+      {setStage.error ? (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          Could not update the stage: {setStage.error.message}
+        </p>
+      ) : null}
 
       {o.stage === "WON" ? (
         <OsCard className="mb-5 border-accent/50">

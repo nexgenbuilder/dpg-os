@@ -39,6 +39,14 @@ Ricardo requested a simpler, easier-to-understand CRM on September 20. This is a
 - [ ] Review the authenticated desktop/mobile experience with realistic data and role accounts before release.
 - [ ] Simplify individual lead, opportunity, estimate-detail, and project workflows using the same direction.
 
+## DPG OS commercial product — Sprint 1
+
+- [x] Improve sales lead and opportunity workflows with search, prioritization, and reliable errors.
+- [x] Upgrade owner, estimator, accounting, project-manager, and field command centers.
+- [x] Improve role-aware navigation, record search, responsive layouts, and shared states.
+- [x] Verify owner/CRM primary workflows on mobile and desktop without backend changes.
+- [ ] Verify every non-owner workspace with separate authenticated role sessions; preview session injection prevented account switching in automated checks.
+
 ## Project materials continuation — September 21
 
 PR #2 is merged and R requested continued work centered on each project's materials, allocation and value. The original live acceptance gates remain open. See [Project materials checkpoint](docs/project-materials-checkpoint.md) for the source changes, migration order and remaining work.
