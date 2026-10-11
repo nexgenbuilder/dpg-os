@@ -88,7 +88,7 @@ function ProposalStudio() {
       estimate: source?.estimate as Record<string, unknown> | null,
       lines: detail.lines,
       descriptions,
-      catalogBranding: catalog?.branding,
+      catalogBranding: catalog?.branding ?? {},
       fallbackLogoUrl: logoAsset.url,
     });
     return buildProposal(input, meta);

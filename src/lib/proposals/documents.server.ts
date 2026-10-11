@@ -78,7 +78,7 @@ async function fetchLogo(url: string | undefined, origin: string | undefined) {
 }
 
 async function sha256(bytes: Uint8Array) {
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const hash = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -95,7 +95,7 @@ export async function generateProposalDocument(
   // Cover uses the white logo; the frozen branding logo (black) is only used if no white logo is available.
   const logo = await fetchLogo(logoAsset.url, origin);
   const documentId = crypto.randomUUID();
-  const { bytes, pageCount } = await renderProposalPdf(proposal, { template, logo, documentId });
+  const { bytes, pageCount } = await renderProposalPdf(proposal, { template, documentId, ...(logo ? { logo } : {}) });
   const checksum = await sha256(bytes);
   const path = `${version.estimate_id}/${versionId}/${documentId}.pdf`;
   const up = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: false });
