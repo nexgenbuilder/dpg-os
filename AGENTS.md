@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep role workspace insights read-only over existing records and shared calculation helpers, because dashboards must never create a second source of operational or financial truth.
