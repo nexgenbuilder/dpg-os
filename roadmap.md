@@ -81,7 +81,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 
 ## Sprint 3 (connected studio) — open
 - [x] Proposal Studio, Approvals, Media Studio in menu for all roles; home quick actions + Studio/Approvals cards; Studio stage tabs
-- [ ] @mentions in communications + unified record timeline
-- [ ] Media Studio: project links, albums/tags, private project media, soft-archive Trash
+- [x] @mentions in communications (+ "Mentions me" filter); [ ] unified record timeline
+- [x] Media categories, tags, project links (archive already non-destructive); [ ] private project media bucket, albums
 - [ ] Event outbox + signed n8n delivery/callbacks + templates (blocked live: no n8n instance yet)
 - [ ] Automation Center + daily briefing; Admin status/kill switches
