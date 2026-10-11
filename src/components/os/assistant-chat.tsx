@@ -1,7 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import type { ChatAddToolApproveResponseFunction, UIMessage } from "ai";
 import { useQueryClient } from "@tanstack/react-query";
-import { BrainIcon, ChevronDownIcon, DraftingCompassIcon, Loader2, Mic, Square } from "lucide-react";
+import { BrainIcon, Check, ChevronDownIcon, Copy, DraftingCompassIcon, Loader2, Mic, RotateCcw, ShieldCheck, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -94,22 +94,46 @@ export function AssistantChat({
           <DraftingCompassIcon className="size-4" />
         </span>
         <p className="text-sm font-medium text-foreground">DPG Intelligence</p>
-        <p className="ml-auto text-[11px] text-muted-foreground">Reads only what you can see</p>
+        {contextLabel ? (
+          <span className="rounded-full border border-[var(--os-accent,var(--accent))]/40 bg-accent/10 px-2 py-0.5 text-[11px] text-foreground">
+            About {contextLabel}
+          </span>
+        ) : null}
+        <p className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground">
+          <ShieldCheck className="size-3.5" /> Reads only what you can see
+        </p>
       </div>
 
       <Conversation className="min-h-0 flex-1">
         <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6">
           {(chat.messages?.length ?? 0) === 0 ? (
             <ConversationEmptyState
+              icon={<span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><DraftingCompassIcon className="size-6" /></span>}
               title="What would you like to know?"
               description="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today."
-            />
+            >
+              <div className="flex flex-col items-center gap-4">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><DraftingCompassIcon className="size-6" /></span>
+                <div>
+                  <h3 className="font-display text-xl text-foreground">What would you like to know?</h3>
+                  <p className="mt-1 max-w-md text-sm text-muted-foreground">Answers come from DPG records your account can see. Changes always wait for your approval.</p>
+                </div>
+                <div className="flex max-w-lg flex-wrap justify-center gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-[var(--os-border)] bg-[var(--os-surface)] px-3 py-1.5 text-xs text-foreground/90 transition-colors hover:border-accent">
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </ConversationEmptyState>
           ) : null}
-          {(chat.messages ?? []).map((message) => (
+          {(chat.messages ?? []).map((message, index, all) => (
             <MessageView
               key={message.id}
               message={message}
               onApprove={chat.addToolApprovalResponse}
+              onRetry={!busy && index === all.length - 1 && message.role === "assistant" ? () => void chat.regenerate() : undefined}
             />
           ))}
           {chat.status === "submitted" ? <WaitingRow /> : null}
@@ -119,7 +143,8 @@ export function AssistantChat({
 
       {chat.error ? (
         <p className="mx-auto w-full max-w-3xl px-4 pb-1 text-sm text-destructive sm:px-6">
-          {readError(chat.error)}
+          {readError(chat.error)}{" "}
+          <button type="button" className="underline" onClick={() => void chat.regenerate()}>Try again</button>
         </p>
       ) : null}
 
@@ -170,24 +195,47 @@ export function AssistantChat({
   );
 }
 
+const SUGGESTIONS = [
+  "What needs my attention today?",
+  "Which proposals are ready for a PDF?",
+  "What's still owed to us?",
+  "Draft a follow-up for my quietest proposal",
+];
+
 function MessageView({
   message,
   onApprove,
+  onRetry,
 }: {
   message: UIMessage;
   onApprove: ChatAddToolApproveResponseFunction;
+  onRetry?: () => void;
 }) {
+  const [copied, setCopied] = useState(false);
+  const text = (message.parts ?? []).filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n\n");
   const isUser = message.role === "user";
   const parts = message.parts ?? [];
   return (
     <Message from={isUser ? "user" : "assistant"}>
       <MessageContent
-        className={isUser ? "rounded-2xl bg-foreground px-4 py-2.5 text-background" : "gap-3"}
+        className={isUser ? "rounded-2xl rounded-br-md border border-accent/30 bg-accent/15 px-4 py-2.5 text-foreground" : "gap-3 text-[15px] leading-relaxed"}
       >
         {parts.map((part, index) => (
           <PartView key={`${message.id}-${index}`} part={part} onApprove={onApprove} />
         ))}
       </MessageContent>
+      {!isUser && text ? (
+        <div className="flex gap-1 text-muted-foreground">
+          <button type="button" aria-label="Copy answer" className="rounded p-1 hover:text-foreground" onClick={() => { void navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          </button>
+          {onRetry ? (
+            <button type="button" aria-label="Regenerate answer" className="rounded p-1 hover:text-foreground" onClick={onRetry}>
+              <RotateCcw className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </Message>
   );
 }
@@ -259,10 +307,11 @@ function ToolView({
         {part.input !== undefined ? <ToolInput input={part.input as never} /> : null}
         <ToolOutput output={part.output as never} errorText={part.errorText} />
         {awaiting?.id ? (
-          <div className="rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] p-3">
-            <p className="text-sm text-foreground">
-              This action needs your approval before anything is saved.
+          <div className="rounded-lg border border-accent/50 bg-accent/10 p-3">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <ShieldCheck className="size-4 text-accent" /> Needs your approval
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">Review the details above. Nothing is saved until you approve, and the server re-checks your permissions.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onApprove({ id: awaiting.id, approved: true })}>
                 Approve
