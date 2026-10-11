@@ -19,7 +19,7 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
       const type = event.type;
       const delta = (event as { delta?: string }).delta;
       if ((type === "session.input_transcript.delta" || type === "session.output_transcript.delta") && delta) {
-        const role = type === "session.input_transcript.delta" ? "user" : "assistant";
+        const role: Caption["role"] = type === "session.input_transcript.delta" ? "user" : "assistant";
         setCaptions((prev) => {
           const last = prev[prev.length - 1];
           const next =
