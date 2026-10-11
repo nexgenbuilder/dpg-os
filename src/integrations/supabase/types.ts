@@ -126,6 +126,48 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage_events: {
+        Row: {
+          conversation_id: string | null
+          created_at: string
+          duration_ms: number
+          error: string | null
+          id: string
+          input_tokens: number
+          model: string
+          output_tokens: number
+          status: string
+          surface: string
+          user_id: string
+        }
+        Insert: {
+          conversation_id?: string | null
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          input_tokens?: number
+          model: string
+          output_tokens?: number
+          status?: string
+          surface?: string
+          user_id?: string
+        }
+        Update: {
+          conversation_id?: string | null
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          input_tokens?: number
+          model?: string
+          output_tokens?: number
+          status?: string
+          surface?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assemblies: {
         Row: {
           created_at: string

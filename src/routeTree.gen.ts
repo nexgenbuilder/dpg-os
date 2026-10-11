@@ -51,6 +51,7 @@ import { Route as AuthenticatedOsNotificationsRouteImport } from './routes/_auth
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
 import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authenticated/os.projects'
 import { Route as AuthenticatedOsPropertiesRouteImport } from './routes/_authenticated/os.properties'
+import { Route as AuthenticatedOsProposalsRouteImport } from './routes/_authenticated/os.proposals'
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
@@ -296,6 +297,12 @@ const AuthenticatedOsPropertiesRoute =
     path: '/properties',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsProposalsRoute =
+  AuthenticatedOsProposalsRouteImport.update({
+    id: '/proposals',
+    path: '/proposals',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 const AuthenticatedOsRelationshipsRoute =
   AuthenticatedOsRelationshipsRouteImport.update({
     id: '/relationships',
@@ -483,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
   '/os/projects': typeof AuthenticatedOsProjectsRouteWithChildren
   '/os/properties': typeof AuthenticatedOsPropertiesRouteWithChildren
+  '/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
@@ -539,6 +547,7 @@ export interface FileRoutesByTo {
   '/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/os/media': typeof AuthenticatedOsMediaRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
+  '/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
@@ -609,6 +618,7 @@ export interface FileRoutesById {
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
   '/_authenticated/os/projects': typeof AuthenticatedOsProjectsRouteWithChildren
   '/_authenticated/os/properties': typeof AuthenticatedOsPropertiesRouteWithChildren
+  '/_authenticated/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
@@ -679,6 +689,7 @@ export interface FileRouteTypes {
     | '/os/opportunities'
     | '/os/projects'
     | '/os/properties'
+    | '/os/proposals'
     | '/os/relationships'
     | '/os/reports'
     | '/os/tasks'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/os/materials'
     | '/os/media'
     | '/os/notifications'
+    | '/os/proposals'
     | '/os/relationships'
     | '/os/reports'
     | '/os/tasks'
@@ -804,6 +816,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/opportunities'
     | '/_authenticated/os/projects'
     | '/_authenticated/os/properties'
+    | '/_authenticated/os/proposals'
     | '/_authenticated/os/relationships'
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
@@ -1148,6 +1161,13 @@ declare module '@tanstack/react-router' {
       path: '/properties'
       fullPath: '/os/properties'
       preLoaderRoute: typeof AuthenticatedOsPropertiesRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/proposals': {
+      id: '/_authenticated/os/proposals'
+      path: '/proposals'
+      fullPath: '/os/proposals'
+      preLoaderRoute: typeof AuthenticatedOsProposalsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/relationships': {
@@ -1500,6 +1520,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRouteWithChildren
   AuthenticatedOsProjectsRoute: typeof AuthenticatedOsProjectsRouteWithChildren
   AuthenticatedOsPropertiesRoute: typeof AuthenticatedOsPropertiesRouteWithChildren
+  AuthenticatedOsProposalsRoute: typeof AuthenticatedOsProposalsRoute
   AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
   AuthenticatedOsReportsRoute: typeof AuthenticatedOsReportsRoute
   AuthenticatedOsTasksRoute: typeof AuthenticatedOsTasksRoute
@@ -1527,6 +1548,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
     AuthenticatedOsOpportunitiesRouteWithChildren,
   AuthenticatedOsProjectsRoute: AuthenticatedOsProjectsRouteWithChildren,
   AuthenticatedOsPropertiesRoute: AuthenticatedOsPropertiesRouteWithChildren,
+  AuthenticatedOsProposalsRoute: AuthenticatedOsProposalsRoute,
   AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
   AuthenticatedOsReportsRoute: AuthenticatedOsReportsRoute,
   AuthenticatedOsTasksRoute: AuthenticatedOsTasksRoute,
