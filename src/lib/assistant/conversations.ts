@@ -1,0 +1,109 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DefaultChatTransport, type UIMessage } from "ai";
+
+import { supabase } from "@/integrations/supabase/client";
+
+export type AssistantThread = {
+  id: string;
+  title: string;
+  context_type: string | null;
+  context_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+const THREADS_KEY = ["assistant", "threads"];
+
+export function useAssistantThreads() {
+  return useQuery({
+    queryKey: THREADS_KEY,
+    queryFn: async (): Promise<AssistantThread[]> => {
+      const { data, error } = await supabase
+        .from("assistant_conversations")
+        .select("id, title, context_type, context_id, created_at, updated_at")
+        .eq("archived", false)
+        .order("updated_at", { ascending: false })
+        .limit(50);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as AssistantThread[];
+    },
+  });
+}
+
+export function useAssistantMessages(threadId: string) {
+  return useQuery({
+    queryKey: ["assistant", "messages", threadId],
+    queryFn: async (): Promise<UIMessage[]> => {
+      const { data, error } = await supabase
+        .from("assistant_messages")
+        .select("content, created_at")
+        .eq("conversation_id", threadId)
+        .order("created_at", { ascending: true })
+        .limit(500);
+      if (error) throw new Error(error.message);
+      return (data ?? [])
+        .map((row) => row.content as unknown as UIMessage)
+        .filter((message) => message && typeof message.id === "string");
+    },
+  });
+}
+
+export function useCreateAssistantThread() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { title?: string; contextType?: string; contextId?: string }) => {
+      const { data, error } = await supabase
+        .from("assistant_conversations")
+        .insert({
+          title: input.title?.trim() || "New conversation",
+          context_type: input.contextType ?? null,
+          context_id: input.contextId ?? null,
+        })
+        .select("id, title, context_type, context_id, created_at, updated_at")
+        .single();
+      if (error) throw new Error(error.message);
+      return data as AssistantThread;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: THREADS_KEY }),
+  });
+}
+
+export function useRenameAssistantThread() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; title: string }) => {
+      const { error } = await supabase
+        .from("assistant_conversations")
+        .update({ title: input.title.trim().slice(0, 120) || "Untitled conversation" })
+        .eq("id", input.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: THREADS_KEY }),
+  });
+}
+
+export function useDeleteAssistantThread() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("assistant_conversations").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: THREADS_KEY }),
+  });
+}
+
+/**
+ * Talks to the streaming endpoint with the signed-in person's own token, read
+ * fresh on every send so a refreshed session never breaks the conversation.
+ */
+export function createAssistantTransport(conversationId: string) {
+  return new DefaultChatTransport<UIMessage>({
+    api: "/api/chat",
+    headers: async () => {
+      const { data } = await supabase.auth.getSession();
+      return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+    },
+    body: async () => ({ conversationId }),
+  });
+}
