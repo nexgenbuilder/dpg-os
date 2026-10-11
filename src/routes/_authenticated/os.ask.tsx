@@ -1,10 +1,9 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { useNavigate } from "@tanstack/react-router";
-import { nanoid } from "nanoid";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, Plus } from "lucide-react";
+
 import { OsCard, OsPageHeader } from "@/components/os/os-ui";
 import { AssistantRail } from "@/components/os/assistant-rail";
-import { createAssistantConversation } from "@/lib/assistant/conversations";
+import { useCreateAssistantThread } from "@/lib/assistant/conversations";
 
 const EXAMPLES = [
   "What needs my attention today?",
@@ -16,8 +15,8 @@ const EXAMPLES = [
 ];
 
 export const Route = createFileRoute("/_authenticated/os/ask")({
-  validateSearch: (search: Record<string, unknown>): { ask: string } => ({
-    ask: typeof search.ask === "string" ? search.ask : "",
+  validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
+    ask: typeof search.ask === "string" ? search.ask.slice(0, 500) : undefined,
   }),
   head: () => ({
     meta: [
@@ -33,8 +32,8 @@ export const Route = createFileRoute("/_authenticated/os/ask")({
 });
 
 /**
- * `/os/ask` is the parent of `/os/ask/$threadId`, so this component renders the
- * landing UI for the index match and the matched thread for child matches.
+ * `/os/ask` is the parent route of `/os/ask/$threadId`, so this component renders
+ * the landing UI for the index match and hands the matched thread to `<Outlet />`.
  */
 function OsAskRoute() {
   const hasThreadMatch = useRouterState({
@@ -50,25 +49,32 @@ function OsAskRoute() {
 
 function AssistantLanding() {
   const navigate = useNavigate();
+  const create = useCreateAssistantThread();
 
-  async function startConversation(text?: string) {
-    const { id, error } = await createAssistantConversation({
-      title: "New conversation",
-      idHint: nanoid(10),
-    });
-    if (error || !id) return;
-    navigate({ to: "/os/ask/$threadId", params: { threadId: id }, search: { ask: text ?? "" } });
-  }
+  const start = (text?: string) => {
+    if (create.isPending) return;
+    create.mutate(
+      { title: "New conversation" },
+      {
+        onSuccess: (thread) =>
+          navigate({
+            to: "/os/ask/$threadId",
+            params: { threadId: thread.id },
+            search: { ask: text ?? "" },
+          }),
+      },
+    );
+  };
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      <AssistantRail />
+      <AssistantRail className="max-h-64 lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)] lg:max-h-none" />
 
       <div className="min-w-0 flex-1 space-y-5">
         <OsPageHeader
           eyebrow="Assistant"
           title="DPG Intelligence"
-          description="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
+          subtitle="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
         />
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -85,8 +91,9 @@ function AssistantLanding() {
             </p>
             <button
               type="button"
-              onClick={() => void startConversation()}
-              className="mt-5 inline-flex items-center gap-2 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-[var(--os-accent)]"
+              disabled={create.isPending}
+              onClick={() => start()}
+              className="mt-5 inline-flex items-center gap-2 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-[var(--os-accent)] disabled:opacity-60"
             >
               <Plus className="size-4" />
               New conversation
@@ -102,8 +109,9 @@ function AssistantLanding() {
                 <button
                   key={example}
                   type="button"
-                  onClick={() => void startConversation(example)}
-                  className="group flex items-center justify-between gap-3 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-3 text-left text-[13px] text-foreground/90 transition-colors hover:border-[var(--os-accent)]"
+                  disabled={create.isPending}
+                  onClick={() => start(example)}
+                  className="group flex items-center justify-between gap-3 rounded-md border border-[var(--os-border)] bg-[var(--os-surface)] px-4 py-3 text-left text-[13px] text-foreground/90 transition-colors hover:border-[var(--os-accent)] disabled:opacity-60"
                 >
                   {example}
                   <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
