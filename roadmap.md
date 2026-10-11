@@ -49,10 +49,10 @@ Ricardo requested a simpler, easier-to-understand CRM on September 20. This is a
 
 ## DPG OS commercial product — Sprint 2
 
-- [ ] Build the customer-safe Proposal Studio and version workflow.
-- [ ] Upgrade proposal email composition and Communications history.
-- [ ] Build the Media Studio, safer uploads, reusable picker, and non-destructive archive.
-- [ ] Verify proposal, communications, media, blog, CRM, and public-site flows across viewports.
+- [x] Build the customer-safe Proposal Studio and version workflow.
+- [x] Upgrade proposal email composition and Communications history.
+- [x] Build the Media Studio, safer uploads, reusable picker, and non-destructive archive.
+- [x] Verify proposal, communications, media, blog, CRM, and public-site flows across viewports.
 
 ## Project materials continuation — September 21
 
