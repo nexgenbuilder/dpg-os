@@ -20,11 +20,11 @@ export function AssistantRail({
   onSelect,
   newContext,
 }: {
-  activeThreadId?: string;
+  activeThreadId?: string | undefined;
   className?: string;
   /** When set (side panel), picking a thread stays on the current screen. */
   onSelect?: (threadId: string | null) => void;
-  newContext?: { contextType?: string; contextId?: string; title?: string };
+  newContext?: { contextType?: string; contextId?: string; title?: string } | undefined;
 }) {
   const navigate = useNavigate();
   const threads = useAssistantThreads();
