@@ -34,7 +34,7 @@ export function AssistantRail({
       {},
       {
         onSuccess: (thread) =>
-          navigate({ to: "/os/assistant/$threadId", params: { threadId: thread.id } }),
+          navigate({ to: "/os/ask/$threadId", params: { threadId: thread.id } }),
       },
     );
   };
@@ -125,7 +125,7 @@ export function AssistantRail({
                 ) : (
                   <>
                     <Link
-                      to="/os/assistant/$threadId"
+                      to="/os/ask/$threadId"
                       params={{ threadId: thread.id }}
                       className={cn(
                         "min-w-0 flex-1 truncate py-1 text-sm",

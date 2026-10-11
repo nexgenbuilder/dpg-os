@@ -1,99 +1,88 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Bot, Send } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 
+import { AssistantRail } from "@/components/os/assistant-rail";
+import { Button } from "@/components/ui/button";
 import { OsCard, OsPageHeader, OsSectionTitle } from "@/components/os/os-ui";
+import { useCreateAssistantThread } from "@/lib/assistant/conversations";
+
+const EXAMPLES = [
+  "What needs my attention today?",
+  "Which proposals have gone quiet?",
+  "What's still owed to us?",
+  "Who hasn't been followed up with?",
+  "What materials does the active job still need?",
+  "What should the team chase today?",
+];
 
 export const Route = createFileRoute("/_authenticated/os/ask")({
-  head: () => ({ meta: [{ title: "Ask DPG — DPG OS" }, { name: "robots", content: "noindex" }] }),
-  component: AskDpg,
+  head: () => ({
+    meta: [
+      { title: "DPG Intelligence · DPG OS" },
+      {
+        name: "description",
+        content: "Ask DPG Intelligence about pipeline, customers, projects, materials and money.",
+      },
+    ],
+  }),
+  component: AskPage,
 });
 
-const READ_EXAMPLES = [
-  "What's our current pipeline?",
-  "Which proposals need follow-up?",
-  "Which projects have materials still to allocate?",
-  "What materials does Smith Residence still need?",
-  "How much business has ABC Custom Homes generated?",
-  "Which invoices are overdue?",
-];
+function AskPage() {
+  const navigate = useNavigate();
+  const create = useCreateAssistantThread();
 
-const ACT_EXAMPLES = [
-  "Create a follow-up task for Smith tomorrow.",
-  "Assign this lead to Ricardo.",
-  "Draft an email to John.",
-  "Create an opportunity from this lead.",
-  "Allocate 2,000 square feet of this paver to Smith Residence.",
-];
-
-function AskDpg() {
-  const [question, setQuestion] = useState("");
+  const start = (prompt = "") =>
+    create.mutate(
+      {},
+      {
+        onSuccess: (thread) =>
+          navigate({
+            to: "/os/ask/$threadId",
+            params: { threadId: thread.id },
+            search: { ask: prompt },
+          }),
+      },
+    );
 
   return (
     <>
       <OsPageHeader
         eyebrow="Assistant"
-        title="Ask DPG"
-        subtitle="Ask about the business, or ask it to do something — with your confirmation."
+        title="DPG Intelligence"
+        subtitle="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
       />
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <OsCard className="lg:col-span-2">
-          <div className="flex items-start gap-3 rounded-sm bg-[var(--os-surface)] p-4">
-            <Bot className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-            <p className="text-sm text-muted-foreground">
-              The assistant interface is wired to the DPG OS data model. Live answers switch on once
-              the assistant is connected in a later sprint — until then it won't invent results.
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <AssistantRail className="max-h-64 lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)] lg:max-h-none" />
+        <div className="min-w-0 flex-1 space-y-4">
+          <OsCard>
+            <OsSectionTitle>Start a conversation</OsSectionTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pick an example below or start from a blank page. Answers come only from records your
+              account can access.
             </p>
-          </div>
-
-          <form
-            className="mt-4 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-            }}
-          >
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask about pipeline, projects, materials or money…"
-              className="h-11 flex-1 rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent"
-            />
-            <button
-              type="submit"
-              disabled
-              className="flex h-11 items-center gap-2 rounded-sm bg-accent px-4 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" /> Ask
-            </button>
-          </form>
-
-          <p className="mt-3 text-xs text-muted-foreground">
-            Anything that would change company data always shows a confirmation step first, and
-            never works around a person's permissions.
-          </p>
-        </OsCard>
-
-        <OsCard>
-          <OsSectionTitle>Questions it will answer</OsSectionTitle>
-          <ul className="space-y-2 text-sm text-foreground">
-            {READ_EXAMPLES.map((q) => (
-              <li key={q} className="border-l-2 border-accent/50 pl-3">
-                {q}
-              </li>
-            ))}
-          </ul>
-          <OsSectionTitle>
-            <span className="mt-6 block">Actions it will prepare</span>
-          </OsSectionTitle>
-          <ul className="space-y-2 text-sm text-foreground">
-            {ACT_EXAMPLES.map((q) => (
-              <li key={q} className="border-l-2 border-accent/50 pl-3">
-                {q}
-              </li>
-            ))}
-          </ul>
-        </OsCard>
+            <Button className="mt-4 gap-2" onClick={() => start()} disabled={create.isPending}>
+              <Plus className="size-4" />
+              New conversation
+            </Button>
+          </OsCard>
+          <OsCard>
+            <OsSectionTitle>People ask things like</OsSectionTitle>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  onClick={() => start(example)}
+                  disabled={create.isPending}
+                  className="rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          </OsCard>
+        </div>
       </div>
     </>
   );
