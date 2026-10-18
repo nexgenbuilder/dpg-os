@@ -24,7 +24,7 @@ import daveAwards from "@/assets/dave-garcia-awards.png.asset.json";
 import { servicePages } from "@/lib/service-pages";
 import { caseStudies } from "@/lib/case-studies";
 
-export type SiteMediaDefinition = { key: string; page: string; label: string; fallback: string; alt: string; order: number; kind?: "image" | "video" };
+export type SiteMediaDefinition = { key: string; page: string; label: string; fallback: string; alt: string; order: number; kind?: "image" | "video" | undefined };
 
 const d = (key: string, page: string, label: string, fallback: string, alt: string, order: number, kind?: "image" | "video"): SiteMediaDefinition => ({ key, page, label, fallback, alt, order, kind });
 
