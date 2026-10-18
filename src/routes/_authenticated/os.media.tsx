@@ -792,11 +792,23 @@ function WebsitePlacements({
                   key={placement.key}
                   className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 rounded-lg border border-[var(--os-border)] p-3"
                 >
-                  <img
-                    src={media?.url || placement.fallback}
-                    alt={media?.alt_text || placement.alt}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
+                  {placement.kind === "video" ? (
+                    <video
+                      src={media?.url || placement.fallback}
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                      preload="metadata"
+                      className="aspect-[4/3] w-full bg-[var(--os-surface)] object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={media?.url || placement.fallback}
+                      alt={media?.alt_text || placement.alt}
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                  )}
                   <div className="min-w-0">
                     <p className="text-sm">{placement.label}</p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -812,7 +824,11 @@ function WebsitePlacements({
                       >
                         <option value="">Original default</option>
                         {data.media
-                          .filter((item) => !item.is_archived && item.media_kind === "image")
+                          .filter(
+                            (item) =>
+                              !item.is_archived &&
+                              item.media_kind === (placement.kind ?? "image"),
+                          )
                           .map((item) => (
                             <option key={item.id} value={item.id}>
                               {item.filename}

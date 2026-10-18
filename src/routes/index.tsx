@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowRight, CircleDollarSign, Play, Sparkles } from "lucide-react";
 
-import heroImage from "@/assets/dpg-hero.jpg";
+import heroReel from "@/assets/dpg-hero-reel.mp4.asset.json";
+import heroPoster from "@/assets/dpg-hero-reel-poster.jpg.asset.json";
 import visualizerImage from "@/assets/dpg-visualizer.jpg";
 import { BeforeAfter } from "@/components/before-after";
 import { servicePages } from "@/lib/service-pages";
@@ -21,6 +22,7 @@ import {
 import { DraftingCompass, Phone } from "lucide-react";
 import { HomeIntro } from "@/components/home-intro";
 import { ManagedImage } from "@/components/managed-image";
+import { ManagedVideo } from "@/components/managed-video";
 import { HomeProof } from "@/components/home-proof";
 
 export const Route = createFileRoute("/")({
@@ -52,7 +54,7 @@ function Index() {
     <SiteShell>
       <HomeIntro />
       <section id="home" className="relative min-h-[760px] overflow-hidden pt-28 lg:min-h-[860px]">
-        <ManagedImage placementKey="home.hero" fallback={heroImage} fallbackAlt="Modern Bay Area pool and outdoor kitchen at dusk" className="absolute inset-0 h-full w-full object-cover object-[66%_center] motion-safe:animate-[hero-drift_18s_ease-in-out_infinite_alternate]" width={1920} height={1088} fetchPriority="high" />
+        <ManagedVideo placementKey="home.hero.video" fallback={heroReel.url} poster={heroPoster.url} className="absolute inset-0 h-full w-full object-cover object-center" aria-hidden="true" tabIndex={-1} />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--hero-overlay)_0%,var(--hero-overlay)_26%,var(--hero-clear)_72%),linear-gradient(0deg,var(--background)_0%,transparent_32%)]" />
         <div className="relative mx-auto flex min-h-[680px] max-w-[1500px] items-end px-5 pb-16 sm:px-8 lg:min-h-[780px] lg:items-center lg:px-10 lg:pb-0">
           <div className="home-hero-content max-w-3xl">
