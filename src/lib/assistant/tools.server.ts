@@ -763,8 +763,11 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         try { proposal = (await loadProposal(ctx.supabase, version_id)).proposal; } catch { proposal = null; }
         const scopeIds = (scopes ?? []).map((x) => x.id);
         const { data: lines } = scopeIds.length ? await ctx.supabase.from("estimate_cost_lines").select("scope_id, unit_cost, line_type").in("scope_id", scopeIds) : { data: [] };
+        const { data: questions } = await ctx.supabase.from("estimate_open_questions").select("question, status, answer, blocks_pricing").eq("version_id", version_id).limit(50);
         return {
           found: true,
+          openQuestions: (questions ?? []).filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
+          answeredQuestions: (questions ?? []).filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
           status: version.status,
           editable: ["DRAFT", "IN_REVIEW"].includes(version.status),
           version: version.version_number,
@@ -867,6 +870,30 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           path: `/os/estimating/${version.estimate_id}`,
           next: args.action === "add" ? "Open the estimate to choose material, labor or subcontractor rates; totals recalculate in the pricing engine." : "Totals recalculate in the pricing engine.",
         };
+      },
+    }),
+
+    add_open_question: tool({
+      description:
+        "Propose adding an open question to a bid (something DPG still needs to learn before pricing or sending, e.g. soil conditions, gas line location). Use when information is missing instead of guessing. Shown for approval first.",
+      inputSchema: z.object({ version_id: z.string(), scope_id: z.string(), question: z.string(), blocks_pricing: z.boolean() }).strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "add_open_question");
+        if (denied) return { added: false, message: denied };
+        const uuid = /^[0-9a-f-]{36}$/i;
+        if (!uuid.test(args.version_id)) return { added: false, message: "That is not a valid version id." };
+        const question = short(args.question, 500);
+        if (!question) return { added: false, message: "The question is empty." };
+        const { data, error } = await ctx.supabase.from("estimate_open_questions").insert({
+          version_id: args.version_id,
+          scope_id: uuid.test(args.scope_id) ? args.scope_id : null,
+          question,
+          blocks_pricing: args.blocks_pricing,
+          source: "AI",
+        }).select("id").single();
+        if (error) return { added: false, message: short(error.message, 200) };
+        return { added: true, questionId: data.id };
       },
     }),
 
@@ -1439,6 +1466,7 @@ export const TOOL_LABELS: Record<string, string> = {
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
   find_vendor_prices: "Vendor prices",
+  add_open_question: "Add an open question",
   add_cost_line: "Add a cost line",
   generate_proposal_pdf: "Generate proposal PDF",
   find_or_check_customer: "Check existing customers",
@@ -1452,7 +1480,7 @@ export const TOOL_LABELS: Record<string, string> = {
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */
-export const WRITE_TOOLS = ["create_task", "change_draft_scope", "add_cost_line", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status", "update_media"] as const;
+export const WRITE_TOOLS = ["create_task", "change_draft_scope", "add_cost_line", "add_open_question", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status", "update_media"] as const;
 export type WriteToolName = (typeof WRITE_TOOLS)[number];
 
 export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };
