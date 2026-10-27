@@ -64,3 +64,20 @@ export function groupReactions(rows: { emoji: string; user_id: string }[], me: s
 }
 
 export const DECISION_LABEL = "Team decision, not a customer approval";
+
+/** Build a follow-up task draft from a team message. Only project/opportunity links carry over to tasks. */
+export function taskDraftFromMessage(
+  body: string,
+  thread: { related_type: string | null; related_id: string | null; related_label: string | null },
+): { title: string; description: string; related_type: string | null; related_id: string | null; related_label: string | null } {
+  const clean = body.replace(/\s+/g, " ").trim();
+  const title = clean.length > 80 ? `${clean.slice(0, 79)}…` : clean;
+  const linkable = thread.related_type === "project" || thread.related_type === "opportunity";
+  return {
+    title: title || "Follow up",
+    description: `From team message: ${clean}`.slice(0, 2000),
+    related_type: linkable ? thread.related_type : null,
+    related_id: linkable ? thread.related_id : null,
+    related_label: linkable ? thread.related_label : null,
+  };
+}
