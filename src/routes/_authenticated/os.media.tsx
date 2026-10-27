@@ -835,14 +835,14 @@ function AssetDrawer({
           <section className="rounded-lg border border-accent/30 p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-sm font-medium"><Sparkles className="size-4 text-accent" /> AI suggestions</p>
-              {item.media_kind === "image" ? (
+              {item.media_kind === "image" || (item.media_kind === "video" && item.poster_url) ? (
                 <OsButton variant="ghost" disabled={run.isPending || suggestion?.status === "processing"} onClick={analyze}>
                   {suggestion ? "Re-run" : "Analyze"}
                 </OsButton>
               ) : null}
             </div>
             {!suggestion ? (
-              <p className="mt-2 text-xs text-muted-foreground">{item.media_kind === "image" ? "Not analyzed yet." : "Videos are tagged by hand for now."}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{item.media_kind === "image" ? "Not analyzed yet." : item.poster_url ? "Not analyzed yet. Ask DPG reads the video's cover frame." : "This video has no cover frame, so tag it by hand."}</p>
             ) : suggestion.status === "processing" ? (
               <p className="mt-2 text-xs text-muted-foreground">Analyzing…</p>
             ) : suggestion.status === "failed" ? (
