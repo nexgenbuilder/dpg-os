@@ -1,3 +1,4 @@
+import { checkApproval } from "./approvals";
 import { matchesParsedQuery, parseMediaQuery } from "@/lib/media/media-query";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
