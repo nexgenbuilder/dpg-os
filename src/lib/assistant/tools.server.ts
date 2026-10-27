@@ -141,6 +141,60 @@ async function findCustomer(ctx: AssistantContext, term: string) {
   };
 }
 
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const PROJECT_TYPES = ["POOL", "DRIVEWAY", "LANDSCAPE", "PATIO_POOL_DECK", "OUTDOOR_KITCHEN", "PERGOLA_STRUCTURE", "COMPLETE_OUTDOOR_LIVING", "OTHER"];
+export function projectTypes(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map((v) => String(v).toUpperCase().replace(/[\s-]+/g, "_")).filter((v) => PROJECT_TYPES.includes(v)))];
+}
+export function cleanEmail(value: unknown): string | null {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v.slice(0, 200) : null;
+}
+export function digits(value: unknown) {
+  return typeof value === "string" ? value.replace(/\D/g, "").slice(-10) : "";
+}
+function newCode(prefix: string) {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 36 ** 2).toString(36).toUpperCase()}`;
+}
+const STATUS_RULES: Record<string, { table: string; column: string; values: string[] }> = {
+  lead: { table: "leads", column: "status", values: ["NEW", "CONTACTED", "QUALIFYING", "QUALIFIED", "UNQUALIFIED", "LOST"] },
+  opportunity: { table: "opportunities", column: "stage", values: ["QUALIFIED", "SITE_VISIT", "DESIGN_SCOPE", "ESTIMATE", "PROPOSAL", "NEGOTIATION", "LOST"] },
+  task: { table: "tasks", column: "status", values: ["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+};
+async function logAction(ctx: AssistantContext, type: string, payload: unknown, result: string) {
+  await ctx.supabase.from("ai_actions").insert({ requested_by: ctx.userId, prompt: type, action_type: type, payload: payload as never, status: "EXECUTED", result });
+}
+type Match = { kind: "contact" | "lead"; id: string; label: string; exact: boolean; path: string };
+/** Possible duplicates by email, phone (last 10 digits) or full name. */
+export function rankMatches(rows: Array<Row & { kind: "contact" | "lead" }>, name: string, email: unknown, phone: unknown): Match[] {
+  const e = cleanEmail(email);
+  const p = digits(phone);
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  return rows.map((r) => {
+    const full = `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim().toLowerCase();
+    const exact = Boolean((e && r.email?.toLowerCase() === e) || (p.length >= 7 && digits(r.phone) === p) || (n && full === n));
+    return { kind: r.kind, id: r.id, label: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() + (r.email ? ` (${r.email})` : ""), exact, path: r.kind === "lead" ? `/os/leads/${r.id}` : "/os/contacts" };
+  });
+}
+async function customerMatches(ctx: AssistantContext, name: string, email: unknown, phone: unknown) {
+  const parts = short(name, 120).replace(/[%,()_]/g, "").split(" ").filter(Boolean);
+  const ors: string[] = [];
+  const e = cleanEmail(email);
+  if (e) ors.push(`email.ilike.${e}`);
+  const p = digits(phone);
+  if (p.length >= 7) ors.push(`phone.ilike.%${p.slice(-4)}%`);
+  if (parts.length) ors.push(`last_name.ilike.${parts[parts.length - 1]}`);
+  if (!ors.length) return [];
+  const [c, l] = await Promise.all([
+    ctx.supabase.from("contacts").select("id, first_name, last_name, email, phone").or(ors.join(",")).limit(8),
+    ctx.supabase.from("leads").select("id, first_name, last_name, email, phone").or(ors.join(",")).limit(8),
+  ]);
+  const rows = [...asRows(c.data).map((r) => ({ ...r, kind: "contact" as const })), ...asRows(l.data).map((r) => ({ ...r, kind: "lead" as const }))];
+  return rankMatches(rows, name, email, phone).filter((m) => m.exact || parts.length > 1);
+}
+
 /**
  * One-time, 15-minute approval claim for write tools. Returns a refusal
  * message, or null when the action may run (and is now marked used).
@@ -1139,8 +1193,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           activity_type: short(args.kind, 30).toUpperCase() || "NOTE",
           related_type: type,
           related_id: args.related_id,
-          description: summary,
-          created_by: ctx.userId,
+          title: short(summary, 80),
+          body: summary,
+          actor_id: ctx.userId,
         } as never);
         if (error) return { created: false, message: `The note could not be saved: ${short(error.message, 160)}` };
         await logAction(ctx, "log_communication", args, `Note on ${type} ${args.related_id}`);
@@ -1189,10 +1244,16 @@ export const TOOL_LABELS: Record<string, string> = {
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
+  find_or_check_customer: "Check existing customers",
+  create_customer: "Create a customer",
+  create_opportunity: "Create an opportunity",
+  start_bid: "Start a bid",
+  log_communication: "Log a note",
+  update_record_status: "Update status",
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */
-export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf"] as const;
+export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status"] as const;
 export type WriteToolName = (typeof WRITE_TOOLS)[number];
 
 export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };
