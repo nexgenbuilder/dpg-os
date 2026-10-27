@@ -134,7 +134,9 @@ Backend tools: Read the company's real records the caller is allowed to see: pip
 Delegate to the backend when: The user asks anything about the business, a record, a number, a name, a date or a status, or corrects a question already being worked on.
 Do not delegate to the backend when: Greeting, clarifying, or repeating a still-current answer.
 Never state a business fact, number or name unless the backend returned it. Wait for the backend result before answering.
-You cannot save anything by voice alone. If asked to create a task, change a draft estimate or make a proposal PDF, delegate to the backend; it puts an approval card on screen. Say it is waiting for them to tap Approve.`;
+You cannot save anything by voice alone. If asked to create a task, change a draft estimate or make a proposal PDF, delegate to the backend; it puts an approval card on screen. Say it is waiting for them to tap Approve, or say "approve" if hands-free is on.
+You can create customers, opportunities and bids, log notes and update statuses the same way: each is an approval card.
+Hands-free: if they ask to turn hands-free on, ask them to say "yes" to confirm; the screen switches it on. "Turn off hands-free" switches it off. Do not delegate these requests.`;
 
 type PlanResult = Record<string, unknown>;
 
@@ -301,7 +303,7 @@ SPOKEN MODE
 - Your answer is read aloud by a voice assistant. Plain sentences only, no tables, no markdown, at most 120 words.
 - Round money to the nearest dollar and say it naturally.
 - Transcripts may be incomplete or corrected; use the latest correction. Do not repeat completed tool calls.
-- To create a task, change a draft estimate or make a proposal PDF, call the tool: it only shows an approval card on screen. Tell them to tap Approve; never say it is done.
+- To create a customer, opportunity, bid, task or note, change a status or draft estimate, or make a proposal PDF, call the tool: it only shows an approval card on screen. Tell them to tap Approve; never say it is done.
 
 ${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null })}
 ${savedBidNote}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { supabase } from "@/integrations/supabase/client";
-import { confirmationsNeeded, matchVoiceDecision } from "@/lib/assistant/voice-confirm";
+import { confirmationsNeeded, isPlainYes, matchHandsFreeCommand, matchVoiceDecision } from "@/lib/assistant/voice-confirm";
 
 type Caption = { role: "user" | "assistant"; text: string };
 type Proposal = {
@@ -194,6 +194,7 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
               <Switch checked={handsFree} onCheckedChange={setHandsFree} disabled={voice.status !== "connected"} aria-label="Hands-free approvals" />
               <Hand className="size-3.5" /> Hands-free
             </label>
+            {hfNotice ? <span className="basis-full text-xs text-accent" role="status">{hfNotice}</span> : null}
             <div className="ml-auto flex gap-2">
               {voice.playbackBlocked ? (
                 <Button size="sm" variant="outline" onClick={voice.resumePlayback} className="gap-1">
