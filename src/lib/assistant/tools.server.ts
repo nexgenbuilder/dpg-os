@@ -917,6 +917,37 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    what_if_estimate: tool({
+      description:
+        "Run a what-if on an estimate version without saving anything: percent changes to material/labor/subcontract rates, to quantities, and optionally re-price at a markup. Results come from DPG's pricing engine. Use it to explain how a number would move; never present the result as the saved price.",
+      inputSchema: z.object({
+        version_id: z.string(),
+        material_pct: z.number(), labor_pct: z.number(), subcontract_pct: z.number(), quantity_pct: z.number(),
+        markup_percent: z.number().describe("-1 to keep the saved selling price"),
+      }).strict(),
+      execute: async (a) => {
+        if (!/^[0-9a-f-]{36}$/i.test(a.version_id)) return { ok: false, message: "That is not a valid version id." };
+        const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        if (!canCost) return { ok: false, message: "Your role cannot see internal cost." };
+        const { data: v } = await ctx.supabase.from("estimate_versions").select("selling_price").eq("id", a.version_id).maybeSingle();
+        if (!v) return { ok: false, message: "That version was not found." };
+        const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("*").eq("version_id", a.version_id);
+        const { data: apps } = await ctx.supabase.from("estimate_factor_applications").select("*").eq("version_id", a.version_id);
+        const ids = (scopes ?? []).map((x) => x.id);
+        const { data: lines } = ids.length ? await ctx.supabase.from("estimate_cost_lines").select("*").in("scope_id", ids) : { data: [] };
+        const { buildEstimateInput } = await import("../estimating/input");
+        const { runScenario } = await import("../estimating/scenarios");
+        const input = buildEstimateInput((scopes ?? []) as never, (lines ?? []) as never, (apps ?? []) as never, Number(v.selling_price) || 0);
+        const r = runScenario(input, {
+          ratePct: { MATERIAL: a.material_pct, LABOR: a.labor_pct, SUBCONTRACT: a.subcontract_pct },
+          quantityPct: a.quantity_pct,
+          markupPercent: a.markup_percent >= 0 ? a.markup_percent : undefined,
+        });
+        const pick = (x: typeof r.base) => ({ projectedCost: x.projectedCost, sellingPrice: x.sellingPrice, profit: x.projectedProfit, marginPercent: x.marginPercent });
+        return { ok: true, saved: pick(r.base), whatIf: pick(r.scenario), costChange: r.costDelta, priceChange: r.priceDelta, profitChange: r.profitDelta, note: "Nothing was saved. This is a what-if." };
+      },
+    }),
+
     find_vendor_prices: tool({
       description:
         "Look up current vendor prices for a material by name. Returns only saved price-list rates (vendor, unit, cost, effective and expiry dates). Use the rate_id with add_cost_line. If nothing is found, say so; never invent a price.",
@@ -1486,6 +1517,7 @@ export const TOOL_LABELS: Record<string, string> = {
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
   find_vendor_prices: "Vendor prices",
+  what_if_estimate: "What-if pricing",
   search_bid_documents: "Search project documents",
   add_open_question: "Add an open question",
   add_cost_line: "Add a cost line",

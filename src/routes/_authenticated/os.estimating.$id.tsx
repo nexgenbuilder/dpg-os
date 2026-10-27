@@ -4,6 +4,7 @@ import { BidSessionPanel } from "@/components/os/bid-session-panel";
 import { BidAiChangesCard, useBidAiChanges } from "@/components/os/bid-ai-changes";
 import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BidDocuments } from "@/components/os/bid-documents";
+import { BidWhatIf } from "@/components/os/bid-what-if";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -637,6 +638,7 @@ function BidWorkspace() {
       {version ? <BidAiChangesCard changes={aiChanges.data ?? []} scopeNames={new Map((detail?.scopes ?? []).map((sc) => [sc.id, sc.name]))} /> : null}
       {version ? <BidOpenQuestions versionId={version.id} canWrite={canWrite && ["DRAFT", "IN_REVIEW"].includes(version.status)} scopeNames={new Map((detail?.scopes ?? []).map((sc) => [sc.id, sc.name]))} /> : null}
       {version && canWrite ? <BidDocuments estimateId={version.estimate_id} /> : null}
+      {version && canWrite ? <BidWhatIf input={input} /> : null}
       {detail && detail.lines.length ? (() => { const b = basisSummary(detail.lines); return (
         <p className="mb-4 text-xs text-muted-foreground">
           Line basis: {b.VERIFIED} verified · {b.ESTIMATED} estimated · {b.ASSUMPTION} assumption{b.ASSUMPTION === 1 ? "" : "s"} · <span className={b.UNKNOWN ? "text-accent" : ""}>{b.UNKNOWN} unknown</span>
