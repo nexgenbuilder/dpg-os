@@ -5,6 +5,7 @@ import { BidAiChangesCard, useBidAiChanges } from "@/components/os/bid-ai-change
 import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BidDocuments } from "@/components/os/bid-documents";
 import { BidWhatIf } from "@/components/os/bid-what-if";
+import { InternalPdfButton } from "@/components/os/internal-pdf-button";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -584,6 +585,7 @@ function BidWorkspace() {
             <OsButton variant="ghost" onClick={() => setShowMath((v) => !v)}>
               {showMath ? "Hide math" : "Show math"}
             </OsButton>
+            {canWrite && version ? <InternalPdfButton versionId={version.id} /> : null}
             {canWrite ? (
               <OsButton variant="ghost" onClick={() => setDialog({ kind: "revision" })}>
                 New revision
