@@ -896,6 +896,42 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    compare_versions: tool({
+      description:
+        "Explain what changed between two versions of the same estimate: scopes added, removed or changed (quantity, unit, Base/Optional/Alternate/Excluded) and the customer-facing base price difference. Read-only; uses only customer-safe numbers. If older_version_id is empty, compares against the previous version number.",
+      inputSchema: z.object({ version_id: z.string(), older_version_id: z.string() }).strict(),
+      execute: async ({ version_id, older_version_id }) => {
+        const uuid = /^[0-9a-f-]{36}$/i;
+        if (!uuid.test(version_id)) return { found: false, message: "That is not a valid version id." };
+        const { data: newer } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, version_number, status").eq("id", version_id).maybeSingle();
+        if (!newer) return { found: false, message: "That version was not found or you cannot see it." };
+        let olderQ = ctx.supabase.from("estimate_versions").select("id, estimate_id, version_number, status").eq("estimate_id", newer.estimate_id);
+        olderQ = uuid.test(older_version_id) ? olderQ.eq("id", older_version_id) : olderQ.lt("version_number", newer.version_number).order("version_number", { ascending: false }).limit(1);
+        const { data: olderRows } = await olderQ;
+        const older = olderRows?.[0];
+        if (!older) return { found: false, message: "There is no earlier version of this estimate to compare with." };
+        if (older.estimate_id !== newer.estimate_id) return { found: false, message: "Those versions belong to different estimates." };
+        const load = async (id: string) => {
+          const { data } = await ctx.supabase.from("estimate_scopes").select("name, quantity, unit_code, commercial_class").eq("version_id", id).order("sort_order");
+          return (data ?? []).map((s) => ({ name: s.name, quantity: Number(s.quantity), unit: s.unit_code, commercialClass: s.commercial_class }));
+        };
+        const { summarizeScopeDiff } = await import("@/lib/estimating/version-comparison");
+        const { loadProposal } = await import("@/lib/proposals/documents.server");
+        const price = async (id: string) => {
+          try { return (await loadProposal(ctx.supabase, id)).proposal.baseContractPrice; } catch { return null; }
+        };
+        const [a, b, pa, pb] = await Promise.all([load(older.id), load(newer.id), price(older.id), price(newer.id)]);
+        return {
+          found: true,
+          older: { version: older.version_number, status: older.status, basePrice: pa },
+          newer: { version: newer.version_number, status: newer.status, basePrice: pb },
+          basePriceChange: pa != null && pb != null ? Math.round((pb - pa) * 100) / 100 : null,
+          changes: summarizeScopeDiff(a, b),
+          path: `/os/estimating/${newer.estimate_id}`,
+        };
+      },
+    }),
+
     change_draft_scope: tool({
       description:
         "Propose one change to a DRAFT or IN_REVIEW estimate version: add a scope, set quantity, set class (BASE, OPTIONAL, ALTERNATE, EXCLUDED), rewrite the customer-facing description, or remove (marks EXCLUDED, nothing is deleted). Always shown for approval with a before → after preview. Always give the reason and the basis (VERIFIED needs a source). Approved/sent/accepted versions are locked; suggest a revision instead. New scopes start without prices; the person picks rates in the estimate workspace.",
@@ -989,6 +1025,10 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         if (denied) return { added: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id)) return { added: false, message: "That is not a valid version id." };
+        const { data: qVersion } = await ctx.supabase.from("estimate_versions").select("status").eq("id", args.version_id).maybeSingle();
+        if (!qVersion) return { added: false, message: "That version was not found." };
+        if (!["DRAFT", "IN_REVIEW"].includes(qVersion.status))
+          return { added: false, message: `This version became ${qVersion.status} and is locked since the suggestion. Create a revision first.` };
         const question = short(args.question, 500);
         if (!question) return { added: false, message: "The question is empty." };
         const { data, error } = await ctx.supabase.from("estimate_open_questions").insert({
