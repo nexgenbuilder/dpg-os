@@ -1,6 +1,6 @@
 /** What-if scenarios: adjust a copy of the estimate input and run the shared engine. Never saved. */
-import { calcEstimate, priceFromMarkup, round2 } from "./calc";
-import type { EstimateInput, EstimateResult, LineType } from "./types";
+import { calcEstimate, priceFromMarkup, round2, type EstimateResult } from "./calc";
+import type { EstimateInput, LineType } from "./types";
 
 export type Scenario = {
   /** Percent change to unit cost by line type, e.g. { MATERIAL: 10 } = materials 10% more expensive. */
@@ -10,14 +10,14 @@ export type Scenario = {
   /** Optional/alternate scope ids priced in; replaces the saved selection when given. */
   includeScopeIds?: string[];
   /** Price the scenario at this markup on projected cost; otherwise keep the selling price. */
-  markupPercent?: number;
+  markupPercent?: number | undefined;
 };
 
 export function applyScenario(input: EstimateInput, s: Scenario): EstimateInput {
   const q = 1 + (s.quantityPct ?? 0) / 100;
   return {
     ...input,
-    includedOptionalScopeIds: s.includeScopeIds ?? input.includedOptionalScopeIds,
+    includedOptionalScopeIds: s.includeScopeIds ?? input.includedOptionalScopeIds ?? [],
     scopes: input.scopes.map((scope) => ({
       ...scope,
       lines: scope.lines.map((line) => ({
