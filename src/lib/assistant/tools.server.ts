@@ -140,6 +140,28 @@ async function findCustomer(ctx: AssistantContext, term: string) {
 }
 
 /**
+ * One-time, 15-minute approval claim for write tools. Returns a refusal
+ * message, or null when the action may run (and is now marked used).
+ */
+async function claimApproval(ctx: AssistantContext, toolCallId: string, tool: string): Promise<string | null> {
+  const { data: row } = await ctx.supabase
+    .from("ai_action_requests")
+    .select("tool, user_id, expires_at, used_at")
+    .eq("tool_call_id", toolCallId)
+    .maybeSingle();
+  const check = checkApproval(row, { tool, userId: ctx.userId });
+  if (!check.ok) return check.message;
+  const { data: claimed } = await ctx.supabase
+    .from("ai_action_requests")
+    .update({ used_at: new Date().toISOString(), outcome: "approved" })
+    .eq("tool_call_id", toolCallId)
+    .is("used_at", null)
+    .select("id");
+  if (!claimed?.length) return "This action was already approved and carried out once. It will not run again.";
+  return null;
+}
+
+/**
  * Read-only business tools plus one write tool that always needs confirmation.
  * Every query runs through the caller's own session, so row-level security
  * decides what the assistant can see — never a wider admin path.
