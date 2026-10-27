@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { checkApproval, pendingApprovals } from "./approvals";
+
+const now = new Date("2026-10-27T12:00:00Z");
+const base = { tool: "create_task", user_id: "u1", expires_at: "2026-10-27T12:10:00Z", used_at: null };
+const exp = { tool: "create_task", userId: "u1" };
+
+describe("Ask DPG approvals", () => {
+  it("allows a fresh, unused approval by the requester", () => {
+    expect(checkApproval(base, exp, now).ok).toBe(true);
+  });
+  it("rejects after 15 minutes", () => {
+    expect(checkApproval({ ...base, expires_at: "2026-10-27T11:59:59Z" }, exp, now).ok).toBe(false);
+  });
+  it("rejects a second use", () => {
+    expect(checkApproval({ ...base, used_at: "2026-10-27T11:58:00Z" }, exp, now).ok).toBe(false);
+  });
+  it("rejects another user", () => {
+    expect(checkApproval({ ...base, user_id: "u2" }, exp, now).ok).toBe(false);
+  });
+  it("rejects a different tool", () => {
+    expect(checkApproval({ ...base, tool: "generate_proposal_pdf" }, exp, now).ok).toBe(false);
+  });
+  it("rejects unknown requests", () => {
+    expect(checkApproval(null, exp, now).ok).toBe(false);
+  });
+  it("finds waiting tool calls", () => {
+    expect(
+      pendingApprovals([{ parts: [{ type: "tool-create_task", state: "approval-requested", toolCallId: "c1" }, { type: "text" }] }]),
+    ).toEqual([{ toolCallId: "c1", tool: "create_task" }]);
+  });
+});
