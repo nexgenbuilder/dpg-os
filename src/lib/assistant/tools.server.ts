@@ -695,6 +695,18 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    my_briefing: tool({
+      description:
+        "The signed-in person's own daily briefing: their overdue and due-today tasks, unread notifications and team messages, role-specific items (lead follow-ups, bids to develop, active projects, past-due invoices) and a catch-up count of what's new since a time. Use for 'brief me', 'what's on my plate', 'what did I miss'. Read-only.",
+      inputSchema: z.object({ since_hours: z.number().optional().describe("Catch-up window in hours; default 24, max 720") }).strict(),
+      execute: async ({ since_hours }) => {
+        const { loadBriefing } = await import("../briefing/briefing");
+        const hours = Math.min(Math.max(Math.floor(since_hours ?? 24), 1), 720);
+        const briefing = await loadBriefing(ctx.supabase as never, { userId: ctx.userId, roles: ctx.roles, since: Date.now() - hours * 3_600_000 });
+        return { ok: true, since_hours: hours, ...briefing, note: "Built from records you can see. Nothing was changed." };
+      },
+    }),
+
     project_history: tool({
       description:
         "What has happened on one project since a date — communications, tasks, estimate versions, proposal milestones, media, change orders, materials, Ask DPG actions and audit events, from the shared project timeline. Use for 'catch me up', 'what changed' and 'what happened this week' questions about a project. Read-only.",
