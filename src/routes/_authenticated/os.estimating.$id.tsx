@@ -744,6 +744,7 @@ function BidWorkspace() {
         versions={versions}
         currentVersionId={version?.id}
         onOpenVersion={setVersionId}
+        canRestore={canWrite}
       />
 
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
