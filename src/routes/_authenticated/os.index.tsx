@@ -28,6 +28,7 @@ import { OsActionLink } from "@/components/os/os-actions";
 import { OsActionButton } from "@/components/os/os-actions";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
 import { HomeSnapshot } from "@/components/os/home-snapshot";
+import { DailyBriefing } from "@/components/os/daily-briefing";
 
 export const Route = createFileRoute("/_authenticated/os/")({
   head: () => ({
@@ -180,6 +181,7 @@ function CommandCenter() {
   if (!session) return <OsEmpty message="Loading your workspace…" />;
   return (
     <>
+      <DailyBriefing />
       <HomeSnapshot />
       {isOwner ? <OwnerCommandCenter /> : <RoleWorkspace role={session.primaryRole} />}
     </>

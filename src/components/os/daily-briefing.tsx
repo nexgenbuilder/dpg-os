@@ -51,7 +51,6 @@ export function DailyBriefing() {
         </div>
         <Link
           to="/os/ask"
-          search={{ q: "Give me my briefing for today" } as never}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
         >
           <Sparkles className="h-4 w-4" /> Ask DPG to walk me through it
