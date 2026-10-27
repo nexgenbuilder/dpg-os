@@ -301,7 +301,7 @@ function ToolView({
   const awaiting = part.state === "approval-requested" ? part.approval : undefined;
 
   return (
-    <Tool defaultOpen={false} className="my-1">
+    <Tool defaultOpen={Boolean(awaiting?.id)} className="my-1">
       <ToolHeader {...headerProps} />
       <ToolContent>
         {part.input !== undefined ? <ToolInput input={part.input as never} /> : null}
