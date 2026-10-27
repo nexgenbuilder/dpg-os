@@ -1,5 +1,6 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
+import { checkApproval } from "./approvals";
 
 import type { AssistantContext } from "./context.server";
 
@@ -747,7 +748,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         })
         .strict(),
       needsApproval: true,
-      execute: async (args) => {
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "change_draft_scope");
+        if (denied) return { changed: false, created: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id)) return { changed: false, message: "That is not a valid version id." };
         const { data: version } = await ctx.supabase.from("estimate_versions").select("id, status, estimate_id").eq("id", args.version_id).maybeSingle();
@@ -847,7 +850,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         "Generate and store the final branded PDF for an approved proposal version. Always shown for confirmation first. Only works for approved, sent or accepted versions. Never sends email.",
       inputSchema: z.object({ version_id: z.string(), label: z.string() }).strict(),
       needsApproval: true,
-      execute: async ({ version_id, label }) => {
+      execute: async ({ version_id, label }, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "generate_proposal_pdf");
+        if (denied) return { changed: false, created: false, message: denied };
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { created: false, message: "That is not a valid version id." };
         const { generateProposalDocument } = await import("@/lib/proposals/documents.server");
         let origin: string | undefined;
@@ -889,7 +894,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         })
         .strict(),
       needsApproval: true,
-      execute: async (args) => {
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "create_task");
+        if (denied) return { changed: false, created: false, message: denied };
         const title = short(args.title, 200);
         if (!title) return { created: false, message: "A task needs a title before it can be saved." };
         const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(args.priority).toUpperCase())
