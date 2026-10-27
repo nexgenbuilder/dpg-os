@@ -102,3 +102,18 @@ export async function uploadLibraryMedia(
   }
   return { id: data.id, kind, linkErrors };
 }
+
+/** Copies picked files into memory so later reads can't fail when the picker revokes access. */
+export async function snapshotFiles(files: File[]) {
+  const copies: File[] = [];
+  const unreadable: string[] = [];
+  for (const f of files) {
+    try {
+      const buf = await f.arrayBuffer();
+      copies.push(new File([buf], f.name, { type: f.type, lastModified: f.lastModified }));
+    } catch {
+      unreadable.push(f.name);
+    }
+  }
+  return { copies, unreadable };
+}

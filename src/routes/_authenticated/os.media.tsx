@@ -205,13 +205,19 @@ function MediaStudio() {
     ).length;
   const suggestionFor = (id: string) => data?.suggestions.find((s) => s.media_id === id);
 
-  const queueFiles = (files: File[]) => {
+  const queueFiles = async (files: File[]) => {
     const ok = files.filter((f) => ALLOWED_MEDIA.includes(f.type));
     if (ok.length < files.length) setStatus("Some files were skipped: use JPG, PNG, WebP, AVIF, MP4 or WebM.");
     if (!ok.length) return;
+    // Phones (iCloud/Google Photos pickers) revoke access to picked files after a moment,
+    // so copy each file into memory right away instead of reading it at upload time.
+    setStatus(`Preparing ${ok.length} file${ok.length === 1 ? "" : "s"}…`);
+    const { copies, unreadable } = await snapshotFiles(ok);
+    setStatus(unreadable.length ? `Couldn't open ${unreadable.join(", ")}. Re-select ${unreadable.length === 1 ? "it" : "them"} from the phone's Files or Photos.` : "");
+    if (!copies.length) return;
     setPending((p) => [
       ...p,
-      ...ok.map((file) => ({ id: crypto.randomUUID(), file, description: file.name.replace(/\.[^.]+$/, "") })),
+      ...copies.map((file) => ({ id: crypto.randomUUID(), file, description: file.name.replace(/\.[^.]+$/, "") })),
     ]);
   };
 
