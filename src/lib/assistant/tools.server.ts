@@ -644,6 +644,48 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    project_history: tool({
+      description:
+        "What has happened on one project since a date — communications, tasks, estimate versions, proposal milestones, media, change orders, materials, Ask DPG actions and audit events, from the shared project timeline. Use for 'catch me up', 'what changed' and 'what happened this week' questions about a project. Read-only.",
+      inputSchema: z
+        .object({
+          project_id: z.string().optional(),
+          project_name: z.string().optional(),
+          since_days: z.number().optional().describe("How far back to look; default 14, max 180"),
+        })
+        .strict(),
+      execute: async ({ project_id, project_name, since_days }) => {
+        let projectId = project_id && /^[0-9a-f-]{36}$/i.test(project_id) ? project_id : null;
+        if (!projectId && project_name?.trim()) {
+          const q = short(project_name, 60).replace(/[%,()]/g, " ");
+          const { data } = await ctx.supabase.from("projects").select("id, name, project_code").ilike("name", `%${q}%`).limit(5);
+          const matches = (data ?? []) as { id: string; name: string; project_code: string }[];
+          if (matches.length === 1) projectId = matches[0].id;
+          else if (matches.length > 1)
+            return { ok: false, message: `Several projects match "${short(project_name, 40)}": ${matches.map((m) => `${m.name} (${m.project_code})`).join(", ")}. Ask which one.` };
+        }
+        if (!projectId) return { ok: false, message: "Which project? Give a project name or id." };
+        const { loadProjectEvents } = await import("../events/events.server");
+        const bundle = await loadProjectEvents(ctx.supabase, { projectId });
+        const days = Math.min(Math.max(Math.floor(since_days ?? 14), 1), 180);
+        const since = Date.now() - days * DAY;
+        const events = bundle.events.filter((e) => Date.parse(e.at) >= since);
+        return {
+          ok: true,
+          project_id: projectId,
+          since_days: days,
+          count: events.length,
+          events: events
+            .slice(0, 40)
+            .map((e) => ({ at: e.at, kind: e.module, title: e.title, by: e.actorName, summary: e.summary, ref: e.ref })),
+          overdue_tasks: bundle.tasks
+            .filter((t) => t.status !== "COMPLETED" && t.due_at && Date.parse(t.due_at) < Date.now())
+            .map((t) => ({ title: t.title, due_at: t.due_at, assigned_to: t.assigned_to })),
+          note: "Summaries come from real records; open the linked record for detail. Nothing was changed.",
+        };
+      },
+    }),
+
     follow_up_gaps: tool({
       description:
         "Leads and opportunities whose promised follow-up is overdue or was never scheduled. Use for 'who has not been followed up with' questions.",
@@ -1510,6 +1552,7 @@ export const TOOL_LABELS: Record<string, string> = {
   project_financials: "Project money",
   material_needs: "Material needs",
   customer_history: "Customer history",
+  project_history: "Project history",
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
