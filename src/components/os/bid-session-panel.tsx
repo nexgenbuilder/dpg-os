@@ -1,0 +1,73 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { DraftingCompass, History, Pause, Play, X } from "lucide-react";
+import { AssistantChat } from "./assistant-chat";
+import { OsButton } from "./os-form";
+import { OsPill } from "./os-ui";
+import { StartBidButton } from "./start-bid-button";
+import { bidSessionsQueryOptions } from "@/lib/estimating/bid-sessions";
+import { assistantMessagesQueryOptions } from "@/lib/assistant/conversations";
+import { useOsSession } from "@/lib/os-session";
+import { useCanWrite } from "@/lib/os-permissions";
+import { supabase } from "@/integrations/supabase/client";
+
+export function BidSessionPanel({ versionId, versionNumber, name, locked, initiallyOpen }: {
+  versionId: string; versionNumber: number; name: string; locked: boolean; initiallyOpen: boolean;
+}) {
+  const sessions = useQuery(bidSessionsQueryOptions(versionId));
+  const { data: user } = useOsSession();
+  const { data: canWrite = false } = useCanWrite("estimating");
+  const own = sessions.data?.find((s) => s.created_by === user?.userId);
+  const [open, setOpen] = useState(initiallyOpen);
+  const client = useQueryClient();
+  const status = useMutation({
+    mutationFn: async (value: "OPEN" | "PAUSED" | "CLOSED") => {
+      if (!own || !canWrite) throw new Error("This session cannot be changed by your account.");
+      const { error } = await supabase.from("bid_sessions").update({ status: value }).eq("id", own.id).select("id").single();
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["bid-sessions", versionId] }),
+  });
+  return (
+    <section aria-label="Saved bid session" className="mb-5 border-y border-[var(--os-border)] py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <DraftingCompass className="size-5 shrink-0 text-accent" />
+          <div className="min-w-0">
+            <h2 className="font-semibold text-foreground">AI bid session <span className="text-sm font-normal text-muted-foreground">· v{versionNumber}</span></h2>
+            <p className="text-xs text-muted-foreground">{own ? "Your saved conversation" : "No conversation started by you for this version"}</p>
+          </div>
+          {own ? <OsPill label={own.status === "OPEN" ? "Open" : own.status === "PAUSED" ? "Paused" : "Closed"} tone={own.status === "OPEN" ? "good" : "muted"} /> : null}
+        </div>
+        {own ? (
+          <div className="flex flex-wrap gap-2">
+            <OsButton variant="ghost" onClick={() => setOpen(!open)}><History className="size-4" />{open ? "Hide conversation" : "Open conversation"}</OsButton>
+            {canWrite && own.status !== "OPEN" ? <OsButton disabled={status.isPending} onClick={() => { status.mutate("OPEN"); setOpen(true); }}><Play className="size-4" />Resume session</OsButton> : null}
+            {canWrite && own.status === "OPEN" ? <>
+              <OsButton variant="ghost" aria-label="Pause bid session" title="Pause bid session" disabled={status.isPending} onClick={() => status.mutate("PAUSED")}><Pause className="size-4" /></OsButton>
+              <OsButton variant="ghost" aria-label="Close bid session" title="Close bid session" disabled={status.isPending} onClick={() => status.mutate("CLOSED")}><X className="size-4" /></OsButton>
+            </> : null}
+          </div>
+        ) : !locked && !sessions.isPending ? <StartBidButton input={{ versionId }} /> : null}
+      </div>
+      {sessions.isPending ? <p className="mt-3 text-sm text-muted-foreground">Loading saved sessions…</p> : null}
+      {sessions.error || status.error ? <p role="alert" className="mt-3 text-sm text-destructive">{(sessions.error ?? status.error)?.message}</p> : null}
+      {!own && locked ? <p className="mt-3 text-xs text-muted-foreground">Create a draft revision to start a new AI bid session. Existing conversations remain saved.</p> : null}
+      {sessions.data?.filter((s) => s.created_by !== user?.userId).map((s) => (
+        <p key={s.id} className="mt-2 text-xs text-muted-foreground">{s.creator?.full_name ?? "Team member"} · {s.status.toLowerCase()} session · private conversation</p>
+      ))}
+      {own && open ? <SavedBidConversation threadId={own.assistant_conversation_id} label={`${name} · v${versionNumber}`} writable={canWrite && own.status === "OPEN"} /> : null}
+    </section>
+  );
+}
+
+function SavedBidConversation({ threadId, label, writable }: { threadId: string; label: string; writable: boolean }) {
+  const messages = useQuery(assistantMessagesQueryOptions(threadId));
+  if (messages.isPending) return <p className="mt-4 text-sm text-muted-foreground">Loading conversation…</p>;
+  if (messages.error) return <p role="alert" className="mt-4 text-sm text-destructive">{messages.error.message}</p>;
+  if (!writable) return <div className="mt-4 max-h-96 space-y-4 overflow-y-auto border-t border-[var(--os-border)] pt-4">
+    {(messages.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No messages saved yet.</p> : null}
+    {(messages.data ?? []).map((m) => <div key={m.id}><p className="text-xs font-semibold text-muted-foreground">{m.role === "user" ? "You" : "DPG Intelligence"}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">{m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")}</p></div>)}
+  </div>;
+  return <div className="mt-4 flex h-[640px] max-h-[80dvh] min-h-[400px] min-w-0 flex-col"><AssistantChat key={threadId} threadId={threadId} initialMessages={messages.data ?? []} contextLabel={label} /></div>;
+}
