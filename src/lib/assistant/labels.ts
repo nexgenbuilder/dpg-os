@@ -13,6 +13,7 @@ export const TOOL_LABELS: Record<string, string> = {
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
+  send_team_message: "Send a team message",
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",

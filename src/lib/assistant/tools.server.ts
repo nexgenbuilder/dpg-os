@@ -1191,6 +1191,65 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         }
       },
     }),
+    send_team_message: tool({
+      description:
+        "Draft an internal team message for the person to approve before it is sent. Send to one teammate (to_person = their name) or to a record's team chat (record_type project/opportunity/estimate + record_id). Write the body in the user's voice, short and clear. Internal only — never a customer message or approval. Nothing is sent until approved.",
+      inputSchema: z
+        .object({
+          to_person: z.string(),
+          record_type: z.string(),
+          record_id: z.string(),
+          record_label: z.string(),
+          body: z.string(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "send_team_message");
+        if (denied) return { changed: false, sent: false, message: denied };
+        const body = short(args.body, 4000);
+        if (!body) return { sent: false, message: "The message is empty." };
+        let threadId: string | null = null;
+        let target = "";
+        const rt = String(args.record_type ?? "").toLowerCase();
+        if (["project", "opportunity", "estimate"].includes(rt) && /^[0-9a-f-]{36}$/i.test(String(args.record_id ?? ""))) {
+          const { data, error } = await ctx.supabase.rpc("get_record_thread", {
+            _type: rt,
+            _id: args.record_id,
+            _label: short(args.record_label, 120) || rt,
+          });
+          if (error) return { sent: false, message: `Could not open that record's chat: ${short(error.message, 160)}` };
+          threadId = data as string;
+          target = `${args.record_label || rt} team chat`;
+        } else {
+          const name = short(args.to_person, 80);
+          if (!name) return { sent: false, message: "Say who the message is for, or which project." };
+          const { data: people } = await ctx.supabase.from("profiles").select("id, full_name").ilike("full_name", `%${name}%`).limit(3);
+          const match = (people ?? []).filter((p) => p.id !== ctx.userId);
+          if (match.length !== 1)
+            return { sent: false, message: match.length ? `More than one teammate matches "${name}". Use their full name.` : `No teammate named "${name}".` };
+          const { data, error } = await ctx.supabase.rpc("start_direct_thread", { _other: match[0]!.id });
+          if (error) return { sent: false, message: `Could not open the conversation: ${short(error.message, 160)}` };
+          threadId = data as string;
+          target = match[0]!.full_name;
+        }
+        const { data: msg, error } = await ctx.supabase
+          .from("team_messages")
+          .insert({ thread_id: threadId!, body })
+          .select("id")
+          .single();
+        await ctx.supabase.from("ai_actions").insert({
+          requested_by: ctx.userId,
+          prompt: short(body, 500),
+          action_type: "send_team_message",
+          payload: { thread_id: threadId, message_id: msg?.id ?? null, to: target },
+          status: error ? "FAILED" : "EXECUTED",
+          result: error ? short(error.message, 200) : `Sent to ${target}`,
+        });
+        if (error) return { sent: false, message: `Not sent: ${short(error.message, 160)}` };
+        return { sent: true, to: target, path: `/os/messages?thread=${threadId}` };
+      },
+    }),
     create_task: tool({
       description:
         "Prepare a follow-up task for a teammate. Always shown for confirmation first; nothing is saved until the person approves it.",
