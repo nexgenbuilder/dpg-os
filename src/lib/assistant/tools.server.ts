@@ -1022,5 +1022,5 @@ export async function decideVoiceAction(ctx: AssistantContext, id: string, appro
   const t = buildBusinessTools(ctx)[row.tool] as { execute?: (a: unknown, o: unknown) => Promise<unknown> } | undefined;
   if (!t?.execute) return { ok: false, message: "This action is not available." };
   const result = (await t.execute(row.args, { toolCallId: id, messages: [] })) as Record<string, unknown>;
-  return { ok: Boolean(result.created || result.changed), result };
+  return { ok: Boolean(result["created"] || result["changed"]), result };
 }
