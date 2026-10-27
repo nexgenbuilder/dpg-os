@@ -16,6 +16,7 @@ export const TOOL_LABELS: Record<string, string> = {
   send_team_message: "Send a team message",
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
+  compare_versions: "Compare versions",
   change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
   find_or_check_customer: "Check existing customers",
