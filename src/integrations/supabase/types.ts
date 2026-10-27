@@ -526,6 +526,78 @@ export type Database = {
           },
         ]
       }
+      bid_sessions: {
+        Row: {
+          assistant_conversation_id: string
+          created_at: string
+          created_by: string
+          estimate_version_id: string
+          id: string
+          opportunity_id: string | null
+          project_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assistant_conversation_id: string
+          created_at?: string
+          created_by: string
+          estimate_version_id: string
+          id?: string
+          opportunity_id?: string | null
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assistant_conversation_id?: string
+          created_at?: string
+          created_by?: string
+          estimate_version_id?: string
+          id?: string
+          opportunity_id?: string | null
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bid_sessions_assistant_conversation_id_fkey"
+            columns: ["assistant_conversation_id"]
+            isOneToOne: true
+            referencedRelation: "assistant_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bid_sessions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bid_sessions_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bid_sessions_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bid_sessions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_authors: {
         Row: {
           avatar_url: string | null
@@ -4429,6 +4501,20 @@ export type Database = {
           _project_id: string
         }
         Returns: string
+      }
+      start_bid_session: {
+        Args: {
+          _name?: string
+          _opportunity_id?: string
+          _project_id?: string
+          _version_id?: string
+        }
+        Returns: {
+          conversation_id: string
+          estimate_id: string
+          session_id: string
+          version_id: string
+        }[]
       }
       transition_project_change_order: {
         Args: {
