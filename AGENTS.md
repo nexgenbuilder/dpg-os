@@ -16,3 +16,4 @@
 - Final proposal PDFs are rendered server-side from the customer-safe Proposal model and stored append-only in private storage, because sent documents must stay immutable and never leak internal costs.
 - Bid Studio progress is derived read-only from the selected version's saved status, scopes and cost lines; it must never approve a version or substitute for financial validation.
 - Saved bid sessions link each person's existing assistant conversation to one estimate version through an atomic invoker RPC; metadata is team-readable but transcript ownership and existing estimate permissions stay unchanged.
+- Media visibility uses three levels (private=Internal, client=Client-shareable, public=Website); only public assets get a public address, others use signed links, and AI tagging only creates reviewable suggestions, because client job-site media must never leak and AI must never silently change records.
