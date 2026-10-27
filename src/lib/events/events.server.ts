@@ -264,7 +264,7 @@ export async function loadProjectEvents(
       title: r.subject ?? labelize(r.comm_type),
       summary: clip(r.body),
       actorId: r.actor_id,
-      ref: r.related_id ? { type: r.related_type ?? "communication", id: r.related_id, label: r.related_label ?? undefined } : { type: "communication", id: r.id },
+      ref: r.related_id ? { type: r.related_type ?? "communication", id: r.related_id, label: r.related_label ?? null } : { type: "communication", id: r.id },
     });
   }
   for (const a of (await acts).data ?? []) {
