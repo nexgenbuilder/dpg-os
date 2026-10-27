@@ -311,7 +311,7 @@ function ToolView({
             <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <ShieldCheck className="size-4 text-accent" /> Needs your approval
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Review the details above. Nothing is saved until you approve, and the server re-checks your permissions.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Review the details above. Nothing is saved until you approve, and the server re-checks your permissions. Approvals work once and expire after 15 minutes.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onApprove({ id: awaiting.id, approved: true })}>
                 Approve
