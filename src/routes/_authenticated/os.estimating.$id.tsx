@@ -1,6 +1,6 @@
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
@@ -74,6 +74,7 @@ function money2(value: number) {
 
 function BidWorkspace() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const { data: session } = useOsSession();
   const { data: catalog, error: catalogError, isLoading: catalogLoading } = useEstimatingCatalog();
@@ -540,7 +541,7 @@ function BidWorkspace() {
   );
 
   return (
-    <div id="bid-discovery">
+    <div id="bid-discovery" tabIndex={-1} className="outline-none">
       <OsPageHeader
         eyebrow={`Bid development · ${estimate.estimate_code}`}
         title={estimate.name}
@@ -613,6 +614,10 @@ function BidWorkspace() {
           estimateId={id}
           versionId={version.id}
           onStep={(stage) => {
+            if (stage === "Proposal") {
+              void navigate({ to: "/os/proposal/$versionId", params: { versionId: version.id } });
+              return;
+            }
             const target = stage === "Discovery" ? "bid-discovery" : stage === "Scope" ? "bid-scopes" : stage === "Pricing" ? "bid-pricing" : "bid-review";
             document.getElementById(target)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
             document.getElementById(target)?.focus({ preventScroll: true });
@@ -1805,7 +1810,7 @@ function BidWorkspace() {
           ) : null}
         </OsDialog>
       ) : null}
-    </>
+    </div>
   );
 }
 

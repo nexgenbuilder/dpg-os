@@ -14,3 +14,4 @@
 
 - Live voice runs through `src/lib/live-relay.server.ts` (dispatched in `src/server.ts`, dev via `live-vite-plugin.ts`) and authenticates the caller's session token from `app.start` before opening a paid session; voice tools are read-only because writes need on-screen approval.
 - Final proposal PDFs are rendered server-side from the customer-safe Proposal model and stored append-only in private storage, because sent documents must stay immutable and never leak internal costs.
+- Bid Studio progress is derived read-only from the selected version's saved status, scopes and cost lines; it must never approve a version or substitute for financial validation.
