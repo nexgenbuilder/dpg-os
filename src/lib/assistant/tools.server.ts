@@ -1273,7 +1273,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           ctx.supabase.from("tasks").select("assigned_to, due_at").eq("status", OPEN_TASK).limit(1000),
         ]);
         const roleMap = new Map<string, string[]>();
-        for (const r of asRows(roles.data)) roleMap.set(String(r.user_id), [...(roleMap.get(String(r.user_id)) ?? []), String(r.role)]);
+        for (const r of roles.data ?? []) roleMap.set(String(r.user_id), [...(roleMap.get(String(r.user_id)) ?? []), String(r.role)]);
         const load = new Map<string, { open: number; overdue: number }>();
         for (const t of asRows(tasks.data)) {
           const k = String(t.assigned_to ?? "");
@@ -1312,7 +1312,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           .order("created_at", { ascending: false })
           .limit(Math.min(Math.max(Number(limit) || 20, 1), 50));
         return {
-          actions: asRows(data).map((a) => ({
+          actions: (data ?? []).map((a) => ({
             what: TOOL_LABELS[String(a.action_type)] ?? String(a.action_type),
             status: a.status,
             result: short(a.result, 140),
