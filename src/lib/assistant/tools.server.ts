@@ -974,3 +974,53 @@ export const TOOL_LABELS: Record<string, string> = {
   change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
 };
+
+/** Tools that save or change something; they always need an on-screen approval. */
+export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf"] as const;
+export type WriteToolName = (typeof WRITE_TOOLS)[number];
+
+export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };
+
+/**
+ * Voice versions of the write tools: same inputs, but they only record a
+ * proposal and show an approval card on screen. Nothing runs from speech alone.
+ */
+export function buildVoiceProposalTools(ctx: AssistantContext, conversationId: string | undefined, onProposed: (action: ProposedAction) => void): ToolSet {
+  const all = buildBusinessTools(ctx);
+  const out: ToolSet = {};
+  for (const name of WRITE_TOOLS) {
+    const base = all[name] as { description?: string; inputSchema: never };
+    out[name] = tool({
+      description: `${base.description ?? ""} In a voice call this puts an approval card on the person's screen; say it is waiting for them to tap Approve.`,
+      inputSchema: base.inputSchema,
+      execute: async (args: Record<string, unknown>) => {
+        const id = `voice_${crypto.randomUUID()}`;
+        const { error } = await ctx.supabase.from("ai_action_requests").insert({
+          tool_call_id: id, tool: name, user_id: ctx.userId, conversation_id: conversationId ?? null, args: args as never, source: "voice",
+        });
+        if (error) return { proposed: false, message: "The approval card could not be created." };
+        onProposed({ id, tool: name, label: TOOL_LABELS[name] ?? name, args });
+        return { proposed: true, message: "Shown on screen. Nothing is saved until they tap Approve (within 15 minutes)." };
+      },
+    }) as never;
+  }
+  return out;
+}
+
+/** Runs or cancels a voice-proposed action after the person decides on screen. */
+export async function decideVoiceAction(ctx: AssistantContext, id: string, approved: boolean) {
+  const { data: row } = await ctx.supabase
+    .from("ai_action_requests")
+    .select("tool, args, source, used_at")
+    .eq("tool_call_id", id)
+    .maybeSingle();
+  if (!row || row.source !== "voice" || !row.args) return { ok: false, message: "This approval could not be found." };
+  if (!approved) {
+    await ctx.supabase.from("ai_action_requests").update({ used_at: new Date().toISOString(), outcome: "cancelled" }).eq("tool_call_id", id).is("used_at", null);
+    return { ok: true, message: "Cancelled. Nothing was saved." };
+  }
+  const t = buildBusinessTools(ctx)[row.tool] as { execute?: (a: unknown, o: unknown) => Promise<unknown> } | undefined;
+  if (!t?.execute) return { ok: false, message: "This action is not available." };
+  const result = (await t.execute(row.args, { toolCallId: id, messages: [] })) as Record<string, unknown>;
+  return { ok: Boolean(result["created"] || result["changed"]), result };
+}

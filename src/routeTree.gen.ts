@@ -26,6 +26,7 @@ import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
+import { Route as ApiAssistantActionRouteImport } from './routes/api/assistant-action'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as JournalIndexRouteImport } from './routes/journal.index'
@@ -163,6 +164,11 @@ const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
   id: '/os',
   path: '/os',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiAssistantActionRoute = ApiAssistantActionRouteImport.update({
+  id: '/api/assistant-action',
+  path: '/api/assistant-action',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
@@ -480,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
+  '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/journal/$slug': typeof JournalSlugRoute
@@ -548,6 +555,7 @@ export interface FileRoutesByTo {
   '/pools': typeof PoolsRoute
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
+  '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/journal/$slug': typeof JournalSlugRoute
@@ -612,6 +620,7 @@ export interface FileRoutesById {
   '/process': typeof ProcessRoute
   '/services': typeof ServicesRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
+  '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/journal/$slug': typeof JournalSlugRoute
@@ -685,6 +694,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/os'
+    | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
     | '/journal/$slug'
@@ -753,6 +763,7 @@ export interface FileRouteTypes {
     | '/pools'
     | '/process'
     | '/services'
+    | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
     | '/journal/$slug'
@@ -816,6 +827,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/services'
     | '/_authenticated/os'
+    | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
     | '/journal/$slug'
@@ -888,6 +900,7 @@ export interface RootRouteChildren {
   PortfolioRoute: typeof PortfolioRouteWithChildren
   ProcessRoute: typeof ProcessRoute
   ServicesRoute: typeof ServicesRoute
+  ApiAssistantActionRoute: typeof ApiAssistantActionRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiPublicMediaIdRoute: typeof ApiPublicMediaIdRoute
@@ -1013,6 +1026,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/os'
       preLoaderRoute: typeof AuthenticatedOsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/assistant-action': {
+      id: '/api/assistant-action'
+      path: '/api/assistant-action'
+      fullPath: '/api/assistant-action'
+      preLoaderRoute: typeof ApiAssistantActionRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
       id: '/api/chat'
@@ -1659,6 +1679,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortfolioRoute: PortfolioRouteWithChildren,
   ProcessRoute: ProcessRoute,
   ServicesRoute: ServicesRoute,
+  ApiAssistantActionRoute: ApiAssistantActionRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiPublicMediaIdRoute: ApiPublicMediaIdRoute,
