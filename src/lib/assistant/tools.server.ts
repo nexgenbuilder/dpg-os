@@ -991,7 +991,7 @@ export function buildVoiceProposalTools(ctx: AssistantContext, conversationId: s
   for (const name of WRITE_TOOLS) {
     const base = all[name] as { description?: string; inputSchema: never };
     out[name] = tool({
-      description: `${base.description ?? ""} In a voice call this puts an approval card on the person's screen; say it is waiting for them to tap Approve.`,
+      description: `${base.description ?? ""} In a voice call this puts an approval card on the person's screen. Read back exactly what will happen, then say they can tap Approve, or, if hands-free is on, say "approve" or "cancel".${SENSITIVE_VOICE_TOOLS.has(name) ? " This one affects pricing, so after they say approve, ask them to confirm once more." : ""} Never claim it is done until they approve.`,
       inputSchema: base.inputSchema,
       execute: async (args: Record<string, unknown>) => {
         const id = `voice_${crypto.randomUUID()}`;
@@ -1008,19 +1008,31 @@ export function buildVoiceProposalTools(ctx: AssistantContext, conversationId: s
 }
 
 /** Runs or cancels a voice-proposed action after the person decides on screen. */
-export async function decideVoiceAction(ctx: AssistantContext, id: string, approved: boolean) {
+export async function decideVoiceAction(
+  ctx: AssistantContext,
+  id: string,
+  approved: boolean,
+  spoken?: { phrases: string[] },
+) {
   const { data: row } = await ctx.supabase
     .from("ai_action_requests")
     .select("tool, args, source, used_at")
     .eq("tool_call_id", id)
     .maybeSingle();
   if (!row || row.source !== "voice" || !row.args) return { ok: false, message: "This approval could not be found." };
+  const via = spoken ? "voice" : "tap";
+  const phrase = spoken ? spoken.phrases.join(" | ").slice(0, 400) : null;
   if (!approved) {
-    await ctx.supabase.from("ai_action_requests").update({ used_at: new Date().toISOString(), outcome: "cancelled" }).eq("tool_call_id", id).is("used_at", null);
+    await ctx.supabase.from("ai_action_requests").update({ used_at: new Date().toISOString(), outcome: "cancelled", decided_via: via, voice_phrase: phrase }).eq("tool_call_id", id).is("used_at", null);
     return { ok: true, message: "Cancelled. Nothing was saved." };
+  }
+  if (spoken) {
+    const check = checkVoiceApproval(row.tool, spoken.phrases);
+    if (!check.ok) return { ok: false, message: check.message };
   }
   const t = buildBusinessTools(ctx)[row.tool] as { execute?: (a: unknown, o: unknown) => Promise<unknown> } | undefined;
   if (!t?.execute) return { ok: false, message: "This action is not available." };
+  if (!row.used_at) await ctx.supabase.from("ai_action_requests").update({ decided_via: via, voice_phrase: phrase }).eq("tool_call_id", id).is("used_at", null);
   const result = (await t.execute(row.args, { toolCallId: id, messages: [] })) as Record<string, unknown>;
   return { ok: Boolean(result["created"] || result["changed"]), result };
 }
