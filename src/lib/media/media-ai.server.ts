@@ -36,23 +36,41 @@ export async function analyzeMedia(supabase: Client, userId: string, mediaId: st
     .eq("id", mediaId)
     .maybeSingle();
   if (error || !media) throw new Error("That asset was not found or you cannot view it.");
-  if (media.media_kind !== "image" || !media.storage_path) {
-    await upsert(supabase, mediaId, { status: "failed", error: "Videos are tagged by hand for now." });
-    return { status: "failed" as const, message: "Videos are tagged by hand for now." };
+  const isVideo = media.media_kind === "video";
+  if (isVideo ? !media.poster_url : media.media_kind !== "image" || !media.storage_path) {
+    const msg = isVideo
+      ? "This video has no cover frame yet, so it can't be read. Tag it by hand."
+      : "Only photos and videos can be read.";
+    await upsert(supabase, mediaId, { status: "failed", error: msg });
+    return { status: "failed" as const, message: msg };
   }
   await upsert(supabase, mediaId, { status: "processing", error: null });
+
+  let bytes: Uint8Array;
+  let imageType = media.mime_type ?? "image/jpeg";
+  if (isVideo) {
+    // Videos are read from their cover frame (poster); the suggestion is still reviewable.
+    const res = await fetch(media.poster_url!).catch(() => null);
+    if (!res || !res.ok) {
+      await upsert(supabase, mediaId, { status: "failed", error: "The video cover frame could not be read." });
+      return { status: "failed" as const, message: "The video cover frame could not be read." };
+    }
+    imageType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } else {
 
   // The caller can read this asset (checked above through their own session);
   // the file itself is read with the server key because some buckets are staff-only.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: blob, error: dl } = await supabaseAdmin.storage
     .from(media.storage_bucket)
-    .download(media.storage_path);
+    .download(media.storage_path!);
   if (dl || !blob) {
     await upsert(supabase, mediaId, { status: "failed", error: "The file could not be read." });
     return { status: "failed" as const, message: "The file could not be read." };
   }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  bytes = new Uint8Array(await blob.arrayBuffer());
+  }
 
   const started = Date.now();
   const { provider } = createAssistantProvider();
@@ -66,8 +84,8 @@ export async function analyzeMedia(supabase: Client, userId: string, mediaId: st
         {
           role: "user",
           content: [
-            { type: "text", text: `${PROMPT}\n\nFilename: ${media.filename}` },
-            { type: "image", image: bytes, mediaType: media.mime_type ?? "image/jpeg" },
+            { type: "text", text: `${PROMPT}${isVideo ? "\n\nThis image is the cover frame of a video; describe the video from it." : ""}\n\nFilename: ${media.filename}` },
+            { type: "image", image: bytes, mediaType: imageType },
           ],
         },
       ],
