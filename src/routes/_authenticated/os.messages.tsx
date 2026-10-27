@@ -27,7 +27,51 @@ import { useOsSession } from "@/lib/os-session";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
 import { OsButton } from "@/components/os/os-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DECISION_LABEL, canEditMessage, findMentions, groupReactions, threadTitle, type Person } from "@/lib/team/team";
+import { DECISION_LABEL, canEditMessage, findMentions, groupReactions, taskDraftFromMessage, threadTitle, type Person } from "@/lib/team/team";
+import { ListTodo } from "lucide-react";
+
+function TaskForm({ msg, thread, people, me, onDone }: {
+  msg: { body: string };
+  thread: { related_type: string | null; related_id: string | null; related_label: string | null };
+  people: Person[]; me: string; onDone: () => void;
+}) {
+  const draft = taskDraftFromMessage(msg.body, thread);
+  const [title, setTitle] = useState(draft.title);
+  const [owner, setOwner] = useState(me);
+  const [due, setDue] = useState("");
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("tasks").insert({
+        title: title.trim() || draft.title,
+        description: draft.description,
+        assigned_to: owner || null,
+        due_at: due ? new Date(`${due}T17:00:00`).toISOString() : null,
+        task_type: "FOLLOW_UP",
+        related_type: draft.related_type,
+        related_id: draft.related_id,
+        related_label: draft.related_label,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries(); onDone(); },
+  });
+  const field = "w-full rounded-lg border border-[var(--os-border)] bg-transparent px-3 py-2 text-sm text-foreground";
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <label className="block text-xs text-muted-foreground">Task<input className={field} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="block text-xs text-muted-foreground">Owner
+        <select className={field} value={owner} onChange={(e) => setOwner(e.target.value)}>
+          {people.map((p) => <option key={p.id} value={p.id}>{p.id === me ? "Me" : p.full_name}</option>)}
+        </select>
+      </label>
+      <label className="block text-xs text-muted-foreground">Due<input type="date" className={field} value={due} onChange={(e) => setDue(e.target.value)} /></label>
+      {draft.related_label ? <p className="text-xs text-muted-foreground">Linked to {draft.related_label}</p> : null}
+      {save.error ? <p role="alert" className="text-xs text-destructive">{save.error.message}</p> : null}
+      <OsButton type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Create task"}</OsButton>
+    </form>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated/os/messages")({
   validateSearch: z.object({ thread: z.string().uuid().optional() }),
@@ -265,6 +309,7 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [decisionFor, setDecisionFor] = useState<Msg | null>(null);
+  const [taskFor, setTaskFor] = useState<Msg | null>(null);
   const [openReplies, setOpenReplies] = useState<Set<string>>(new Set());
 
   const data = useQuery({
@@ -393,6 +438,7 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
               </details>
               <IconBtn label={m.pinned ? "Unpin" : "Pin"} onClick={() => update.mutate({ id: m.id, patch: { pinned: !m.pinned } })}><Pin className="size-3.5" /></IconBtn>
               <IconBtn label={m.is_decision ? "Unmark decision" : "Mark as decision"} onClick={() => (m.is_decision ? update.mutate({ id: m.id, patch: { is_decision: false, decision_ref: null } }) : setDecisionFor(m))}><Flag className="size-3.5" /></IconBtn>
+              <IconBtn label="Make a task" onClick={() => setTaskFor(m)}><ListTodo className="size-3.5" /></IconBtn>
               {canEditMessage(m, me) ? (
                 <>
                   <IconBtn label="Edit" onClick={() => setEditing(m)}><Pencil className="size-3.5" /></IconBtn>
@@ -472,6 +518,12 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
           setDecisionFor(null);
         }}
       />
+      <Dialog open={Boolean(taskFor)} onOpenChange={(o) => !o && setTaskFor(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Make a follow-up task</DialogTitle></DialogHeader>
+          {taskFor ? <TaskForm msg={taskFor} thread={thread} people={people} me={me} onDone={() => setTaskFor(null)} /> : null}
+        </DialogContent>
+      </Dialog>
       {update.error ? <p role="alert" className="px-4 pb-2 text-xs text-destructive">{update.error.message}</p> : null}
     </OsCard>
   );
