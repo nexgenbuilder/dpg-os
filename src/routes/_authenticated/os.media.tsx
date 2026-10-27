@@ -292,6 +292,7 @@ function MediaStudio() {
   });
 
   const media = data?.media ?? [];
+  const parsedSearch = useMemo(() => parseMediaQuery(search), [search]);
   const visible = useMemo(
     () =>
       media.filter((item) => {
@@ -302,10 +303,10 @@ function MediaStudio() {
         if (categoryFilter && item.category !== categoryFilter) return false;
         if (projectFilter && !data?.projectLinks.some((l) => l.media_id === item.id && l.project_id === projectFilter)) return false;
         if (proposalFilter && !data?.proposalLinks.some((l) => l.media_id === item.id && l.estimate_version_id === proposalFilter)) return false;
-        return matchesMediaSearch({ ...item, description: suggestionFor(item.id)?.description ?? null }, search);
+        return matchesParsedQuery({ ...item, tags: item.tags ?? [], description: suggestionFor(item.id)?.description ?? null }, parsedSearch);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [media, tab, kind, categoryFilter, projectFilter, proposalFilter, search, data],
+    [media, tab, kind, categoryFilter, projectFilter, proposalFilter, parsedSearch, data],
   );
   const reviewCount = data?.suggestions.filter((s) => s.status === "pending").length ?? 0;
   const selected = media.find((m) => m.id === selectedId) ?? null;
@@ -416,9 +417,17 @@ function MediaStudio() {
                   aria-label="Search assets"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search names, descriptions and tags — e.g. travertine pool"
+                  placeholder="Ask in plain words — e.g. before photos of the pool last month"
                   className={`${field} w-full pl-9`}
                 />
+                {parsedSearch.chips.length ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    Showing:
+                    {parsedSearch.chips.map((c) => (
+                      <span key={c} className="rounded-full border border-accent/40 px-2 py-0.5 text-foreground">{c}</span>
+                    ))}
+                  </p>
+                ) : null}
               </div>
               <div className="flex gap-2">
                 <OsButton variant={layout === "grid" ? "primary" : "ghost"} aria-label="Grid view" onClick={() => setLayout("grid")}>
