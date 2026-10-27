@@ -30,3 +30,13 @@ describe("Ask DPG approvals", () => {
     ).toEqual([{ toolCallId: "c1", tool: "create_task" }]);
   });
 });
+
+import { latestMessageVersions } from "./conversations";
+describe("saved message versions", () => {
+  it("keeps the first position and the latest content per message id", () => {
+    const m = (id: string, text: string) => ({ id, role: "assistant", parts: [{ type: "text", text }] }) as never;
+    const out = latestMessageVersions([m("a", "pending"), m("b", "x"), m("a", "approved")]);
+    expect(out.map((x: { id: string }) => x.id)).toEqual(["a", "b"]);
+    expect((out[0] as { parts: { text: string }[] }).parts[0]!.text).toBe("approved");
+  });
+});

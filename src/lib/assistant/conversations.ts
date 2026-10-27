@@ -56,9 +56,9 @@ export function assistantMessagesQueryOptions(threadId: string) {
         .order("created_at", { ascending: true })
         .limit(500);
       if (error) throw new Error(error.message);
-      return (data ?? [])
-        .map((row) => row.content as unknown as UIMessage)
-        .filter((message) => message && typeof message.id === "string");
+      return latestMessageVersions(
+        (data ?? []).map((row) => row.content as unknown as UIMessage),
+      );
     },
   });
 }
@@ -136,4 +136,20 @@ export function createAssistantTransport(conversationId: string) {
     },
     body: async () => ({ conversationId }),
   });
+}
+
+/**
+ * Messages are stored append-only. When a message is updated (for example an
+ * approval card that was later approved), a newer copy with the same id is
+ * appended; keep the first position and the latest content.
+ */
+export function latestMessageVersions(rows: UIMessage[]): UIMessage[] {
+  const order: string[] = [];
+  const latest = new Map<string, UIMessage>();
+  for (const m of rows) {
+    if (!m || typeof m.id !== "string") continue;
+    if (!latest.has(m.id)) order.push(m.id);
+    latest.set(m.id, m);
+  }
+  return order.map((id) => latest.get(id)!);
 }
