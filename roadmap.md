@@ -109,6 +109,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Approved cards stay approved after reload (append-only message versions) — built + test + browser-checked.
 - [x] BS-3 open questions — built, team list + Ask DPG can raise (approval) and read them; browser-checked on phone
 - [x] BS-5 private project documents (upload, paste, AI reading of PDFs/photos, Ask DPG search with citations) — built; text path browser-checked, PDF reading not yet live-tested
-- [ ] BS-6 explain + scenarios · BS-7 internal estimate PDF
+- [x] BS-6 what-if pricing (panel + Ask DPG, shared engine, never saved); explain = existing Show math — built, tested, browser-checked
+- [ ] BS-7 internal estimate PDF
 - [ ] Live acceptance: real DPG job end-to-end (voice scope change, compare, proposal, resume on another device) — waits on Dave/Catalina
 - [ ] Next after Bid Studio: shared project-event contract → timeline, communications hub, personal assistants (blueprint received 10/27)
