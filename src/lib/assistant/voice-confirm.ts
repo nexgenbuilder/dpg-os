@@ -26,3 +26,19 @@ export function checkVoiceApproval(tool: string, phrases: string[]): { ok: true 
   if (!phrases.every((p) => matchVoiceDecision(p) === "approve")) return { ok: false, message: "The spoken confirmation was not clear." };
   return { ok: true };
 }
+
+export type HandsFreeCommand = "on" | "off";
+const HF = /\bhands[\s-]?free\b/i;
+/** Spoken request to switch hands-free mode. Turning off wins; anything else returns null. */
+export function matchHandsFreeCommand(text: string): HandsFreeCommand | null {
+  const t = text.trim();
+  if (!t || t.length > 160 || !HF.test(t)) return null;
+  if (/\b(turn|switch|shut)\s+(it\s+)?off\b|\b(stop|disable|end|exit|no more|without)\b/i.test(t) || /\boff\b/i.test(t)) return "off";
+  if (/\b(turn|switch|put)\s+(it\s+)?on\b|\b(enable|activate|start|use|go|on)\b/i.test(t)) return "on";
+  return null;
+}
+/** A short, clear yes confirming a hands-free request. */
+export function isPlainYes(text: string) {
+  const t = text.trim();
+  return t.length <= 60 && !CANCEL.test(t) && /\b(yes|yeah|yep|confirm|confirmed|turn it on|do it|go ahead)\b/i.test(t);
+}

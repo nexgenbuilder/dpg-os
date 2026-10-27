@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { supabase } from "@/integrations/supabase/client";
-import { confirmationsNeeded, matchVoiceDecision } from "@/lib/assistant/voice-confirm";
+import { confirmationsNeeded, isPlainYes, matchHandsFreeCommand, matchVoiceDecision } from "@/lib/assistant/voice-confirm";
 
 type Caption = { role: "user" | "assistant"; text: string };
 type Proposal = {
@@ -37,6 +37,8 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   const handsFreeRef = useRef(false);
   const utterance = useRef("");
   const handled = useRef(false);
+  const hfPending = useRef(false);
+  const [hfNotice, setHfNotice] = useState<string | null>(null);
   proposalsRef.current = proposals;
   handsFreeRef.current = handsFree;
 
@@ -65,7 +67,35 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   /** In hands-free mode, a clear spoken "approve"/"cancel" decides the oldest waiting card. */
   const onSpoken = useCallback(
     (text: string) => {
-      if (!handsFreeRef.current || handled.current) return;
+      if (handled.current) return;
+      // Spoken hands-free switch: "turn on hands-free" then a clear "yes"; "turn off hands-free" is immediate.
+      const command = matchHandsFreeCommand(text);
+      if (command === "off") {
+        handled.current = true;
+        hfPending.current = false;
+        setHfNotice(handsFreeRef.current ? "Hands-free turned off by voice." : null);
+        return setHandsFree(false);
+      }
+      if (command === "on" && !handsFreeRef.current) {
+        handled.current = true;
+        hfPending.current = true;
+        return setHfNotice("Say “yes” to turn on hands-free approvals.");
+      }
+      if (hfPending.current) {
+        if (isPlainYes(text)) {
+          handled.current = true;
+          hfPending.current = false;
+          setHfNotice("Hands-free turned on by voice. Say “turn off hands-free” anytime.");
+          return setHandsFree(true);
+        }
+        if (matchVoiceDecision(text) === "cancel") {
+          handled.current = true;
+          hfPending.current = false;
+          return setHfNotice(null);
+        }
+        return;
+      }
+      if (!handsFreeRef.current) return;
       const target = proposalsRef.current.find((p) => p.state === "waiting");
       if (!target) return;
       const decision = matchVoiceDecision(text);
@@ -124,7 +154,11 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   const voice = useLiveVoice({ onEvent, startPayload });
   const idle = voice.status === "idle" || voice.status === "closed";
   useEffect(() => {
-    if (idle) setHandsFree(false);
+    if (idle) {
+      setHandsFree(false);
+      setHfNotice(null);
+      hfPending.current = false;
+    }
   }, [idle]);
 
   const label =
@@ -160,6 +194,7 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
               <Switch checked={handsFree} onCheckedChange={setHandsFree} disabled={voice.status !== "connected"} aria-label="Hands-free approvals" />
               <Hand className="size-3.5" /> Hands-free
             </label>
+            {hfNotice ? <span className="basis-full text-xs text-accent" role="status">{hfNotice}</span> : null}
             <div className="ml-auto flex gap-2">
               {voice.playbackBlocked ? (
                 <Button size="sm" variant="outline" onClick={voice.resumePlayback} className="gap-1">

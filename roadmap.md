@@ -100,3 +100,6 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [ ] Phase 3 Vendor Cost Intelligence imports (ready for real vendor files)
 - [ ] Voice + Communications slice in every phase
 - [ ] Phase 4 SOPs — postponed
+- [x] Ask DPG can create customers (with duplicate check), opportunities, bids, notes and status changes — all approval-gated, chat and voice.
+- [x] Hands-free can be turned on by voice ("turn on hands-free" + "yes") and off by voice.
+- [ ] BS-2 finish: highlight changed scopes after an AI action; phone Estimate/Conversation tabs.
