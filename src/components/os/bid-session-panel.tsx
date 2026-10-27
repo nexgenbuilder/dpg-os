@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DraftingCompass, History, Pause, Play, X } from "lucide-react";
 import { AssistantChat } from "./assistant-chat";
 import { OsButton } from "./os-form";
@@ -11,8 +11,10 @@ import { useOsSession } from "@/lib/os-session";
 import { useCanWrite } from "@/lib/os-permissions";
 import { supabase } from "@/integrations/supabase/client";
 
-export function BidSessionPanel({ versionId, versionNumber, name, locked, initiallyOpen }: {
+export function BidSessionPanel({ versionId, versionNumber, name, locked, initiallyOpen, onDockChange }: {
   versionId: string; versionNumber: number; name: string; locked: boolean; initiallyOpen: boolean;
+  /** Called when the conversation opens/closes so the page can make room beside it on wide screens. */
+  onDockChange?: (docked: boolean) => void;
 }) {
   const sessions = useQuery(bidSessionsQueryOptions(versionId));
   const { data: user } = useOsSession();
@@ -20,6 +22,8 @@ export function BidSessionPanel({ versionId, versionNumber, name, locked, initia
   const own = sessions.data?.find((s) => s.created_by === user?.userId);
   const [open, setOpen] = useState(initiallyOpen);
   const client = useQueryClient();
+  const docked = Boolean(own && open);
+  useEffect(() => { onDockChange?.(docked); }, [docked, onDockChange]);
   const status = useMutation({
     mutationFn: async (value: "OPEN" | "PAUSED" | "CLOSED") => {
       if (!own || !canWrite) throw new Error("This session cannot be changed by your account.");
@@ -56,7 +60,9 @@ export function BidSessionPanel({ versionId, versionNumber, name, locked, initia
       {sessions.data?.filter((s) => s.created_by !== user?.userId).map((s) => (
         <p key={s.id} className="mt-2 text-xs text-muted-foreground">{s.creator?.full_name ?? "Team member"} · {s.status.toLowerCase()} session · private conversation</p>
       ))}
-      {own && open ? <SavedBidConversation threadId={own.assistant_conversation_id} label={`${name} · v${versionNumber}`} writable={canWrite && own.status === "OPEN"} /> : null}
+      {own && open ? <aside aria-label="Bid conversation" className="mt-4 xl:fixed xl:bottom-4 xl:right-4 xl:top-20 xl:z-30 xl:mt-0 xl:flex xl:w-[420px] xl:flex-col xl:rounded-xl xl:border xl:border-[var(--os-border)] xl:bg-background xl:p-3 xl:shadow-lg">
+        <div className="mb-2 hidden items-center justify-between xl:flex"><p className="text-sm font-semibold text-foreground">Bid conversation · v{versionNumber}</p><OsButton variant="ghost" aria-label="Hide conversation" onClick={() => setOpen(false)}><X className="size-4" /></OsButton></div>
+        <SavedBidConversation threadId={own.assistant_conversation_id} label={`${name} · v${versionNumber}`} writable={canWrite && own.status === "OPEN"} /></aside> : null}
     </section>
   );
 }
@@ -69,5 +75,5 @@ function SavedBidConversation({ threadId, label, writable }: { threadId: string;
     {(messages.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No messages saved yet.</p> : null}
     {(messages.data ?? []).map((m) => <div key={m.id}><p className="text-xs font-semibold text-muted-foreground">{m.role === "user" ? "You" : "DPG Intelligence"}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">{m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")}</p></div>)}
   </div>;
-  return <div className="mt-4 flex h-[640px] max-h-[80dvh] min-h-[400px] min-w-0 flex-col"><AssistantChat key={threadId} threadId={threadId} initialMessages={messages.data ?? []} contextLabel={label} /></div>;
+  return <div className="mt-4 flex h-[640px] max-h-[80dvh] min-h-[400px] min-w-0 flex-col xl:mt-0 xl:h-auto xl:max-h-none xl:min-h-0 xl:flex-1"><AssistantChat key={threadId} threadId={threadId} initialMessages={messages.data ?? []} contextLabel={label} /></div>;
 }

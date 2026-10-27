@@ -82,6 +82,7 @@ function BidWorkspace() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const [bidDocked, setBidDocked] = useState(false);
   const { data: session } = useOsSession();
   const { data: catalog, error: catalogError, isLoading: catalogLoading } = useEstimatingCatalog();
   const { data: estimateData, isLoading, error: estimateError } = useEstimate(id);
@@ -550,7 +551,7 @@ function BidWorkspace() {
   );
 
   return (
-    <div id="bid-discovery" tabIndex={-1} className="outline-none">
+    <div id="bid-discovery" tabIndex={-1} className={`outline-none transition-[padding] ${bidDocked ? "xl:pr-[440px]" : ""}`}>
       <OsPageHeader
         eyebrow={`Bid development · ${estimate.estimate_code}`}
         title={estimate.name}
@@ -614,7 +615,7 @@ function BidWorkspace() {
           </p>
         ))}
       {/* Version bar */}
-      {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid)} /> : null}
+      {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid)} onDockChange={setBidDocked} /> : null}
       {version && detail ? (
         <BidStudioProgress
           status={version.status}
