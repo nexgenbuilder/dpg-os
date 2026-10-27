@@ -20,6 +20,7 @@ import {
 import { buildProposal } from "@/lib/estimating/proposal";
 import { buildProposalMeta } from "@/lib/estimating/proposal-meta";
 import { ProposalDocumentsPanel } from "@/components/os/proposal-documents-panel";
+import { ProposalMediaPanel } from "@/components/os/proposal-media-panel";
 import { useCanWrite } from "@/lib/os-permissions";
 import { isVersionLocked, VERSION_STATUS_LABELS } from "@/lib/estimating/types";
 import logoAsset from "@/assets/dpg-logo-black.png.asset.json";
@@ -243,6 +244,7 @@ function ProposalStudio() {
         </span>
       </div>
       <ProposalDocumentsPanel versionId={versionId} enabled={printable && canWrite} />
+      <div className="mt-4"><ProposalMediaPanel versionId={versionId} locked={locked} /></div>
 
       {showComposer ? (
         <div className="no-print mb-5">
