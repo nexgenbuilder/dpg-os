@@ -1,6 +1,7 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { checkApproval } from "./approvals";
+import { checkVoiceApproval, SENSITIVE_VOICE_TOOLS } from "./voice-confirm";
 
 import type { AssistantContext } from "./context.server";
 
