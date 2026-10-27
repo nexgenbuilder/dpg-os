@@ -4,6 +4,7 @@ import { CheckCircle2, FileText, Lock, Mail, Printer, TriangleAlert } from "luci
 import { useEffect, useMemo, useState } from "react";
 
 import { CommunicationComposer } from "@/components/os/communication-composer";
+import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { ProposalDocument } from "@/components/os/proposal-document";
 import { OsActionLink } from "@/components/os/os-actions";
 import { OsButton, OsSelect, OsTextarea } from "@/components/os/os-form";
@@ -25,7 +26,15 @@ import logoAsset from "@/assets/dpg-logo-black.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/os/proposal/$versionId")({
   head: () => ({
-    meta: [{ title: "Proposal Studio — DPG OS" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Proposal preparation — DPG OS" },
+      { name: "description", content: "Review customer-facing DPG proposals and generate immutable branded documents." },
+      { property: "og:title", content: "Proposal preparation — DPG OS" },
+      { property: "og:description", content: "Review customer-facing DPG proposals and generate immutable branded documents." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: ProposalStudio,
 });
@@ -177,6 +186,14 @@ function ProposalStudio() {
         </OsActionLink>
       </div>
 
+      <BidStudioProgress
+        status={version.status}
+        scopeCount={detail.scopes.length}
+        lineCount={detail.lines.length}
+        sellingPrice={Number(version.selling_price)}
+        estimateId={version.estimate_id}
+        versionId={version.id}
+      />
       <div className="no-print mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--os-border)] bg-[var(--os-card)] p-3">
         <OsSelect
           aria-label="Proposal version"
