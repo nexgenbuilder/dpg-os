@@ -4417,6 +4417,186 @@ export type Database = {
           },
         ]
       }
+      team_message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "team_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_messages: {
+        Row: {
+          attachments: Json
+          author_id: string
+          body: string
+          created_at: string
+          decided_by: string | null
+          decision_ref: Json | null
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          is_decision: boolean
+          mentions: string[]
+          parent_id: string | null
+          pinned: boolean
+          thread_id: string
+        }
+        Insert: {
+          attachments?: Json
+          author_id?: string
+          body?: string
+          created_at?: string
+          decided_by?: string | null
+          decision_ref?: Json | null
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          is_decision?: boolean
+          mentions?: string[]
+          parent_id?: string | null
+          pinned?: boolean
+          thread_id: string
+        }
+        Update: {
+          attachments?: Json
+          author_id?: string
+          body?: string
+          created_at?: string
+          decided_by?: string | null
+          decision_ref?: Json | null
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          is_decision?: boolean
+          mentions?: string[]
+          parent_id?: string | null
+          pinned?: boolean
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "team_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "my_team_threads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "team_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_thread_members: {
+        Row: {
+          joined_at: string
+          last_read_at: string
+          notify: string
+          thread_id: string
+          user_id: string
+        }
+        Insert: {
+          joined_at?: string
+          last_read_at?: string
+          notify?: string
+          thread_id: string
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          last_read_at?: string
+          notify?: string
+          thread_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_thread_members_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "my_team_threads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_thread_members_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "team_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_threads: {
+        Row: {
+          created_at: string
+          created_by: string
+          dm_key: string | null
+          id: string
+          kind: string
+          last_message_at: string
+          related_id: string | null
+          related_label: string | null
+          related_type: string | null
+          title: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          dm_key?: string | null
+          id?: string
+          kind: string
+          last_message_at?: string
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          title?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          dm_key?: string | null
+          id?: string
+          kind?: string
+          last_message_at?: string
+          related_id?: string | null
+          related_label?: string | null
+          related_type?: string | null
+          title?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -4646,7 +4826,22 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      my_team_threads: {
+        Row: {
+          dm_key: string | null
+          id: string | null
+          kind: string | null
+          last_message_at: string | null
+          last_read_at: string | null
+          notify: string | null
+          related_id: string | null
+          related_label: string | null
+          related_type: string | null
+          title: string | null
+          unread: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       add_communication_mentions: {
@@ -4661,15 +4856,24 @@ export type Database = {
         Args: { _project_id?: string; _version_id: string }
         Returns: string
       }
+      can_access_thread: { Args: { _thread_id: string }; Returns: boolean }
       can_manage_change_orders: { Args: never; Returns: boolean }
       can_write: { Args: { _module: string }; Returns: boolean }
       clone_estimate_revision: {
         Args: { _revision_reason?: string; _source_version_id: string }
         Returns: string
       }
+      create_group_thread: {
+        Args: { _members: string[]; _title: string }
+        Returns: string
+      }
       estimate_version_is_locked: {
         Args: { _version_id: string }
         Returns: boolean
+      }
+      get_record_thread: {
+        Args: { _id: string; _label: string; _type: string }
+        Returns: string
       }
       has_role: {
         Args: {
@@ -4679,6 +4883,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: never; Returns: boolean }
+      is_thread_creator: { Args: { _thread_id: string }; Returns: boolean }
       my_roles: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"][]
@@ -4739,6 +4944,7 @@ export type Database = {
           version_id: string
         }[]
       }
+      start_direct_thread: { Args: { _other: string }; Returns: string }
       transition_project_change_order: {
         Args: {
           _approval_reference?: string
