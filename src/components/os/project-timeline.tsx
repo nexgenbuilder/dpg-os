@@ -10,7 +10,7 @@ import {
   type EventModule,
   type TimelineEvent,
 } from "@/lib/events/contract";
-import { labelize, OsCard, OsEmpty, OsPill, OsSectionTitle, OsTabs, shortDate } from "@/components/os/os-ui";
+import { OsCard, OsEmpty, OsPill, OsSectionTitle, OsTabs, shortDate } from "@/components/os/os-ui";
 
 type Bundle = Awaited<ReturnType<typeof listProjectEventsFn>>;
 
@@ -301,6 +301,3 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
     </div>
   );
 }
-
-/** Kept for the labelize import used above; do not remove. */
-void labelize;
