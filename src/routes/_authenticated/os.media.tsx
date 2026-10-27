@@ -891,6 +891,8 @@ function AssetDrawer({
 
           <MediaProjectLinks mediaId={item.id} />
 
+          <MediaEditHistory mediaId={item.id} version={`${item.filename}|${item.alt_text}|${item.tags.join()}|${item.visibility}|${item.category}|${item.is_archived}`} />
+
           <section>
             <p className="text-xs font-medium uppercase text-muted-foreground">Proposals</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
