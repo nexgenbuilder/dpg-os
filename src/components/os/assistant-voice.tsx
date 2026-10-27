@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { ActionPreview } from "@/components/os/action-preview";
 import { Mic, MicOff, PhoneOff, Play, AudioLines, ShieldCheck, Hand } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -226,6 +227,7 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
                   <ShieldCheck className="size-4 text-accent" /> {p.label} — needs your approval
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{describe(p.args) || "No details."}</p>
+                <ActionPreview tool={p.tool} input={p.args} />
                 {p.state === "waiting" || p.state === "working" ? (
                   <>
                     <div className="mt-2 flex flex-wrap gap-2">
