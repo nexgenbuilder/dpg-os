@@ -438,7 +438,7 @@ export async function loadProjectEvents(
       summary: r.previous_value || r.new_value ? `${r.previous_value ?? "—"} → ${r.new_value ?? "—"}` : null,
       actorId: r.actor_id,
       ref: r.record_type === "estimate" || r.record_type === "estimate_version"
-        ? { type: "estimate", id: r.record_id, label: r.record_label ?? undefined }
+        ? { type: "estimate", id: r.record_id, label: r.record_label ?? null }
         : r.record_type === "project"
           ? { type: "project", id: r.record_id }
           : null,
