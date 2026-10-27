@@ -1315,6 +1315,8 @@ export type Database = {
       estimate_cost_lines: {
         Row: {
           allowance_amount: number
+          basis: string | null
+          basis_source_ref: string | null
           burden_factor: number
           cost_category_id: string | null
           created_at: string
@@ -1345,6 +1347,8 @@ export type Database = {
         }
         Insert: {
           allowance_amount?: number
+          basis?: string | null
+          basis_source_ref?: string | null
           burden_factor?: number
           cost_category_id?: string | null
           created_at?: string
@@ -1375,6 +1379,8 @@ export type Database = {
         }
         Update: {
           allowance_amount?: number
+          basis?: string | null
+          basis_source_ref?: string | null
           burden_factor?: number
           cost_category_id?: string | null
           created_at?: string
