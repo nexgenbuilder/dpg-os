@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { useDictation } from "@/hooks/use-dictation";
+import { Mic, Square } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 import { useOsSession } from "@/lib/os-session";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
@@ -511,6 +513,7 @@ function Composer({ threadId, people, replyTo, onClearReply, onSent, names }: { 
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation((text) => setBody((b) => (b.trim() ? `${b.trim()} ${text}` : text)));
   const mentionQuery = /(?:^|\s)@([a-z]*)$/i.exec(body)?.[1];
   const suggestions = mentionQuery !== undefined ? people.filter((p) => p.full_name.toLowerCase().startsWith(mentionQuery.toLowerCase())).slice(0, 5) : [];
 
@@ -585,6 +588,15 @@ function Composer({ threadId, people, replyTo, onClearReply, onSent, names }: { 
         <button type="button" aria-label="Attach files" onClick={() => fileInput.current?.click()} className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-[var(--os-border)] text-muted-foreground hover:text-foreground">
           <Paperclip className="size-4" />
         </button>
+        <button
+          type="button"
+          aria-label={dictation.state === "recording" ? "Stop dictation" : "Dictate a message"}
+          disabled={dictation.state === "transcribing"}
+          onClick={dictation.toggle}
+          className={`flex size-10 shrink-0 items-center justify-center rounded-lg border border-[var(--os-border)] ${dictation.state === "recording" ? "bg-destructive text-destructive-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          {dictation.state === "transcribing" ? <Loader2 className="size-4 animate-spin" /> : dictation.state === "recording" ? <Square className="size-3.5" /> : <Mic className="size-4" />}
+        </button>
         <textarea
           ref={area}
           value={body}
@@ -604,6 +616,8 @@ function Composer({ threadId, people, replyTo, onClearReply, onSent, names }: { 
           {send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
         </OsButton>
       </form>
+      {dictation.error ? <p role="alert" className="mt-2 text-xs text-destructive">{dictation.error}</p> : null}
+      {dictation.state === "recording" ? <p className="mt-2 text-xs text-muted-foreground">Listening… tap stop, then review before sending.</p> : null}
       {send.error ? <p role="alert" className="mt-2 text-xs text-destructive">Not sent: {send.error.message}</p> : null}
     </div>
   );
