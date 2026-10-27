@@ -1227,6 +1227,107 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         return { changed: true, status };
       },
     }),
+
+    find_media: tool({
+      description:
+        "Search the Media Studio library by words (matches filename, description and tags), optionally limited to a project, visibility (private=Internal, client=Client-shareable, public=Website) or category. Returns asset ids for update_media.",
+      inputSchema: z
+        .object({
+          query: z.string(),
+          project_id: z.string().nullable(),
+          visibility: z.enum(["private", "client", "public"]).nullable(),
+          category: z.string().nullable(),
+        })
+        .strict(),
+      execute: async (args) => {
+        let ids: string[] | null = null;
+        if (args.project_id && UUID.test(args.project_id)) {
+          const { data } = await ctx.supabase.from("media_project_links").select("media_id").eq("project_id", args.project_id);
+          ids = (data ?? []).map((r) => r.media_id);
+          if (!ids.length) return { count: 0, assets: [] };
+        }
+        let q = ctx.supabase
+          .from("media")
+          .select("id, filename, alt_text, tags, category, visibility, media_kind, created_at")
+          .eq("is_archived", false)
+          .order("created_at", { ascending: false })
+          .limit(400);
+        if (ids) q = q.in("id", ids);
+        if (args.visibility) q = q.eq("visibility", args.visibility);
+        if (args.category) q = q.eq("category", args.category.toLowerCase());
+        const { data, error } = await q;
+        if (error) return { count: 0, message: short(error.message, 160) };
+        const words = args.query.toLowerCase().split(/\s+/).filter(Boolean);
+        const hits = (data ?? []).filter((m) => {
+          const hay = [m.filename, m.alt_text ?? "", ...(m.tags ?? [])].join(" ").toLowerCase();
+          return words.every((w) => hay.includes(w));
+        });
+        return {
+          count: hits.length,
+          assets: hits.slice(0, 20).map((m) => ({
+            id: m.id, filename: m.filename, description: m.alt_text, tags: m.tags, category: m.category,
+            visibility: m.visibility, kind: m.media_kind, uploaded: m.created_at.slice(0, 10),
+          })),
+          open: "/os/media",
+        };
+      },
+    }),
+
+    update_media: tool({
+      description:
+        "Change Media Studio assets: add tags, assign to a project, attach to a proposal (estimate version id), or change visibility (private=Internal, client=Client-shareable, public=Website). Always shown for approval. Making something public on the website must be stated clearly in the read-back.",
+      inputSchema: z
+        .object({
+          media_ids: z.array(z.string()),
+          add_tags: z.array(z.string()).nullable(),
+          project_id: z.string().nullable(),
+          estimate_version_id: z.string().nullable(),
+          visibility: z.enum(["private", "client", "public"]).nullable(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "update_media");
+        if (denied) return { changed: false, message: denied };
+        const ids = args.media_ids.filter((id) => UUID.test(id)).slice(0, 50);
+        if (!ids.length) return { changed: false, message: "Choose the assets first (use find_media)." };
+        const problems: string[] = [];
+        const { data: rows } = await ctx.supabase.from("media").select("id, tags, visibility").in("id", ids);
+        for (const m of rows ?? []) {
+          const patch: Record<string, unknown> = {};
+          if (args.add_tags?.length) {
+            const tags = [...(m.tags ?? [])];
+            for (const t of args.add_tags) {
+              const v = t.trim().toLowerCase().slice(0, 40);
+              if (v && !tags.includes(v)) tags.push(v);
+            }
+            patch["tags"] = tags.slice(0, 20);
+          }
+          if (args.visibility && args.visibility !== m.visibility) {
+            if (m.visibility === "public") {
+              const { count } = await ctx.supabase.from("site_media_placements").select("id", { count: "exact", head: true }).eq("media_id", m.id);
+              if (count) { problems.push(`${m.id}: used on the website`); continue; }
+            }
+            patch["visibility"] = args.visibility;
+            patch["url"] = args.visibility === "public" ? `/api/public/media/${m.id}` : "private";
+          }
+          if (Object.keys(patch).length) {
+            const { error } = await ctx.supabase.from("media").update(patch as never).eq("id", m.id);
+            if (error) problems.push(`${m.id}: ${short(error.message, 100)}`);
+          }
+          if (args.project_id && UUID.test(args.project_id)) {
+            const { error } = await ctx.supabase.from("media_project_links").insert({ media_id: m.id, project_id: args.project_id, linked_by: ctx.userId });
+            if (error && !/duplicate/i.test(error.message)) problems.push(`${m.id}: ${short(error.message, 100)}`);
+          }
+          if (args.estimate_version_id && UUID.test(args.estimate_version_id)) {
+            const { error } = await ctx.supabase.from("media_proposal_links").insert({ media_id: m.id, estimate_version_id: args.estimate_version_id });
+            if (error && !/duplicate/i.test(error.message)) problems.push(`${m.id}: ${short(error.message, 100)}`);
+          }
+        }
+        await logAction(ctx, "update_media", args, `Updated ${rows?.length ?? 0} media assets`);
+        return { changed: (rows?.length ?? 0) > problems.length, updated: rows?.length ?? 0, problems };
+      },
+    }),
   };
 }
 
@@ -1250,10 +1351,12 @@ export const TOOL_LABELS: Record<string, string> = {
   start_bid: "Start a bid",
   log_communication: "Log a note",
   update_record_status: "Update status",
+  find_media: "Find media",
+  update_media: "Update media",
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */
-export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status"] as const;
+export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status", "update_media"] as const;
 export type WriteToolName = (typeof WRITE_TOOLS)[number];
 
 export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };

@@ -2,7 +2,7 @@
 export type VoiceDecision = "approve" | "cancel";
 
 /** Actions that change money-related records need a second spoken confirmation. */
-export const SENSITIVE_VOICE_TOOLS = new Set(["change_draft_scope", "generate_proposal_pdf"]);
+export const SENSITIVE_VOICE_TOOLS = new Set(["change_draft_scope", "generate_proposal_pdf", "update_media"]);
 
 const CANCEL = /\b(cancel|stop|don'?t|do not|no(?!w)|nope|never ?mind|wait|hold on)\b/i;
 const APPROVE = /\b(approve|approved|confirm|confirmed|yes,? do it|go ahead|do it)\b/i;

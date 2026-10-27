@@ -2649,6 +2649,7 @@ export type Database = {
           mime_type: string | null
           poster_url: string | null
           size_bytes: number | null
+          storage_bucket: string
           storage_path: string | null
           tags: string[]
           uploaded_by: string | null
@@ -2667,6 +2668,7 @@ export type Database = {
           mime_type?: string | null
           poster_url?: string | null
           size_bytes?: number | null
+          storage_bucket?: string
           storage_path?: string | null
           tags?: string[]
           uploaded_by?: string | null
@@ -2685,6 +2687,7 @@ export type Database = {
           mime_type?: string | null
           poster_url?: string | null
           size_bytes?: number | null
+          storage_bucket?: string
           storage_path?: string | null
           tags?: string[]
           uploaded_by?: string | null
@@ -2697,6 +2700,59 @@ export type Database = {
             columns: ["uploaded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_ai_suggestions: {
+        Row: {
+          category: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          error: string | null
+          id: string
+          media_id: string
+          model: string | null
+          quality: string | null
+          status: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          error?: string | null
+          id?: string
+          media_id: string
+          model?: string | null
+          quality?: string | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          error?: string | null
+          id?: string
+          media_id?: string
+          model?: string | null
+          quality?: string | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_ai_suggestions_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: true
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
         ]
@@ -2739,6 +2795,45 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_proposal_links: {
+        Row: {
+          created_at: string
+          estimate_version_id: string
+          id: string
+          linked_by: string | null
+          media_id: string
+        }
+        Insert: {
+          created_at?: string
+          estimate_version_id: string
+          id?: string
+          linked_by?: string | null
+          media_id: string
+        }
+        Update: {
+          created_at?: string
+          estimate_version_id?: string
+          id?: string
+          linked_by?: string | null
+          media_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_proposal_links_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_proposal_links_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
         ]
