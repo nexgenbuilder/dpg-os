@@ -386,7 +386,7 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
               <details className="relative">
                 <summary className="flex cursor-pointer list-none items-center rounded px-1.5 py-1 hover:text-foreground" aria-label="React"><SmilePlus className="size-3.5" /></summary>
                 <div className="absolute z-10 mt-1 flex gap-1 rounded-lg border border-[var(--os-border)] bg-[var(--os-panel)] p-1">
-                  {EMOJI.map((e) => <button key={e} className="px-1 text-base" onClick={() => react.mutate({ id: m.id, emoji: e, mine: rs.some((r) => r.emoji === e && r.mine) })}>{e}</button>)}
+                  {EMOJI.map((e) => <button key={e} className="px-1 text-base" onClick={(ev) => { ev.currentTarget.closest("details")?.removeAttribute("open"); react.mutate({ id: m.id, emoji: e, mine: rs.some((r) => r.emoji === e && r.mine) }); }}>{e}</button>)}
                 </div>
               </details>
               <IconBtn label={m.pinned ? "Unpin" : "Pin"} onClick={() => update.mutate({ id: m.id, patch: { pinned: !m.pinned } })}><Pin className="size-3.5" /></IconBtn>
