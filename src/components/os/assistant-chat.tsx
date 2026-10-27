@@ -1,4 +1,5 @@
 import { useChat } from "@ai-sdk/react";
+import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import type { ChatAddToolApproveResponseFunction, UIMessage } from "ai";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrainIcon, Check, ChevronDownIcon, Copy, DraftingCompassIcon, Loader2, Mic, RotateCcw, ShieldCheck, Square } from "lucide-react";
@@ -56,6 +57,8 @@ export function AssistantChat({
     id: threadId,
     messages: initialMessages,
     transport,
+    // After Approve/Cancel, send the decision so the server can run or skip the action.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // Saved history is refreshed as soon as an answer is stored, so reopening never shows stale data.
     onFinish: () => {
       void queryClient.invalidateQueries({ queryKey: ["assistant", "messages", threadId] });
@@ -306,12 +309,13 @@ function ToolView({
       <ToolContent>
         {part.input !== undefined ? <ToolInput input={part.input as never} /> : null}
         <ToolOutput output={part.output as never} errorText={part.errorText} />
+      </ToolContent>
         {awaiting?.id ? (
-          <div className="rounded-lg border border-accent/50 bg-accent/10 p-3">
+          <div className="m-3 mt-0 rounded-lg border border-accent/50 bg-accent/10 p-3">
             <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <ShieldCheck className="size-4 text-accent" /> Needs your approval
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Review the details above. Nothing is saved until you approve, and the server re-checks your permissions.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Tap the card header to see the details. Nothing is saved until you approve, and the server re-checks your permissions. Approvals work once and expire after 15 minutes.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onApprove({ id: awaiting.id, approved: true })}>
                 Approve
@@ -326,7 +330,6 @@ function ToolView({
             </div>
           </div>
         ) : null}
-      </ToolContent>
     </Tool>
   );
 }

@@ -58,6 +58,42 @@ export type Database = {
           },
         ]
       }
+      ai_action_requests: {
+        Row: {
+          conversation_id: string | null
+          expires_at: string
+          id: string
+          outcome: string | null
+          requested_at: string
+          tool: string
+          tool_call_id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          conversation_id?: string | null
+          expires_at?: string
+          id?: string
+          outcome?: string | null
+          requested_at?: string
+          tool: string
+          tool_call_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string | null
+          expires_at?: string
+          id?: string
+          outcome?: string | null
+          requested_at?: string
+          tool?: string
+          tool_call_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_actions: {
         Row: {
           action_type: string
