@@ -60,33 +60,39 @@ export type Database = {
       }
       ai_action_requests: {
         Row: {
+          args: Json | null
           conversation_id: string | null
           expires_at: string
           id: string
           outcome: string | null
           requested_at: string
+          source: string
           tool: string
           tool_call_id: string
           used_at: string | null
           user_id: string
         }
         Insert: {
+          args?: Json | null
           conversation_id?: string | null
           expires_at?: string
           id?: string
           outcome?: string | null
           requested_at?: string
+          source?: string
           tool: string
           tool_call_id: string
           used_at?: string | null
           user_id: string
         }
         Update: {
+          args?: Json | null
           conversation_id?: string | null
           expires_at?: string
           id?: string
           outcome?: string | null
           requested_at?: string
+          source?: string
           tool?: string
           tool_call_id?: string
           used_at?: string | null
