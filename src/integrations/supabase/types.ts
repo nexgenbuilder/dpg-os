@@ -2762,6 +2762,7 @@ export type Database = {
         Row: {
           alt_text: string | null
           category: string
+          content_sha256: string | null
           created_at: string
           description: string | null
           filename: string
@@ -2781,6 +2782,7 @@ export type Database = {
         Insert: {
           alt_text?: string | null
           category?: string
+          content_sha256?: string | null
           created_at?: string
           description?: string | null
           filename: string
@@ -2800,6 +2802,7 @@ export type Database = {
         Update: {
           alt_text?: string | null
           category?: string
+          content_sha256?: string | null
           created_at?: string
           description?: string | null
           filename?: string

@@ -21,7 +21,7 @@ import { OsButton, OsInput } from "@/components/os/os-form";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, OsSectionTitle, OsTabs, shortDate } from "@/components/os/os-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { findMediaReferences, type MediaReference } from "@/lib/media-references";
-import { uploadLibraryMedia, ALLOWED_MEDIA, type UploadSettings } from "@/lib/media/library-upload";
+import { uploadLibraryMedia, ALLOWED_MEDIA, DuplicateMediaError, type UploadSettings } from "@/lib/media/library-upload";
 import { analyzeMediaAsset } from "@/lib/media/media.functions";
 import {
   UPLOAD_CATEGORIES,
@@ -77,7 +77,13 @@ type Suggestion = {
   error: string | null;
 };
 type PendingFile = { id: string; file: File; description: string };
-type UploadItem = { id: string; name: string; status: "uploading" | "complete" | "failed" | "analyzing"; error?: string };
+type UploadItem = {
+  id: string;
+  name: string;
+  status: "uploading" | "complete" | "failed" | "analyzing" | "duplicate";
+  error?: string;
+  retry?: { file: PendingFile; settings: UploadSettings; ai: boolean };
+};
 
 function useMediaData() {
   return useQuery({
@@ -209,20 +215,23 @@ function MediaStudio() {
     ]);
   };
 
-  const runUploads = async (files: PendingFile[], settings: UploadSettings, ai: boolean) => {
+  const runUploads = async (files: PendingFile[], settings: UploadSettings, ai: boolean, allowDuplicate = false) => {
     setPending([]);
-    setUploads((u) => [...files.map((f) => ({ id: f.id, name: f.file.name, status: "uploading" as const })), ...u]);
+    const ids = new Set(files.map((f) => f.id));
+    setUploads((u) => [...files.map((f) => ({ id: f.id, name: f.file.name, status: "uploading" as const })), ...u.filter((x) => !ids.has(x.id))]);
     const mark = (id: string, patch: Partial<UploadItem>) =>
       setUploads((u) => u.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     const toAnalyze: { rowId: string; mediaId: string }[] = [];
     for (const f of files) {
       try {
-        const res = await uploadLibraryMedia(f.file, f.description, settings, session?.userId);
+        const res = await uploadLibraryMedia(f.file, f.description, settings, session?.userId, { allowDuplicate });
         if (res.linkErrors.length) mark(f.id, { status: "complete", error: `Saved, but ${res.linkErrors.join("; ")}` });
         else mark(f.id, { status: "complete" });
         if (ai && res.kind === "image") toAnalyze.push({ rowId: f.id, mediaId: res.id });
       } catch (e) {
-        mark(f.id, { status: "failed", error: e instanceof Error ? e.message : "Upload failed" });
+        const retry = { file: f, settings, ai };
+        if (e instanceof DuplicateMediaError) mark(f.id, { status: "duplicate", error: `${e.message} Skipped so the library stays clean.`, retry });
+        else mark(f.id, { status: "failed", error: `${e instanceof Error ? e.message : "Upload failed"} (tried 3 times)`, retry });
       }
     }
     refresh();
@@ -381,7 +390,14 @@ function MediaStudio() {
                   label={item.status === "analyzing" ? "AI tagging…" : item.status}
                   tone={item.status === "complete" ? "good" : item.status === "failed" ? "warn" : "muted"}
                 />
-                {item.error ? <p className="col-span-2 text-xs text-destructive">{item.error}</p> : null}
+                {item.error ? <p className={`col-span-2 text-xs ${item.status === "duplicate" ? "text-muted-foreground" : "text-destructive"}`}>{item.error}</p> : null}
+                {item.retry && (item.status === "failed" || item.status === "duplicate") ? (
+                  <div className="col-span-2">
+                    <OsButton variant="ghost" onClick={() => runUploads([item.retry!.file], item.retry!.settings, item.retry!.ai, item.status === "duplicate")}>
+                      {item.status === "duplicate" ? "Upload anyway" : "Try again"}
+                    </OsButton>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
