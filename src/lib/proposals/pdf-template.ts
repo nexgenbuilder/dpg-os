@@ -126,6 +126,8 @@ export type RenderOptions = {
   template?: ProposalTemplate;
   logo?: { bytes: Uint8Array; type: "png" | "jpg" };
   documentId?: string;
+  /** Customer-safe project photos (already filtered by the caller). */
+  photos?: { bytes: Uint8Array; type: "png" | "jpg"; caption?: string }[];
 };
 
 /** Render the customer-safe Proposal model to PDF bytes. Reads nothing except the Proposal. */
@@ -189,6 +191,37 @@ export async function renderProposalPdf(p: Proposal, opts: RenderOptions = {}) {
     `Thank you for the opportunity to present this proposal for ${p.preparedFor}${p.propertyAddress ? ` at ${p.propertyAddress}` : ""}. The following pages describe the scope of work, investment and terms for your project.`,
   );
   w.gap(14);
+
+  const embedded: { img: PDFImage; caption?: string }[] = [];
+  for (const ph of (opts.photos ?? []).slice(0, 6)) {
+    try {
+      const img = ph.type === "png" ? await doc.embedPng(ph.bytes) : await doc.embedJpg(ph.bytes);
+      embedded.push({ img, ...(ph.caption ? { caption: ph.caption } : {}) });
+    } catch {
+      /* skip unreadable photo */
+    }
+  }
+  if (embedded.length) {
+    w.heading("Project imagery");
+    const gap = 14;
+    const cw = (W - 2 * M - gap) / 2;
+    const ch = cw * 0.66;
+    for (let i = 0; i < embedded.length; i += 2) {
+      w.ensure(ch + 30);
+      const top = w.y;
+      for (let j = 0; j < 2 && i + j < embedded.length; j++) {
+        const { img, caption } = embedded[i + j]!;
+        const x = M + j * (cw + gap);
+        const c = Math.min(cw / img.width, ch / img.height);
+        const iw = img.width * c, ih = img.height * c;
+        w.page.drawImage(img, { x: x + (cw - iw) / 2, y: top - ch + (ch - ih) / 2, width: iw, height: ih });
+        if (caption)
+          w.page.drawText(wrap(caption, f.sans, 8, cw)[0] ?? "", { x, y: top - ch - 12, size: 8, font: f.sans, color: MUTED });
+      }
+      w.y = top - ch - 28;
+    }
+    w.gap(8);
+  }
 
   w.heading("Scope of work");
   if (!p.baseScopes.length) w.para("No base scopes are included in this version.", { color: MUTED });
