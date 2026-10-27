@@ -62,6 +62,7 @@ export type Database = {
         Row: {
           args: Json | null
           conversation_id: string | null
+          decided_via: string | null
           expires_at: string
           id: string
           outcome: string | null
@@ -71,10 +72,12 @@ export type Database = {
           tool_call_id: string
           used_at: string | null
           user_id: string
+          voice_phrase: string | null
         }
         Insert: {
           args?: Json | null
           conversation_id?: string | null
+          decided_via?: string | null
           expires_at?: string
           id?: string
           outcome?: string | null
@@ -84,10 +87,12 @@ export type Database = {
           tool_call_id: string
           used_at?: string | null
           user_id: string
+          voice_phrase?: string | null
         }
         Update: {
           args?: Json | null
           conversation_id?: string | null
+          decided_via?: string | null
           expires_at?: string
           id?: string
           outcome?: string | null
@@ -97,6 +102,7 @@ export type Database = {
           tool_call_id?: string
           used_at?: string | null
           user_id?: string
+          voice_phrase?: string | null
         }
         Relationships: []
       }

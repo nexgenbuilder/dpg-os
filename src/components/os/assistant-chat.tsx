@@ -60,9 +60,12 @@ export function AssistantChat({
     // After Approve/Cancel, send the decision so the server can run or skip the action.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // Saved history is refreshed as soon as an answer is stored, so reopening never shows stale data.
-    onFinish: () => {
+    onFinish: ({ message }) => {
       void queryClient.invalidateQueries({ queryKey: ["assistant", "messages", threadId] });
       void queryClient.invalidateQueries({ queryKey: ["assistant", "threads"] });
+      // An approved action changed records: refresh what's on screen (e.g. the estimate beside a bid chat).
+      const acted = message.parts.some((p) => p.type.startsWith("tool-") && (p as { state?: string }).state === "output-available" && /"(changed|created)":true/.test(JSON.stringify((p as { output?: unknown }).output ?? {})));
+      if (acted) void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "assistant" });
     },
   });
   const [input, setInput] = useState("");

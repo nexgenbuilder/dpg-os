@@ -12,7 +12,7 @@
 - Keep role workspace insights read-only over existing records and shared calculation helpers, because dashboards must never create a second source of operational or financial truth.
 - Keep shared media archival non-destructive and reference-aware, because website, journal, and frozen proposal assets may reuse one stored file.
 
-- Live voice runs through `src/lib/live-relay.server.ts` (dispatched in `src/server.ts`, dev via `live-vite-plugin.ts`) and authenticates the caller's session token from `app.start` before opening a paid session; voice tools are read-only because writes need on-screen approval.
+- Live voice runs through `src/lib/live-relay.server.ts` (dispatched in `src/server.ts`, dev via `live-vite-plugin.ts`) and authenticates the caller's session token from `app.start` before opening a paid session; voice write tools only propose approval cards; they run after an on-screen tap or, in opt-in per-call hands-free mode, a clear spoken approval validated server-side (two for pricing-sensitive tools) through the same one-time 15-minute claim, because speech alone must never silently change records.
 - Final proposal PDFs are rendered server-side from the customer-safe Proposal model and stored append-only in private storage, because sent documents must stay immutable and never leak internal costs.
 - Bid Studio progress is derived read-only from the selected version's saved status, scopes and cost lines; it must never approve a version or substitute for financial validation.
 - Saved bid sessions link each person's existing assistant conversation to one estimate version through an atomic invoker RPC; metadata is team-readable but transcript ownership and existing estimate permissions stay unchanged.
