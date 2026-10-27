@@ -81,7 +81,7 @@ export async function renderInternalEstimatePdf(d: InternalPdfInput) {
       text(money(lr.line.unitCost), cols[3]!, 8);
       text(money(lr.totalAmount) + (lr.line.responsibility !== "DPG" ? ` (${lr.line.responsibility})` : ""), cols[4]!, 8);
       text(b?.basis ?? "UNKNOWN", cols[5]!, 8, b?.basis ? sans : bold);
-      text((b?.source ?? "").slice(0, 26), cols[6]!, 7, sans, MUTED);
+      text((b?.source ?? "").slice(0, 16), cols[6]!, 7, sans, MUTED);
       rule(); y -= 12;
     }
     y -= 10;
