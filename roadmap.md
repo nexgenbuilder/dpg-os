@@ -85,3 +85,12 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Media categories, tags, project links (archive already non-destructive); [x] private project photos + albums (project Photos tab)
 - [ ] Event outbox + signed n8n delivery/callbacks + templates (blocked live: no n8n instance yet)
 - [x] Automation Center (library, on/off, n8n address, voice switch); [ ] event delivery to n8n — waits on n8n account
+
+# DPG CRM 2.0 Roadmap
+
+- [x] Scope locked (Bid Studio → Media Hub → Vendor Cost Intelligence → SOPs; Voice + Communications ongoing)
+- [x] Phase 1 spec and tickets: [Bid Studio spec](docs/crm-2.0/phase-1-bid-studio-spec.md)
+- [ ] Phase 1 build (BS-1…BS-8), then review with a real DPG job
+- [ ] Phase 2 Intelligent Media Hub
+- [ ] Phase 3 Vendor Cost Intelligence (needs a sample price list + PDF quote)
+- [ ] Phase 4 SOPs (needs DPG procedure documents)
