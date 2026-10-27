@@ -92,5 +92,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Phase 1 spec and tickets: [Bid Studio spec](docs/crm-2.0/phase-1-bid-studio-spec.md)
 - [ ] Phase 1 build (BS-1…BS-8), then review with a real DPG job
 - [ ] Phase 2 Intelligent Media Hub
-- [ ] Phase 3 Vendor Cost Intelligence (needs a sample price list + PDF quote)
-- [ ] Phase 4 SOPs (needs DPG procedure documents)
+- [x] Phase 3 demo vendor price lists seeded (3 DEMO vendors, history + expired quotes)
+- [ ] Phase 3 Vendor Cost Intelligence imports (ready for real vendor files)
+- [ ] Voice + Communications slice in every phase
+- [ ] Phase 4 SOPs — postponed
