@@ -957,6 +957,221 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         };
       },
     }),
+
+    find_or_check_customer: tool({
+      description:
+        "Before creating a customer, check for an existing contact or lead with the same name, email or phone. Returns matches; offer an existing match before creating a duplicate.",
+      inputSchema: z.object({ name: z.string(), email: z.string(), phone: z.string() }).strict(),
+      execute: async ({ name, email, phone }) => {
+        const matches = await customerMatches(ctx, name, email, phone);
+        return { matches, hasMatch: matches.length > 0 };
+      },
+    }),
+
+    create_customer: tool({
+      description:
+        "Create a new customer contact (first and last name required; email, phone, city, property address optional). Check find_or_check_customer first. Always shown for approval. Also creates a lead so the customer appears in the sales pipeline unless create_lead is false.",
+      inputSchema: z
+        .object({
+          first_name: z.string(),
+          last_name: z.string(),
+          email: z.string(),
+          phone: z.string(),
+          city: z.string(),
+          property_address: z.string(),
+          source: z.string(),
+          project_types: z.array(z.string()),
+          notes: z.string(),
+          create_lead: z.boolean(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "create_customer");
+        if (denied) return { created: false, message: denied };
+        const first = short(args.first_name, 80);
+        const last = short(args.last_name, 80);
+        if (!first || !last) return { created: false, message: "A customer needs a first and last name." };
+        const dupes = await customerMatches(ctx, `${first} ${last}`, args.email, args.phone);
+        const exact = dupes.find((d) => d.exact);
+        if (exact) return { created: false, existing: exact, message: `A matching ${exact.kind} already exists: ${exact.label}. Use it instead of creating a duplicate.` };
+        const { data: contact, error } = await ctx.supabase
+          .from("contacts")
+          .insert({
+            first_name: first,
+            last_name: last,
+            email: cleanEmail(args.email),
+            phone: short(args.phone, 40) || null,
+            city: short(args.city, 80) || null,
+            notes: short(args.notes, 1000) || null,
+            contact_type: "CUSTOMER",
+            owner_id: ctx.userId,
+          })
+          .select("id")
+          .single();
+        if (error) return { created: false, message: `The customer could not be saved: ${short(error.message, 160)}` };
+        let leadId: string | null = null;
+        if (args.create_lead !== false) {
+          const { data: lead } = await ctx.supabase
+            .from("leads")
+            .insert({
+              lead_code: newCode("LD"),
+              first_name: first,
+              last_name: last,
+              email: cleanEmail(args.email),
+              phone: short(args.phone, 40) || null,
+              city: short(args.city, 80) || null,
+              property_address: short(args.property_address, 200) || null,
+              source: short(args.source, 60) || "Ask DPG",
+              project_types: projectTypes(args.project_types) as never,
+              notes: short(args.notes, 1000) || null,
+              assigned_to: ctx.userId,
+            } as never)
+            .select("id")
+            .single();
+          leadId = (lead as { id?: string } | null)?.id ?? null;
+        }
+        await logAction(ctx, "create_customer", { contact_id: contact.id, lead_id: leadId }, `Customer ${contact.id} created`);
+        return {
+          created: true,
+          contactId: contact.id,
+          leadId,
+          path: leadId ? `/os/leads/${leadId}` : "/os/contacts",
+          next: "To start a proposal, create an opportunity for this customer, then start a bid.",
+        };
+      },
+    }),
+
+    create_opportunity: tool({
+      description:
+        "Create a sales opportunity for an existing contact (and optional lead). Use ids from create_customer or customer_history. Always shown for approval. After it is created, offer start_bid to begin the proposal.",
+      inputSchema: z
+        .object({
+          name: z.string(),
+          contact_id: z.string(),
+          lead_id: z.string(),
+          property_address: z.string(),
+          city: z.string(),
+          project_types: z.array(z.string()),
+          description: z.string(),
+          estimated_value: z.number(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "create_opportunity");
+        if (denied) return { created: false, message: denied };
+        const name = short(args.name, 160);
+        if (!name) return { created: false, message: "An opportunity needs a name." };
+        const contactId = UUID.test(args.contact_id) ? args.contact_id : null;
+        const leadId = UUID.test(args.lead_id) ? args.lead_id : null;
+        if (!contactId && !leadId) return { created: false, message: "Choose which customer this opportunity is for." };
+        const { data, error } = await ctx.supabase
+          .from("opportunities")
+          .insert({
+            opportunity_code: newCode("OPP"),
+            name,
+            contact_id: contactId,
+            lead_id: leadId,
+            property_address: short(args.property_address, 200) || null,
+            city: short(args.city, 80) || null,
+            project_types: projectTypes(args.project_types) as never,
+            description: short(args.description, 2000) || null,
+            estimated_value: Number.isFinite(args.estimated_value) && args.estimated_value > 0 ? args.estimated_value : 0,
+            assigned_to: ctx.userId,
+          } as never)
+          .select("id")
+          .single();
+        if (error) return { created: false, message: `The opportunity could not be saved: ${short(error.message, 160)}` };
+        const id = (data as { id: string }).id;
+        if (leadId) await ctx.supabase.from("leads").update({ status: "QUALIFIED" } as never).eq("id", leadId).in("status", ["NEW", "CONTACTED", "QUALIFYING"]);
+        await logAction(ctx, "create_opportunity", { opportunity_id: id, contact_id: contactId, lead_id: leadId }, `Opportunity ${id} created`);
+        return { created: true, opportunityId: id, path: `/os/opportunities/${id}`, next: "Offer to start a bid for it." };
+      },
+    }),
+
+    start_bid: tool({
+      description:
+        "Start (or reopen) a Draft bid for an opportunity or project: creates the estimate and a saved bid conversation. Always shown for approval. The bid is developed in Proposal Studio and becomes a proposal only when a person approves it there.",
+      inputSchema: z.object({ opportunity_id: z.string(), project_id: z.string(), name: z.string() }).strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "start_bid");
+        if (denied) return { created: false, message: denied };
+        const opp = UUID.test(args.opportunity_id) ? args.opportunity_id : null;
+        const proj = UUID.test(args.project_id) ? args.project_id : null;
+        if (!opp && !proj) return { created: false, message: "Choose the opportunity or project this bid is for." };
+        const { data, error } = await ctx.supabase.rpc("start_bid_session" as never, {
+          _version_id: null,
+          _opportunity_id: opp,
+          _project_id: proj,
+          _name: short(args.name, 160) || null,
+        } as never);
+        if (error) return { created: false, message: `The bid could not be started: ${short(error.message, 160)}` };
+        const row = (Array.isArray(data) ? data[0] : data) as { estimate_id: string; version_id: string; session_id: string } | null;
+        if (!row) return { created: false, message: "The bid could not be started." };
+        await logAction(ctx, "start_bid", { ...row }, `Bid ${row.version_id} started`);
+        return {
+          created: true,
+          estimateId: row.estimate_id,
+          versionId: row.version_id,
+          path: `/os/estimating/${row.estimate_id}?version=${row.version_id}&bid=${row.session_id}`,
+          next: "Add scopes with change_draft_scope (action add) using this version id.",
+        };
+      },
+    }),
+
+    log_communication: tool({
+      description: "Record a note about a call, meeting, text or email on a lead, opportunity or project timeline. Always shown for approval. Never sends anything.",
+      inputSchema: z
+        .object({ related_type: z.string(), related_id: z.string(), kind: z.string(), summary: z.string() })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "log_communication");
+        if (denied) return { created: false, message: denied };
+        const type = String(args.related_type).toLowerCase();
+        if (!["lead", "opportunity", "project"].includes(type) || !UUID.test(args.related_id))
+          return { created: false, message: "Choose the lead, opportunity or project for this note." };
+        const summary = short(args.summary, 2000);
+        if (!summary) return { created: false, message: "The note is empty." };
+        const { error } = await ctx.supabase.from("activities").insert({
+          activity_type: short(args.kind, 30).toUpperCase() || "NOTE",
+          related_type: type,
+          related_id: args.related_id,
+          description: summary,
+          created_by: ctx.userId,
+        } as never);
+        if (error) return { created: false, message: `The note could not be saved: ${short(error.message, 160)}` };
+        await logAction(ctx, "log_communication", args, `Note on ${type} ${args.related_id}`);
+        return { created: true };
+      },
+    }),
+
+    update_record_status: tool({
+      description:
+        "Change a lead status (NEW, CONTACTED, QUALIFYING, QUALIFIED, UNQUALIFIED, LOST), an opportunity stage (QUALIFIED, SITE_VISIT, DESIGN_SCOPE, ESTIMATE, PROPOSAL, NEGOTIATION, LOST) or a task status (OPEN, IN_PROGRESS, COMPLETED, CANCELLED). Marking an opportunity WON happens only when a proposal is accepted. Always shown for approval.",
+      inputSchema: z.object({ record_type: z.string(), record_id: z.string(), status: z.string() }).strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "update_record_status");
+        if (denied) return { changed: false, message: denied };
+        const type = String(args.record_type).toLowerCase();
+        const status = String(args.status).toUpperCase();
+        const allowed = STATUS_RULES[type];
+        if (!allowed || !UUID.test(args.record_id)) return { changed: false, message: "Choose a lead, opportunity or task." };
+        if (!allowed.values.includes(status)) return { changed: false, message: `${status} is not allowed here.` };
+        const { data, error } = await ctx.supabase
+          .from(allowed.table as "leads")
+          .update({ [allowed.column]: status } as never)
+          .eq("id", args.record_id)
+          .select("id");
+        if (error) return { changed: false, message: short(error.message, 160) };
+        if (!data?.length) return { changed: false, message: "That record was not found or you cannot change it." };
+        await logAction(ctx, "update_record_status", args, `${type} ${args.record_id} → ${status}`);
+        return { changed: true, status };
+      },
+    }),
   };
 }
 
