@@ -24,6 +24,7 @@ beforeAll(async () => {
     GRANT USAGE ON SCHEMA public,auth TO authenticated;
     GRANT SELECT ON profiles,opportunities,projects TO authenticated;
     GRANT SELECT,INSERT ON estimates,estimate_versions,assistant_conversations TO authenticated;
+    GRANT UPDATE ON estimate_versions TO authenticated;
     ALTER TABLE assistant_conversations ENABLE ROW LEVEL SECURITY;
     CREATE POLICY own_read ON assistant_conversations FOR SELECT TO authenticated USING(owner_id=auth.uid());
     CREATE POLICY own_insert ON assistant_conversations FOR INSERT TO authenticated WITH CHECK(owner_id=auth.uid());
@@ -84,5 +85,28 @@ describe("saved bid sessions database rules", () => {
     expect((await db.query("SELECT status FROM bid_sessions")).rows).toEqual([{status:"CLOSED"}]);
     expect((await db.query("SELECT id FROM assistant_conversations")).rows).toHaveLength(1);
     expect((await db.query("SELECT status FROM estimate_versions")).rows).toEqual([{status:"DRAFT"}]);
+  });
+  it("reuses the same Draft and conversation when started again from an opportunity", async () => {
+    await db.exec("RESET ROLE");
+    const inserted = await db.query<{id:string}>("INSERT INTO opportunities(name) VALUES ('Los Altos opportunity') RETURNING id");
+    const opportunity = inserted.rows[0]?.id;
+    if (!opportunity) throw new Error("Missing opportunity fixture");
+    await db.exec("SET ROLE authenticated");
+    const first = await db.query("SELECT * FROM start_bid_session(_opportunity_id:=$1)", [opportunity]);
+    const second = await db.query("SELECT * FROM start_bid_session(_opportunity_id:=$1)", [opportunity]);
+    expect(second.rows).toEqual(first.rows);
+    expect((await db.query("SELECT id FROM estimates")).rows).toHaveLength(1);
+    expect((await db.query("SELECT opportunity_id FROM bid_sessions")).rows).toEqual([{opportunity_id:opportunity}]);
+  });
+  it("reuses a saved project bid even when the project has no opportunity", async () => {
+    await db.exec("RESET ROLE");
+    const inserted = await db.query<{id:string}>("INSERT INTO projects(name) VALUES ('Los Altos project') RETURNING id");
+    const project = inserted.rows[0]?.id;
+    if (!project) throw new Error("Missing project fixture");
+    await db.exec("SET ROLE authenticated");
+    const first = await db.query("SELECT * FROM start_bid_session(_project_id:=$1)", [project]);
+    const second = await db.query("SELECT * FROM start_bid_session(_project_id:=$1)", [project]);
+    expect(second.rows).toEqual(first.rows);
+    expect((await db.query("SELECT project_id FROM bid_sessions")).rows).toEqual([{project_id:project}]);
   });
 });
