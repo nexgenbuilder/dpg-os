@@ -95,7 +95,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] BS-8c Proposal Studio progress stepper — saved-record Discovery → Scope → Pricing → Review → Proposal tracker on bid and proposal pages; verified Los Altos navigation/reload at desktop and mobile, with no record or financial-rule changes.
 - [ ] Phase 1 build BS-1…BS-7, then review with a real DPG job
 - [x] BS-1 saved bid sessions — atomic draft/conversation linking; entry points on estimate, opportunity, project and Studio; real chat/reload/pause/resume verified as Dave on desktop/mobile; transcript ownership and lock boundaries covered by tests. Clearly labeled DEMO verification bid retained.
-- [ ] Phase 2 Intelligent Media Hub
+- [ ] Phase 2 Intelligent Media Hub — core done (visibility, guided upload, AI tagging, bulk, search, proposal media, Ask DPG media tools); next: proposal images in PDF, video poster AI
 - [x] Phase 3 demo vendor price lists seeded (3 DEMO vendors, history + expired quotes)
 - [ ] Phase 3 Vendor Cost Intelligence imports (ready for real vendor files)
 - [ ] Voice + Communications slice in every phase
