@@ -3,7 +3,7 @@ import { stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
 import process from "node:process";
 
 import { readAssistantContext, loadConversation, type AssistantContext } from "./assistant/context.server";
-import { buildBusinessTools } from "./assistant/tools.server";
+import { buildBusinessTools, buildVoiceProposalTools, WRITE_TOOLS } from "./assistant/tools.server";
 import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./assistant/prompt.server";
 import {
   ASSISTANT_CHAT_MODEL,
@@ -134,7 +134,7 @@ Backend tools: Read the company's real records the caller is allowed to see: pip
 Delegate to the backend when: The user asks anything about the business, a record, a number, a name, a date or a status, or corrects a question already being worked on.
 Do not delegate to the backend when: Greeting, clarifying, or repeating a still-current answer.
 Never state a business fact, number or name unless the backend returned it. Wait for the backend result before answering.
-You cannot save, send or change anything during a voice call. If asked to create a task or change a record, say they can ask in the typed chat where it shows an Approve button.`;
+You cannot save anything by voice alone. If asked to create a task, change a draft estimate or make a proposal PDF, delegate to the backend; it puts an approval card on screen. Say it is waiting for them to tap Approve.`;
 
 type PlanResult = Record<string, unknown>;
 
@@ -290,14 +290,17 @@ export function bindLiveConnection(
   function backendFor() {
     const all = caller ? buildBusinessTools(caller) : {};
     // Voice is read-only: anything that saves needs an on-screen approval.
-    const tools = Object.fromEntries(Object.entries(all).filter(([name]) => !["create_task", "generate_proposal_pdf", "change_draft_scope"].includes(name))) as ToolSet;
+    const readOnly = Object.fromEntries(Object.entries(all).filter(([name]) => !(WRITE_TOOLS as readonly string[]).includes(name))) as ToolSet;
+    // Write tools only propose: an approval card appears on screen, nothing runs from speech.
+    const proposals = caller ? buildVoiceProposalTools(caller, conversationId, (action) => emit({ type: "app.action.proposed", action })) : {};
+    const tools = { ...readOnly, ...proposals } as ToolSet;
     const system = `${ASSISTANT_SYSTEM_PROMPT}
 
 SPOKEN MODE
 - Your answer is read aloud by a voice assistant. Plain sentences only, no tables, no markdown, at most 120 words.
 - Round money to the nearest dollar and say it naturally.
 - Transcripts may be incomplete or corrected; use the latest correction. Do not repeat completed tool calls.
-- You cannot create or change records in voice mode.
+- To create a task, change a draft estimate or make a proposal PDF, call the tool: it only shows an approval card on screen. Tell them to tap Approve; never say it is done.
 
 ${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null })}
 Today is ${new Date().toISOString().slice(0, 10)}.`;
