@@ -1,5 +1,6 @@
 import { ProjectPhotos } from "@/components/os/project-photos";
 import { StartBidButton } from "@/components/os/start-bid-button";
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { ProjectTimeline } from "@/components/os/project-timeline";
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
@@ -206,6 +207,7 @@ function ProjectDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="projects" id={p.id} />
             <StartBidButton input={{ projectId: p.id }} />
+            <TeamChatButton type="project" id={p.id} label={`${p.name} (${p.project_code})`} />
             <ProjectStatusButton project={p} />
             <OsPill label={labelize(p.status)} tone={statusTone(p.status)} />
           </div>

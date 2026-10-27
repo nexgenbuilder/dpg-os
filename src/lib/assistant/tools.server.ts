@@ -644,6 +644,57 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    search_team_messages: tool({
+      description:
+        "Search internal team chat (direct messages, groups and project threads) the user can see. Use for 'what did the team decide about…' or 'who said…' questions. Set decisions_only for decisions. Read-only; cite each result with its link. Team decisions are not customer approvals.",
+      inputSchema: z
+        .object({
+          query: z.string().describe("Words to look for"),
+          decisions_only: z.boolean().optional(),
+          since_days: z.number().optional(),
+        })
+        .strict(),
+      execute: async ({ query, decisions_only, since_days }) => {
+        const q = short(query, 80).replace(/[%,()]/g, " ").trim();
+        if (!q) return { ok: false, message: "What should I look for?" };
+        const days = Math.min(Math.max(Math.floor(since_days ?? 180), 1), 730);
+        let req = ctx.supabase
+          .from("team_messages")
+          .select("id, thread_id, body, author_id, is_decision, created_at")
+          .is("deleted_at", null)
+          .gte("created_at", new Date(Date.now() - days * DAY).toISOString())
+          .order("created_at", { ascending: false })
+          .limit(20);
+        const words = q.split(/\s+/).filter((w) => w.length > 2).slice(0, 5);
+        req = words.length ? req.or(words.map((w) => `body.ilike.%${w}%`).join(",")) : req.ilike("body", `%${q}%`);
+        if (decisions_only) req = req.eq("is_decision", true);
+        const { data, error } = await req;
+        if (error) return { ok: false, message: error.message };
+        const msgs = data ?? [];
+        const threadIds = [...new Set(msgs.map((m) => m.thread_id))];
+        const authorIds = [...new Set(msgs.map((m) => m.author_id))];
+        const [{ data: threads }, { data: people }] = await Promise.all([
+          threadIds.length ? ctx.supabase.from("team_threads").select("id, kind, title, related_label").in("id", threadIds) : Promise.resolve({ data: [] as { id: string; kind: string; title: string | null; related_label: string | null }[] }),
+          authorIds.length ? ctx.supabase.from("profiles").select("id, full_name").in("id", authorIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+        ]);
+        const tName = new Map((threads ?? []).map((t) => [t.id, t.related_label ?? t.title ?? (t.kind === "DM" ? "Direct message" : "Group")]));
+        const pName = new Map((people ?? []).map((p) => [p.id, p.full_name]));
+        return {
+          ok: true,
+          count: msgs.length,
+          results: msgs.map((m) => ({
+            at: m.created_at,
+            by: pName.get(m.author_id) ?? null,
+            conversation: tName.get(m.thread_id) ?? null,
+            text: short(m.body, 300),
+            decision: m.is_decision,
+            link: `/os/messages?thread=${m.thread_id}`,
+          })),
+          note: "Only conversations you can see. Team decisions are internal, not customer approvals. Nothing was changed.",
+        };
+      },
+    }),
+
     project_history: tool({
       description:
         "What has happened on one project since a date — communications, tasks, estimate versions, proposal milestones, media, change orders, materials, Ask DPG actions and audit events, from the shared project timeline. Use for 'catch me up', 'what changed' and 'what happened this week' questions about a project. Read-only.",
@@ -1553,6 +1604,7 @@ export const TOOL_LABELS: Record<string, string> = {
   material_needs: "Material needs",
   customer_history: "Customer history",
   project_history: "Project history",
+  search_team_messages: "Search team messages",
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",

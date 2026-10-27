@@ -21,3 +21,5 @@
 - AI scope changes record before/after, reason and basis in ai_actions payload, which drives the bid page's change markers, because AI edits must stay visible and traceable without a second history store.
 - The unified project timeline is a read-only adapter (`src/lib/events`) that projects existing records (communications, tasks, audit, AI actions, estimates, proposals, media, change orders, materials, milestones) into one event shape; never write timeline rows or duplicate history into a second store, because permissions and truth stay on the underlying tables.
 - The internal estimate PDF is generated on demand from the shared engine for estimating writers only and never stored or attached to proposals, because internal costs must stay out of customer documents.
+
+- Internal team chat (`team_*` tables, `/os/messages`) is separate from customer `communications`; record threads are created once via `get_record_thread`, and a 'decision' is a flagged message surfaced read-only on the timeline, never a customer or contractual approval, because approvals must go through the proposal and change-order workflows.

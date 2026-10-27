@@ -1,6 +1,7 @@
 import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { StartBidButton } from "@/components/os/start-bid-button";
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -187,6 +188,7 @@ function OpportunityDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="opportunities" id={o.id} />
             <StartBidButton input={{ opportunityId: o.id }} />
+            <TeamChatButton type="opportunity" id={o.id} label={`${o.name} (${o.opportunity_code})`} />
             <select
               value={o.stage}
               onChange={(e) => setStage.mutate(e.target.value)}
