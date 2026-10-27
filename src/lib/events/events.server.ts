@@ -258,7 +258,7 @@ export async function loadProjectEvents(
 
   // Communications, activities, tasks
   for (const c of (await comms).data ?? []) {
-    const r = c as { id: string; occurred_at: string; comm_type: string; subject: string | null; body: string | null; actor_id: string | null; related_id: string | null; related_type: string | null };
+    const r = c as { id: string; occurred_at: string; comm_type: string; subject: string | null; body: string | null; actor_id: string | null; related_id: string | null; related_type: string | null; related_label: string | null };
     push({
       key: `communication:${r.id}:logged`, at: r.occurred_at, module: "communication", type: "communication.logged",
       title: r.subject ?? labelize(r.comm_type),

@@ -660,7 +660,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           const q = short(project_name, 60).replace(/[%,()]/g, " ");
           const { data } = await ctx.supabase.from("projects").select("id, name, project_code").ilike("name", `%${q}%`).limit(5);
           const matches = (data ?? []) as { id: string; name: string; project_code: string }[];
-          if (matches.length === 1) projectId = matches[0].id;
+          if (matches.length === 1) projectId = matches[0]?.id ?? null;
           else if (matches.length > 1)
             return { ok: false, message: `Several projects match "${short(project_name, 40)}": ${matches.map((m) => `${m.name} (${m.project_code})`).join(", ")}. Ask which one.` };
         }

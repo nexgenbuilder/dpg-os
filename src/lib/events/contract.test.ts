@@ -29,7 +29,7 @@ describe("mergeEvents", () => {
       ev({ id: "task:2:completed", at: "2026-01-03T00:00:00Z" }),
     ]);
     expect(merged.map((e) => e.id)).toEqual(["task:1:created", "task:2:completed"]);
-    expect(merged[0].title).toBe("first");
+    expect(merged[0]?.title).toBe("first");
   });
 });
 
