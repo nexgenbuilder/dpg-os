@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useOsSession } from "@/lib/os-session";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
 import { OsButton } from "@/components/os/os-form";
@@ -306,7 +307,7 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["team-thread", threadId] });
   const update = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Record<string, unknown> }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: Database["public"]["Tables"]["team_messages"]["Update"] }) => {
       const { error } = await supabase.from("team_messages").update(patch).eq("id", id);
       if (error) throw error;
     },
@@ -465,7 +466,7 @@ function ThreadView({ threadId, me, people, names }: { threadId: string; me: str
         thread={thread}
         onClose={() => setDecisionFor(null)}
         onSave={(ref) => {
-          if (decisionFor) update.mutate({ id: decisionFor.id, patch: { is_decision: true, decision_ref: ref } });
+          if (decisionFor) update.mutate({ id: decisionFor.id, patch: { is_decision: true, decision_ref: ref } as Database["public"]["Tables"]["team_messages"]["Update"] });
           setDecisionFor(null);
         }}
       />
@@ -498,7 +499,7 @@ function Attachments({ items }: { items: Attachment[] }) {
         return a.type.startsWith("image/") && url ? (
           <a key={a.path} href={url} target="_blank" rel="noreferrer"><img src={url} alt={a.name} className="h-28 w-28 rounded-lg border border-[var(--os-border)] object-cover" /></a>
         ) : (
-          <a key={a.path} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[var(--os-border)] px-2 py-1 text-xs text-foreground"><Paperclip className="size-3" />{a.name}</a>
+          <a key={a.path} href={url ?? undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[var(--os-border)] px-2 py-1 text-xs text-foreground"><Paperclip className="size-3" />{a.name}</a>
         );
       })}
     </div>
