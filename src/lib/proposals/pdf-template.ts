@@ -212,11 +212,7 @@ export async function renderProposalPdf(p: Proposal, opts: RenderOptions = {}) {
       for (let j = 0; j < 2 && i + j < embedded.length; j++) {
         const { img, caption } = embedded[i + j]!;
         const x = M + j * (cw + gap);
-        const s = Math.max(cw / img.width, ch / img.height);
-        const dw = img.width * s, dh = img.height * s;
-        // Fit by contain to stay within the cell (pdf-lib has no clipping helper here).
         const c = Math.min(cw / img.width, ch / img.height);
-        void dw; void dh;
         const iw = img.width * c, ih = img.height * c;
         w.page.drawImage(img, { x: x + (cw - iw) / 2, y: top - ch + (ch - ih) / 2, width: iw, height: ih });
         if (caption)

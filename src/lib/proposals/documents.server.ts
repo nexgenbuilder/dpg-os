@@ -6,6 +6,7 @@ import { buildProposal } from "@/lib/estimating/proposal";
 import { buildProposalMeta } from "@/lib/estimating/proposal-meta";
 import logoAsset from "@/assets/dpg-logo.png.asset.json";
 
+import { isCustomerSafe } from "@/lib/media/media-rules";
 import { renderProposalPdf, type ProposalTemplate } from "./pdf-template";
 
 type Client = SupabaseClient<Database>;
@@ -77,6 +78,32 @@ async function fetchLogo(url: string | undefined, origin: string | undefined) {
   return undefined;
 }
 
+/** Photos attached to this version that are Client-shareable or Website, never Internal or archived. */
+async function loadProposalPhotos(supabase: Client, versionId: string) {
+  const { data } = await supabase
+    .from("media_proposal_links")
+    .select("created_at, media:media_id(storage_path, storage_bucket, visibility, is_archived, media_kind, description, alt_text)")
+    .eq("estimate_version_id", versionId)
+    .order("created_at");
+  const out: { bytes: Uint8Array; type: "png" | "jpg"; caption?: string }[] = [];
+  for (const row of data ?? []) {
+    const m = row.media as unknown as {
+      storage_path: string | null; storage_bucket: string; visibility: string; is_archived: boolean;
+      media_kind: string; description: string | null; alt_text: string | null;
+    } | null;
+    if (!m || !m.storage_path || m.media_kind !== "image" || !isCustomerSafe(m.visibility, m.is_archived)) continue;
+    if (out.length >= 6) break;
+    const dl = await supabase.storage.from(m.storage_bucket).download(m.storage_path);
+    if (dl.error || !dl.data || dl.data.size > 8_000_000) continue;
+    const buf = new Uint8Array(await dl.data.arrayBuffer());
+    const type = buf[0] === 0x89 && buf[1] === 0x50 ? "png" : buf[0] === 0xff && buf[1] === 0xd8 ? "jpg" : null;
+    if (!type) continue;
+    const caption = m.alt_text || m.description;
+    out.push({ bytes: buf, type, ...(caption ? { caption: caption.slice(0, 120) } : {}) });
+  }
+  return out;
+}
+
 async function sha256(bytes: Uint8Array) {
   const hash = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -94,8 +121,9 @@ export async function generateProposalDocument(
     throw new Error("Only approved, sent or accepted versions can produce a final PDF. Approve this version first.");
   // Cover uses the white logo; the frozen branding logo (black) is only used if no white logo is available.
   const logo = await fetchLogo(logoAsset.url, origin);
+  const photos = await loadProposalPhotos(supabase, versionId);
   const documentId = crypto.randomUUID();
-  const { bytes, pageCount } = await renderProposalPdf(proposal, { template, documentId, ...(logo ? { logo } : {}) });
+  const { bytes, pageCount } = await renderProposalPdf(proposal, { template, documentId, photos, ...(logo ? { logo } : {}) });
   const checksum = await sha256(bytes);
   const path = `${version.estimate_id}/${versionId}/${documentId}.pdf`;
   const up = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: false });
