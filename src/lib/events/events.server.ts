@@ -445,6 +445,35 @@ export async function loadProjectEvents(
     });
   }
 
+  // Team decisions: flagged messages in this record's team threads (read-only; RLS on team tables applies).
+  const threadRecordIds = [projectId, ...oppIds, ...estimateIds].filter((x): x is string => Boolean(x));
+  if (threadRecordIds.length) {
+    const { data: threads } = await db
+      .from("team_threads")
+      .select("id, related_label")
+      .eq("kind", "RECORD")
+      .in("related_id", threadRecordIds);
+    const threadIds = (threads ?? []).map((t) => t.id);
+    if (threadIds.length) {
+      const { data: decisions } = await db
+        .from("team_messages")
+        .select("id, thread_id, body, author_id, decided_by, created_at")
+        .in("thread_id", threadIds)
+        .eq("is_decision", true)
+        .is("deleted_at", null)
+        .limit(100);
+      for (const m of decisions ?? []) {
+        push({
+          key: `team_message:${m.id}`, at: m.created_at, module: "team", type: "team.decision",
+          title: `Team decision — ${clip(m.body, 90)}`,
+          summary: "Team decision, not a customer approval",
+          actorId: m.decided_by ?? m.author_id,
+          ref: { type: "team_thread", id: m.thread_id, label: "Team chat" },
+        });
+      }
+    }
+  }
+
   const events = sortEvents(
     mergeEvents(
       drafts.map((d) => ({

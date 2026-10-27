@@ -76,6 +76,8 @@ export function eventHref(ref: EventRef | null): string | null {
       return "/os/media";
     case "communication":
       return "/os/communications";
+    case "team_thread":
+      return `/os/messages?thread=${ref.id}`;
     case "task":
       return "/os/tasks";
     default:
