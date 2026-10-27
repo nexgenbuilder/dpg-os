@@ -31,7 +31,7 @@ describe("Ask DPG approvals", () => {
   });
 });
 
-import { latestMessageVersions } from "./conversations";
+import { latestMessageVersions } from "./message-versions";
 describe("saved message versions", () => {
   it("keeps the first position and the latest content per message id", () => {
     const m = (id: string, text: string) => ({ id, role: "assistant", parts: [{ type: "text", text }] }) as never;
