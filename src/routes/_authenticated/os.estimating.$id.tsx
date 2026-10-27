@@ -1874,6 +1874,7 @@ function BidWorkspace() {
           ) : null}
         </OsDialog>
       ) : null}
+      </div>
     </div>
   );
 }
