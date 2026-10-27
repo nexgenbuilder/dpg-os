@@ -109,3 +109,40 @@ export function customerCreationOutcome(contactId: string, leadRequested: boolea
     message: `The customer was saved, but the lead could not be created${leadError ? `: ${leadError}` : ""}. Offer to create just the lead for this customer; do not create the customer again.`,
   };
 }
+
+type RateRow = { id: string; material_id: string; vendor_id: string; unit_code: string; cost_per_unit: number | string; expiration_date: string | null; is_current: boolean };
+
+/**
+ * Cost line from an AI proposal. Price is the saved vendor rate or 0 (unpriced);
+ * an expired or superseded rate can never be marked VERIFIED.
+ */
+export function costLineRow(
+  args: { line_type: string; description: string; quantity: number; unit_code: string; basis: string; basis_source: string },
+  rate: RateRow | null,
+  today: string,
+) {
+  const description = args.description.trim().slice(0, 200);
+  if (!description) return { error: "A cost line needs a description." };
+  if (!(args.quantity >= 0)) return { error: "Quantity must be zero or more." };
+  if (rate && args.line_type !== "MATERIAL") return { error: "Vendor rates only apply to material lines." };
+  const stale = Boolean(rate && (!rate.is_current || (rate.expiration_date && rate.expiration_date < today)));
+  let basis = args.basis;
+  let source = args.basis_source.trim().slice(0, 500) || null;
+  if (rate && !source) source = `Vendor rate ${rate.id}`;
+  if (basis === "VERIFIED" && (!source || stale || (args.line_type === "MATERIAL" && !rate))) basis = "ESTIMATED";
+  return {
+    row: {
+      line_type: args.line_type,
+      description,
+      quantity: args.quantity,
+      unit_code: (rate?.unit_code || args.unit_code || "UNIT").slice(0, 12),
+      unit_cost: rate ? Number(rate.cost_per_unit) : 0,
+      material_id: rate?.material_id ?? null,
+      vendor_id: rate?.vendor_id ?? null,
+      rate_snapshot: rate ? { vendor_rate_id: rate.id, cost_per_unit: Number(rate.cost_per_unit), expired: stale } : {},
+      basis,
+      basis_source_ref: source,
+    },
+    stale,
+  };
+}
