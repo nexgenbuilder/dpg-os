@@ -11,10 +11,13 @@ import { useOsSession } from "@/lib/os-session";
 import { useCanWrite } from "@/lib/os-permissions";
 import { supabase } from "@/integrations/supabase/client";
 
-export function BidSessionPanel({ versionId, versionNumber, name, locked, initiallyOpen, onDockChange }: {
+export function BidSessionPanel({ versionId, versionNumber, name, locked, initiallyOpen, onDockChange, mobileView = "estimate", onMobileView }: {
   versionId: string; versionNumber: number; name: string; locked: boolean; initiallyOpen: boolean;
   /** Called when the conversation opens/closes so the page can make room beside it on wide screens. */
   onDockChange?: (docked: boolean) => void;
+  /** Phones/tablets: which half of the workspace is showing. */
+  mobileView?: "estimate" | "chat";
+  onMobileView?: (view: "estimate" | "chat") => void;
 }) {
   const sessions = useQuery(bidSessionsQueryOptions(versionId));
   const { data: user } = useOsSession();
@@ -24,6 +27,7 @@ export function BidSessionPanel({ versionId, versionNumber, name, locked, initia
   const client = useQueryClient();
   const docked = Boolean(own && open);
   useEffect(() => { onDockChange?.(docked); }, [docked, onDockChange]);
+  useEffect(() => { if (mobileView === "chat") setOpen(true); }, [mobileView]);
   const status = useMutation({
     mutationFn: async (value: "OPEN" | "PAUSED" | "CLOSED") => {
       if (!own || !canWrite) throw new Error("This session cannot be changed by your account.");
@@ -34,6 +38,16 @@ export function BidSessionPanel({ versionId, versionNumber, name, locked, initia
   });
   return (
     <section aria-label="Saved bid session" className="mb-5 border-y border-[var(--os-border)] py-4">
+      {own && onMobileView ? (
+        <div role="tablist" aria-label="Bid workspace view" className="sticky top-14 z-20 -mt-1 mb-3 grid grid-cols-2 rounded-lg border border-[var(--os-border)] bg-background p-1 xl:hidden">
+          {(["estimate", "chat"] as const).map((v) => (
+            <button key={v} role="tab" aria-selected={mobileView === v} onClick={() => onMobileView(v)}
+              className={`rounded-md py-2 text-sm font-medium ${mobileView === v ? "bg-accent text-accent-foreground" : "text-muted-foreground"}`}>
+              {v === "estimate" ? "Estimate" : "Conversation"}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <DraftingCompass className="size-5 shrink-0 text-accent" />
@@ -60,7 +74,7 @@ export function BidSessionPanel({ versionId, versionNumber, name, locked, initia
       {sessions.data?.filter((s) => s.created_by !== user?.userId).map((s) => (
         <p key={s.id} className="mt-2 text-xs text-muted-foreground">{s.creator?.full_name ?? "Team member"} · {s.status.toLowerCase()} session · private conversation</p>
       ))}
-      {own && open ? <aside aria-label="Bid conversation" className="mt-4 xl:fixed xl:bottom-4 xl:right-4 xl:top-20 xl:z-30 xl:mt-0 xl:flex xl:w-[420px] xl:flex-col xl:rounded-xl xl:border xl:border-[var(--os-border)] xl:bg-background xl:p-3 xl:shadow-lg">
+      {own && open ? <aside aria-label="Bid conversation" className={`mt-4 ${onMobileView && mobileView === "estimate" ? "hidden" : ""} xl:fixed xl:bottom-4 xl:right-4 xl:top-20 xl:z-30 xl:mt-0 xl:flex xl:w-[420px] xl:flex-col xl:rounded-xl xl:border xl:border-[var(--os-border)] xl:bg-background xl:p-3 xl:shadow-lg`}>
         <div className="mb-2 hidden items-center justify-between xl:flex"><p className="text-sm font-semibold text-foreground">Bid conversation · v{versionNumber}</p><OsButton variant="ghost" aria-label="Hide conversation" onClick={() => setOpen(false)}><X className="size-4" /></OsButton></div>
         <SavedBidConversation threadId={own.assistant_conversation_id} label={`${name} · v${versionNumber}`} writable={canWrite && own.status === "OPEN"} /></aside> : null}
     </section>
