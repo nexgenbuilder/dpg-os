@@ -1262,9 +1262,68 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         return { sent: true, to: target, path: `/os/messages?thread=${threadId}` };
       },
     }),
+    suggest_owner: tool({
+      description:
+        "Suggest who should own a piece of work (kind: lead, opportunity, estimate, proposal, project, field, invoice). Ranks teammates by role fit and current open/overdue tasks. Read-only; use before handing off work, then offer a create_task with assign_to.",
+      inputSchema: z.object({ kind: z.string() }).strict(),
+      execute: async ({ kind }) => {
+        const [profiles, roles, tasks] = await Promise.all([
+          ctx.supabase.from("profiles").select("id, full_name").limit(100),
+          ctx.supabase.from("user_roles").select("user_id, role").limit(500),
+          ctx.supabase.from("tasks").select("assigned_to, due_at").eq("status", OPEN_TASK).limit(1000),
+        ]);
+        const roleMap = new Map<string, string[]>();
+        for (const r of roles.data ?? []) roleMap.set(String(r.user_id), [...(roleMap.get(String(r.user_id)) ?? []), String(r.role)]);
+        const load = new Map<string, { open: number; overdue: number }>();
+        for (const t of asRows(tasks.data)) {
+          const k = String(t.assigned_to ?? "");
+          const b = load.get(k) ?? { open: 0, overdue: 0 };
+          b.open += 1;
+          if (isPast(t.due_at)) b.overdue += 1;
+          load.set(k, b);
+        }
+        const { suggestOwners } = await import("@/lib/team/handoff");
+        const people = asRows(profiles.data).map((p) => ({
+          id: String(p.id),
+          name: String(p.full_name ?? "Teammate"),
+          roles: roleMap.get(String(p.id)) ?? [],
+          ...(load.get(String(p.id)) ?? { open: 0, overdue: 0 }),
+        }));
+        return {
+          suggestions: suggestOwners(kind, people, ctx.userId).map((p) => ({
+            name: p.name,
+            role_fits: p.fits,
+            open_tasks: p.open,
+            overdue_tasks: p.overdue,
+          })),
+          note: "A suggestion only. The person decides who takes it.",
+        };
+      },
+    }),
+    my_assistant_actions: tool({
+      description:
+        "List what Ask DPG has done or tried for this person (approved actions, failures, rejected approvals), newest first. Use for 'what did you do for me', audits and handoff recaps.",
+      inputSchema: z.object({ limit: z.number() }).strict(),
+      execute: async ({ limit }) => {
+        const { data } = await ctx.supabase
+          .from("ai_actions")
+          .select("action_type, status, result, created_at")
+          .eq("requested_by", ctx.userId)
+          .order("created_at", { ascending: false })
+          .limit(Math.min(Math.max(Number(limit) || 20, 1), 50));
+        return {
+          actions: (data ?? []).map((a) => ({
+            what: TOOL_LABELS[String(a.action_type)] ?? String(a.action_type),
+            status: a.status,
+            result: short(a.result, 140),
+            when: String(a.created_at ?? "").slice(0, 16).replace("T", " "),
+          })),
+        };
+      },
+    }),
     create_task: tool({
       description:
-        "Prepare a follow-up task for a teammate. Always shown for confirmation first; nothing is saved until the person approves it.",
+        "Prepare a follow-up task, for the person or handed off to a teammate (assign_to = teammate's name; leave empty for the person themselves). For handoffs, put the context the new owner needs in the description. Always shown for confirmation first; nothing is saved until the person approves it.",
       inputSchema: z
         .object({
           title: z.string(),
@@ -1275,6 +1334,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           related_type: z.string(),
           related_id: z.string(),
           related_label: z.string(),
+          assign_to: z.string(),
         })
         .strict(),
       needsApproval: true,
@@ -1283,6 +1343,17 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         if (denied) return { changed: false, created: false, message: denied };
         const title = short(args.title, 200);
         if (!title) return { created: false, message: "A task needs a title before it can be saved." };
+        let assignee = ctx.userId;
+        let assigneeName = "";
+        const who = short(args.assign_to, 80);
+        if (who) {
+          const { data: people } = await ctx.supabase.from("profiles").select("id, full_name").ilike("full_name", `%${who}%`).limit(3);
+          const match = people ?? [];
+          if (match.length !== 1)
+            return { created: false, message: match.length ? `More than one teammate matches "${who}". Use their full name.` : `No teammate named "${who}".` };
+          assignee = match[0]!.id;
+          assigneeName = match[0]!.full_name ?? who;
+        }
         const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(args.priority).toUpperCase())
           ? String(args.priority).toUpperCase()
           : "MEDIUM";
@@ -1307,7 +1378,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
             priority: priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
             due_at: dueAt,
             status: OPEN_TASK,
-            assigned_to: ctx.userId,
+            assigned_to: assignee,
             created_by: ctx.userId,
             related_type: relatedType,
             related_id: relatedId,
@@ -1323,9 +1394,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           requested_by: ctx.userId,
           prompt: short(args.description || args.title, 500),
           action_type: "create_task",
-          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
+          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId, assigned_to: assignee },
           status: "EXECUTED",
-          result: `Task ${data.id} created`,
+          result: assigneeName ? `Task handed off to ${assigneeName}` : `Task ${data.id} created`,
         });
 
         return {
