@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
 
-import { pdfSafe } from "@/lib/proposals/pdf-template";
+import { pdfSafe } from "../proposals/pdf-template";
 import type { EstimateResult } from "./calc";
 
 const W = 792; // landscape letter
