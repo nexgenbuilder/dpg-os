@@ -1,3 +1,4 @@
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
@@ -582,6 +583,7 @@ function BidWorkspace() {
           .join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
+            <TeamChatButton type="estimate" id={estimate.id} label={`${estimate.name} (${estimate.estimate_code})`} />
             <OsButton variant="ghost" onClick={() => setShowMath((v) => !v)}>
               {showMath ? "Hide math" : "Show math"}
             </OsButton>
