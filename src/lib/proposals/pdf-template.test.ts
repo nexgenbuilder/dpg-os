@@ -21,6 +21,14 @@ describe("proposal pdf", () => {
     expect(doc.getPageCount()).toBe(pageCount);
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
   });
+  it("embeds supplied project photos and skips unreadable ones", async () => {
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const plain = await renderProposalPdf(p);
+    const withPhotos = await renderProposalPdf(p, {
+      photos: [{ bytes: png, type: "png", caption: "Patio" }, { bytes: new Uint8Array([1, 2]), type: "jpg" }],
+    });
+    expect(withPhotos.bytes.byteLength).toBeGreaterThan(plain.bytes.byteLength);
+  });
   it("normalises unsupported characters", () => {
     expect(pdfSafe("“a” — b…")).toBe('"a" - b...');
   });
