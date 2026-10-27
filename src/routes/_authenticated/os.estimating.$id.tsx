@@ -2,6 +2,7 @@ import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
 import { BidAiChangesCard, useBidAiChanges } from "@/components/os/bid-ai-changes";
+import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -633,6 +634,7 @@ function BidWorkspace() {
       {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid) || mobileView === "chat"} onDockChange={(d) => { setBidDocked(d); setHasSession(d); }} mobileView={mobileView} onMobileView={setMobileView} /> : null}
       <div className={hasSession && mobileView === "chat" ? "hidden xl:block" : ""}>
       {version ? <BidAiChangesCard changes={aiChanges.data ?? []} scopeNames={new Map((detail?.scopes ?? []).map((sc) => [sc.id, sc.name]))} /> : null}
+      {version ? <BidOpenQuestions versionId={version.id} canWrite={canWrite && ["DRAFT", "IN_REVIEW"].includes(version.status)} scopeNames={new Map((detail?.scopes ?? []).map((sc) => [sc.id, sc.name]))} /> : null}
       {detail && detail.lines.length ? (() => { const b = basisSummary(detail.lines); return (
         <p className="mb-4 text-xs text-muted-foreground">
           Line basis: {b.VERIFIED} verified · {b.ESTIMATED} estimated · {b.ASSUMPTION} assumption{b.ASSUMPTION === 1 ? "" : "s"} · <span className={b.UNKNOWN ? "text-accent" : ""}>{b.UNKNOWN} unknown</span>
