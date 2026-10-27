@@ -532,6 +532,59 @@ export type Database = {
           },
         ]
       }
+      bid_documents: {
+        Row: {
+          archived: boolean
+          content_text: string | null
+          created_at: string
+          created_by: string | null
+          estimate_id: string
+          id: string
+          kind: string
+          mime_type: string | null
+          size_bytes: number | null
+          storage_path: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          archived?: boolean
+          content_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_id: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          archived?: boolean
+          content_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_id?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bid_documents_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "estimates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bid_sessions: {
         Row: {
           assistant_conversation_id: string

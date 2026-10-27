@@ -754,7 +754,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       inputSchema: z.object({ version_id: z.string() }).strict(),
       execute: async ({ version_id }) => {
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { found: false, message: "That is not a valid version id." };
-        const { data: version } = await ctx.supabase.from("estimate_versions").select("id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
+        const { data: version } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
         if (!version) return { found: false, message: "That version was not found or you cannot see it." };
         const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at").eq("version_id", version_id).order("sort_order");
         const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
@@ -768,6 +768,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           found: true,
           openQuestions: (questions ?? []).filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
           answeredQuestions: (questions ?? []).filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
+          estimateId: version.estimate_id,
           status: version.status,
           editable: ["DRAFT", "IN_REVIEW"].includes(version.status),
           version: version.version_number,
@@ -894,6 +895,25 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         }).select("id").single();
         if (error) return { added: false, message: short(error.message, 200) };
         return { added: true, questionId: data.id };
+      },
+    }),
+
+    search_bid_documents: tool({
+      description:
+        "Search the private project documents attached to an estimate (plans, surveys, quotes, site notes) and return passages with the document title. Cite the document title whenever you use a passage, e.g. (Site plan). If nothing matches, say the documents do not cover it; never guess.",
+      inputSchema: z.object({ estimate_id: z.string(), query: z.string() }).strict(),
+      execute: async ({ estimate_id, query }) => {
+        if (!/^[0-9a-f-]{36}$/i.test(estimate_id)) return { found: false, message: "That is not a valid estimate id." };
+        const { data: docs } = await ctx.supabase.from("bid_documents").select("id, title, kind, content_text").eq("estimate_id", estimate_id).eq("archived", false).limit(40);
+        if (!docs?.length) return { found: false, message: "No documents are attached to this estimate, or your role cannot see them." };
+        const { findPassages } = await import("../bid-docs/search");
+        const passages = findPassages(docs, short(query, 200));
+        return {
+          found: passages.length > 0,
+          documents: docs.map((d) => ({ title: d.title, kind: d.kind, readable: Boolean(d.content_text) })),
+          passages,
+          note: passages.length ? "Cite the document title next to anything you take from it." : "No passage matched. Say the documents do not cover this.",
+        };
       },
     }),
 
@@ -1466,6 +1486,7 @@ export const TOOL_LABELS: Record<string, string> = {
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
   find_vendor_prices: "Vendor prices",
+  search_bid_documents: "Search project documents",
   add_open_question: "Add an open question",
   add_cost_line: "Add a cost line",
   generate_proposal_pdf: "Generate proposal PDF",
