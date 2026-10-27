@@ -1604,6 +1604,7 @@ export const TOOL_LABELS: Record<string, string> = {
   material_needs: "Material needs",
   customer_history: "Customer history",
   project_history: "Project history",
+  search_team_messages: "Search team messages",
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
