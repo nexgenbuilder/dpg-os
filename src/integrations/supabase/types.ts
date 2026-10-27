@@ -1528,6 +1528,69 @@ export type Database = {
           },
         ]
       }
+      estimate_open_questions: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          answered_by: string | null
+          blocks_pricing: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          question: string
+          scope_id: string | null
+          source: string
+          status: string
+          updated_at: string
+          version_id: string
+        }
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          blocks_pricing?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          question: string
+          scope_id?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          blocks_pricing?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          question?: string
+          scope_id?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_open_questions_scope_id_fkey"
+            columns: ["scope_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_scopes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_open_questions_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       estimate_scopes: {
         Row: {
           commercial_class: string
