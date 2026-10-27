@@ -21,7 +21,7 @@ import { OsButton, OsInput } from "@/components/os/os-form";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, OsSectionTitle, OsTabs, shortDate } from "@/components/os/os-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { findMediaReferences, type MediaReference } from "@/lib/media-references";
-import { uploadLibraryMedia, ALLOWED_MEDIA, DuplicateMediaError, type UploadSettings } from "@/lib/media/library-upload";
+import { uploadLibraryMedia, snapshotFiles, ALLOWED_MEDIA, DuplicateMediaError, type UploadSettings } from "@/lib/media/library-upload";
 import { analyzeMediaAsset } from "@/lib/media/media.functions";
 import { matchesParsedQuery, parseMediaQuery } from "@/lib/media/media-query";
 import {
