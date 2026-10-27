@@ -17,6 +17,7 @@ import {
 import {
   AssistantAuthError,
   loadConversation,
+  bidConversationNote,
   readAssistantContext,
   type AssistantContext,
 } from "./context.server.ts";
@@ -127,6 +128,7 @@ export async function handleChat(request: Request): Promise<Response> {
 
     const { conversationId } = parsed.data;
     const conversation = await loadConversation(ctx.supabase, conversationId);
+    const bidNote = await bidConversationNote(ctx, conversation);
     const messages = (parsed.data.messages as UIMessage[]).slice(-MAX_TURNS);
 
     // The turn the person just sent is stored before the model runs, so an
@@ -163,7 +165,7 @@ export async function handleChat(request: Request): Promise<Response> {
         roles: ctx.roles,
         recordKind: conversation.context_type,
         recordLabel: conversation.context_id ? "a record opened from this page" : null,
-      })}`,
+      })}\n\n${bidNote}`,
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(50),
