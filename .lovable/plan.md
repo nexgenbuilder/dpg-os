@@ -1,100 +1,37 @@
-# DPG CRM 2.0: Sprint plan for everything new and missing
+# Sprint G: Team Messaging Hub
 
-We run one sprint at a time and stop for your review after each one. Each sprint ends with tests, a browser check as a real user, and a roadmap update. The roadmap update separates three states: built, tested automatically, and accepted on a real job.
+Order after this sprint: H (voice and AI messaging), then I and J (personal assistants). I'll stop for your review after G.
 
-## Already built (no new sprint)
-- Bid Studio: saved sessions, side-by-side workspace with mobile tabs, AI change markers with before/after, sources and basis, line-by-line version comparison and restore, open questions, project documents Ask DPG can cite, what-if pricing, internal estimate PDF, one-time approvals by chat, voice and hands-free.
-- Media Hub: three visibility levels, guided upload with project, proposal and tags, AI suggestions, proposal photos, video cover-frame suggestions.
-- Timeline foundation: shared event contract, project History and Roadmap views, Ask DPG catch-up.
+## What you'll get
+- A **Messages** section in the portal, on every role's menu and in the phone bottom bar, with an unread badge.
+- **Direct messages** with any teammate, **group conversations** with a name, and **project threads**: each project, opportunity and bid gets one team thread, opened from a "Team chat" button on that record.
+- In a conversation: replies in a side thread, reactions, @mentions (these trigger the existing notifications), photo and file attachments (kept private), edit or delete your own message (shows "edited" or "removed"; the history is kept), and pinned messages.
+- **Mark as decision:** a message can be flagged as a decision and linked to a project, estimate line, proposal, change order or vendor price. The decision shows on the project timeline and Ask DPG can find it. It is labelled "Team decision, not a customer approval".
+- **Unread and read status:** per-conversation unread counts, "seen by", and mark all read.
+- **Search** by phrase, person, project, date or "has attachment". You only see conversations you belong to, and project threads only if you can open the project.
+- **Notification settings:** all messages, mentions only, or muted, per conversation.
+- **Ask DPG (read-only this sprint):** "what did the team decide about the lighting change?" searches only your messages and links to them. Drafting and sending messages through Ask DPG comes in Sprint H.
+- **Phone layout:** a conversation list, then the full-screen chat, with the composer kept visible above the keyboard.
 
-## Sprint A: Bid Studio acceptance and hardening
-- Reconcile the BS-1 to BS-8 status in the roadmap and spec against the code.
-- Stale-data protection: an approval is refused if the record changed after the card was shown.
-- Retry safety, so repeating a request never applies a change twice.
-- Clearer pending, success and failure states in the workspace.
-- "What changed between the first estimate and the approved proposal": an Ask DPG tool built on the existing version comparison.
-- A test proving proposals never show internal costs, vendors or margin.
-- Full run-through on desktop and phone: start a bid, revise it by chat, then by voice, compare versions, produce a proposal, then resume on another device.
-- Checkpoint: the real-job test with Dave is listed as the remaining live step.
+## What stays the same
+- Customer communication logs (calls, emails, notes) stay as they are. Team chat is internal and never appears in customer documents.
+- Your existing mentions and notifications are reused, not replaced.
 
-## Sprint B: Media Hub, part 1 (capture and review)
-- Phone camera capture, a progress bar for each file, retrying failed uploads without losing successful ones, and resuming after a dropped connection.
-- Keep the original file plus its capture date and size.
-- Flag exact duplicates (same file fingerprint) and likely duplicates. Nothing is deleted automatically.
-- New fields: construction stage (before, in progress, completed, uncertain), project area or zone, links to a milestone or change order.
-- A review queue for low-confidence AI suggestions, with "suggested" and "confirmed" labels kept apart.
-- Bulk tag, reassign, archive and confirm.
-- A history of uploads, edits, visibility changes and archives, shown on the timeline.
-
-## Sprint C: Media Hub, part 2 (understanding and search)
-- Natural-language search, e.g. "completed paver patios in Lafayette" or "unreviewed site photos from last week". Ask DPG turns the request into filters and returns only media the user can see.
-- Plans and specs: read their text and any dimensions, with page references and a confidence level, marked "needs verification". These can never feed a bid quantity directly.
-- Videos: preview several sampled frames (where the browser can extract them) and summarise them.
-- Attach media to estimate lines and scopes, and open it from them.
-- Before/during/after comparison view.
-- A marketing gallery that only accepts Website-approved assets, with explicit approval to promote a photo.
-
-## Sprint D: Vendor Cost Intelligence, part 1 (import)
-- Upload a CSV or Excel file, map its columns, preview and validate rows, flag duplicates, list rejected rows.
-- PDF quotes, invoices and receipts read by AI into the same preview. Nothing goes live without review.
-- Import history: file, who uploaded it, when, and status.
-- Manual entry for one-off prices.
-- Acceptance needs your real vendor file (blocked until you send one).
-
-## Sprint E: Vendor Cost Intelligence, part 2 (catalog and estimates)
-- A master product list linked to each supplier's own SKUs. Uncertain matches wait for confirmation and are never merged automatically.
-- Unit conversions, package sizes, coverage, waste, minimum orders, freight and surcharges.
-- Price states: current verified, last known, expired, missing.
-- In the estimate: price source and age on each line, side-by-side supplier comparison on comparable units, extended costs from the shared engine, a snapshot that stays fixed when the catalog changes.
-- Estimated vs actual costs per project, read-only. Approved budgets are never rewritten.
-
-## Sprint F: Timeline completion
-- Extend the event contract to customer records.
-- Milestone view (lead, site visit, estimate, proposal, contract, planning, execution, completion, closeout) based on real dates.
-- Project health: overdue tasks, missing documents, unresolved approvals, open pricing questions, inactive opportunities.
-- Event labels: proposed, completed or verified, and "AI summary" vs confirmed fact.
-- Task dependencies and a "blocked" state on the roadmap.
-- Ask DPG answers to "who approved X", "what's blocking", "what did we promise", each with links to the source records.
-
-## Sprint G: Communications Hub, part 1 (messaging)
-- Direct messages, group conversations and project threads, built on the existing communications records so there is no second history.
-- Replies, reactions, attachments, mentions, unread counts, read status, pinned decisions.
-- Search by person, project, date, phrase or attachment.
-- Link a message to a project, estimate line, proposal, change order or vendor quote, with the decision showing on the timeline.
-- Notification preferences.
-
-## Sprint H: Communications Hub, part 2 (voice and AI)
-- Dictate a message and review it before sending. Push-to-talk inside threads.
-- Ask DPG drafts a message, picks the recipient and shows a preview; it is sent only after approval and marked "AI-drafted".
-- Message states: drafted, approved, sent, failed.
-- Turn agreed follow-ups into tasks, with approval.
-- Voice-call summaries, with consent and a set retention period.
-- A chat "approved" never counts as a contractual approval.
-- Email and text sending, blocked until a sender domain and an SMS service are set up.
-
-## Sprint I: Personal assistants, part 1 (controlled)
-- Each person's assistant uses their role, assigned work, mentions and saved preferences, within their permissions.
-- Role-aware daily briefing: owner sees cross-project risks, estimator sees bids, project manager sees milestones and change orders, field team sees today's tasks.
-- "Since your last visit" catch-up on the home screen and on the phone.
-
-## Sprint J: Personal assistants, part 2 (team workflows)
-- Assistant-drafted messages to coworkers, with project context attached and approval before sending.
-- The coworker's assistant summarises only what that coworker is allowed to see.
-- Project handoff summaries, and requests to confirm site conditions or deadlines.
-- Suggested task owners and deadlines, which a person must confirm.
-- A full log of who started each action, what the assistant proposed, who approved it and the result.
-- Final check: Dave's phone scenario from start to finish.
-
-## Later (as agreed)
-- SOPs and operational intelligence, after Vendor Cost Intelligence.
-- More assistant autonomy, only after Sprint J proves the controls.
-
-## Blockers to resolve along the way
-- Real vendor files (Sprint D/E acceptance).
-- Email sender domain and SMS provider (Sprint H sending).
-- Dave's real-job run-throughs (live acceptance for each workstream).
+## Acceptance check
+As two different demo users: one posts in the Alvarez project thread about a paver substitution, links it to the estimate line and marks it as a decision. The other gets an unread badge and a notification, replies and reacts. The decision appears on the project timeline, and Ask DPG answers "what was decided about the pavers?" with a link to it. A user without access to the project can't see the thread anywhere, including search and Ask DPG. Checked on desktop and phone.
 
 ## Technical notes
-- All new tables are additive, go through the migration journal, and have row-level access rules plus grants. Never `drizzle-kit push`.
-- Every AI write goes through the existing one-time approval claim. Money always comes from `calc.ts`.
-- The timeline stays a read-only adapter. New history comes from the records that already hold it.
+- New tables in one additive migration, each with grants and row-level access rules:
+  - `team_threads`: kind DM/GROUP/RECORD, title, related_type/id, created_by
+  - `team_thread_members`: role, notify level, last_read_at, muted
+  - `team_messages`: thread, parent_id for replies, body, attachments jsonb, is_decision, decision_ref, pinned, edited_at, deleted_at (soft delete only)
+  - `team_message_reactions`
+- Access goes through a security-definer `can_access_thread()`. Members can always see their thread. A RECORD thread also requires the user to be able to read the linked record (same rules as that record), so project permissions carry over.
+- `start_direct_thread(user_id)` and `get_record_thread(type, id)` are idempotent RPCs, so there are never duplicate DMs or project threads.
+- Live updates use realtime on `team_messages` for members. Unread counts come from `last_read_at`.
+- Attachments go to a private `team-files` bucket with signed links and storage rules tied to `can_access_thread`.
+- Mentions write to the existing notifications table.
+- The timeline adapter (`src/lib/events`) gains a read-only source for decision messages, with module "Team" and type "decision".
+- New Ask DPG read-only tool `search_team_messages` (RLS-scoped, returns links).
+- Tests cover: access rules (non-member, record without permission), DM idempotency, unread math, decision events in the timeline, and search scoping.
+- Roadmap and AGENTS.md get a rule: team chat is separate from customer communications and decisions are flagged messages, not approvals.
