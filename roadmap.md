@@ -94,6 +94,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] BS-8b voice approval cards (voice proposes, on-screen Approve runs once)
 - [x] BS-8c Proposal Studio progress stepper — saved-record Discovery → Scope → Pricing → Review → Proposal tracker on bid and proposal pages; verified Los Altos navigation/reload at desktop and mobile, with no record or financial-rule changes.
 - [ ] Phase 1 build BS-1…BS-7, then review with a real DPG job
+- [ ] BS-1 saved bid sessions — atomic draft/conversation linking, resume from estimate, opportunity, project and Studio; verify saved chat and role boundaries.
 - [ ] Phase 2 Intelligent Media Hub
 - [x] Phase 3 demo vendor price lists seeded (3 DEMO vendors, history + expired quotes)
 - [ ] Phase 3 Vendor Cost Intelligence imports (ready for real vendor files)
