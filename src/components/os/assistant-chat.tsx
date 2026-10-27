@@ -301,17 +301,18 @@ function ToolView({
   const awaiting = part.state === "approval-requested" ? part.approval : undefined;
 
   return (
-    <Tool defaultOpen={Boolean(awaiting?.id)} className="my-1">
+    <Tool defaultOpen={false} className="my-1">
       <ToolHeader {...headerProps} />
       <ToolContent>
         {part.input !== undefined ? <ToolInput input={part.input as never} /> : null}
         <ToolOutput output={part.output as never} errorText={part.errorText} />
+      </ToolContent>
         {awaiting?.id ? (
-          <div className="rounded-lg border border-accent/50 bg-accent/10 p-3">
+          <div className="m-3 mt-0 rounded-lg border border-accent/50 bg-accent/10 p-3">
             <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <ShieldCheck className="size-4 text-accent" /> Needs your approval
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Review the details above. Nothing is saved until you approve, and the server re-checks your permissions. Approvals work once and expire after 15 minutes.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Tap the card header to see the details. Nothing is saved until you approve, and the server re-checks your permissions. Approvals work once and expire after 15 minutes.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onApprove({ id: awaiting.id, approved: true })}>
                 Approve
@@ -326,7 +327,6 @@ function ToolView({
             </div>
           </div>
         ) : null}
-      </ToolContent>
     </Tool>
   );
 }
