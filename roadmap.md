@@ -91,7 +91,8 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Scope locked (Bid Studio → Media Hub → Vendor Cost Intelligence → SOPs; Voice + Communications ongoing)
 - [x] Phase 1 spec and tickets: [Bid Studio spec](docs/crm-2.0/phase-1-bid-studio-spec.md)
 - [x] BS-8a one-time 15-minute approvals in Ask DPG chat (Approve now actually runs the action)
-- [ ] BS-8b approval cards for voice, Studio stepper
+- [x] BS-8b voice approval cards (voice proposes, on-screen Approve runs once)
+- [ ] BS-8c Proposal Studio progress stepper
 - [ ] Phase 1 build BS-1…BS-7, then review with a real DPG job
 - [ ] Phase 2 Intelligent Media Hub
 - [x] Phase 3 demo vendor price lists seeded (3 DEMO vendors, history + expired quotes)
