@@ -5,7 +5,21 @@ import { BASIS_LABELS, basisOf, scopeChangePreview, type ScopeChangeArgs } from 
 
 /** Before → after preview on an approval card, read from the saved record. */
 export function ActionPreview({ tool, input }: { tool: string; input: unknown }) {
-  if (tool !== "change_draft_scope" || !input || typeof input !== "object") return null;
+  if (!input || typeof input !== "object") return null;
+  if (tool === "add_cost_line") {
+    const a = input as { description?: string; quantity?: number; unit_code?: string; line_type?: string; rate_id?: string; reason?: string; basis?: string; basis_source?: string };
+    return (
+      <div className="mt-2 space-y-1 rounded-md border border-[var(--os-border)] bg-background/60 p-2 text-xs">
+        <p className="font-medium text-foreground">Adds line · {a.description}</p>
+        <p className="text-muted-foreground">{a.line_type} · {a.quantity} {a.unit_code}</p>
+        <p>{a.rate_id ? "Price: the saved vendor price-list rate" : "Price: left blank for you to set"}</p>
+        {a.reason ? <p>Why: {a.reason}</p> : null}
+        <p>Basis: {BASIS_LABELS[basisOf(a.basis)]}{a.basis_source ? ` — ${a.basis_source}` : ""}</p>
+        <p className="text-muted-foreground">An expired or replaced quote is saved as Estimated, never Verified.</p>
+      </div>
+    );
+  }
+  if (tool !== "change_draft_scope") return null;
   return <ScopePreview args={input as ScopeChangeArgs & { scope_id?: string; reason?: string; basis?: string; basis_source?: string }} />;
 }
 

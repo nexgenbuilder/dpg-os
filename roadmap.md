@@ -103,7 +103,7 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] Hands-free can be turned on by voice ("turn on hands-free" + "yes") and off by voice.
 - [x] BS-2 split workspace — built + browser-checked as Dave (DEMO bid): docked chat on wide screens, Estimate/Conversation tabs on phones, "Recent AI changes" + changed-scope markers with before → after.
 - [x] Approval cards show before → after, reason and basis (chat and voice) — built, automated tests pass, browser-checked.
-- [x] BS-4 (partial) line basis Verified/Estimated/Assumption/Unknown with source rule — built + tests; AI proposing cost lines (propose_cost_lines) still open.
+- [x] BS-4 (partial) line basis Verified/Estimated/Assumption/Unknown with source rule — built + tests; Ask DPG now proposes cost lines from saved vendor rates (built, tested, browser-checked).
 - [x] Version comparison line-level diff + "Start a draft from this version" — built, tests pass; live click-through not yet done.
 - [x] Customer creation reports partial success when the lead fails — built + test.
 - [x] Approved cards stay approved after reload (append-only message versions) — built + test + browser-checked.

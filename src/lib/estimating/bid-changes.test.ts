@@ -41,3 +41,22 @@ describe("bid change rules", () => {
     expect(customerCreationOutcome("c1", false, null, null).created).toBe(true);
   });
 });
+
+import { costLineRow } from "./bid-changes";
+describe("AI cost lines", () => {
+  const rate = { id: "r1", material_id: "m1", vendor_id: "v1", unit_code: "SQFT", cost_per_unit: "4.25", expiration_date: "2026-12-31", is_current: true };
+  const args = { line_type: "MATERIAL", description: "Pavers", quantity: 300, unit_code: "EA", basis: "VERIFIED", basis_source: "" };
+  it("uses the saved vendor rate, never a typed price", () => {
+    const r = costLineRow(args, rate, "2026-10-27");
+    expect("row" in r && r.row.unit_cost).toBe(4.25);
+    expect("row" in r && r.row.unit_code).toBe("SQFT");
+  });
+  it("downgrades an expired quote from Verified to Estimated", () => {
+    const r = costLineRow(args, { ...rate, expiration_date: "2026-01-01" }, "2026-10-27");
+    expect("row" in r && r.row.basis).toBe("ESTIMATED");
+  });
+  it("leaves labor lines unpriced", () => {
+    const r = costLineRow({ ...args, line_type: "LABOR", basis: "ASSUMPTION" }, null, "2026-10-27");
+    expect("row" in r && r.row.unit_cost).toBe(0);
+  });
+});

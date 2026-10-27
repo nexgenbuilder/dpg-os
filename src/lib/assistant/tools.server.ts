@@ -870,6 +870,85 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
       },
     }),
 
+    find_vendor_prices: tool({
+      description:
+        "Look up current vendor prices for a material by name. Returns only saved price-list rates (vendor, unit, cost, effective and expiry dates). Use the rate_id with add_cost_line. If nothing is found, say so; never invent a price.",
+      inputSchema: z.object({ material: z.string() }).strict(),
+      execute: async ({ material }) => {
+        const { data: allowed } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        if (!allowed) return { found: false, message: "Your role cannot see vendor prices." };
+        const q = short(material, 80).replace(/[%,()]/g, " ");
+        const { data: mats } = await ctx.supabase.from("materials").select("id, name, default_unit_code").ilike("name", `%${q}%`).eq("is_active", true).limit(8);
+        const ids = (mats ?? []).map((m) => m.id);
+        if (!ids.length) return { found: false, message: `No material matching "${material}" in the catalog.` };
+        const today = new Date().toISOString().slice(0, 10);
+        const { data: rates } = await ctx.supabase.from("vendor_material_rates").select("id, material_id, vendor_id, unit_code, cost_per_unit, effective_date, expiration_date, vendors(name)").in("material_id", ids).eq("is_current", true).limit(30);
+        return {
+          found: true,
+          materials: (mats ?? []).map((m) => ({
+            material_id: m.id,
+            name: m.name,
+            rates: (rates ?? []).filter((r) => r.material_id === m.id).map((r) => ({
+              rate_id: r.id,
+              vendor: (r.vendors as { name?: string } | null)?.name ?? "Vendor",
+              unit: r.unit_code,
+              cost: Number(r.cost_per_unit),
+              effective: r.effective_date,
+              expires: r.expiration_date,
+              expired: Boolean(r.expiration_date && r.expiration_date < today),
+            })),
+          })),
+          note: "Expired quotes must be called out and never used as VERIFIED.",
+        };
+      },
+    }),
+
+    add_cost_line: tool({
+      description:
+        "Propose adding one cost line to a scope in a DRAFT or IN_REVIEW version. Materials should use a rate_id from find_vendor_prices (the saved rate is used, never a typed price). Labor, subcontract and other lines are added unpriced (rate 0) for the person to price. Always give reason and basis; VERIFIED needs a current, unexpired source. Shown for approval first.",
+      inputSchema: z
+        .object({
+          version_id: z.string(),
+          scope_id: z.string(),
+          line_type: z.enum(["MATERIAL", "LABOR", "EQUIPMENT", "SUBCONTRACT", "OTHER"]),
+          description: z.string(),
+          quantity: z.number(),
+          unit_code: z.string(),
+          rate_id: z.string().describe("vendor rate id from find_vendor_prices, or empty"),
+          reason: z.string(),
+          basis: z.enum(["VERIFIED", "ESTIMATED", "ASSUMPTION"]),
+          basis_source: z.string(),
+        })
+        .strict(),
+      needsApproval: true,
+      execute: async (args, { toolCallId }) => {
+        const denied = await claimApproval(ctx, toolCallId, "add_cost_line");
+        if (denied) return { added: false, message: denied };
+        const uuid = /^[0-9a-f-]{36}$/i;
+        if (!uuid.test(args.version_id) || !uuid.test(args.scope_id)) return { added: false, message: "Choose a valid version and scope." };
+        const { data: version } = await ctx.supabase.from("estimate_versions").select("status, estimate_id").eq("id", args.version_id).maybeSingle();
+        if (!version) return { added: false, message: "That version was not found." };
+        if (!["DRAFT", "IN_REVIEW"].includes(version.status)) return { added: false, message: `This version is ${version.status} and locked.` };
+        const { data: allowed } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        if (!allowed) return { added: false, message: "Your role cannot change estimates." };
+        const { data: scope } = await ctx.supabase.from("estimate_scopes").select("id, name, version_id").eq("id", args.scope_id).maybeSingle();
+        if (!scope || scope.version_id !== args.version_id) return { added: false, message: "That scope does not belong to this version." };
+        const plan = await planCostLine(ctx, args);
+        if ("error" in plan) return { added: false, message: plan.error };
+        const { data, error } = await ctx.supabase.from("estimate_cost_lines").insert({ scope_id: args.scope_id, ...plan.row, sort_order: 999 }).select("id").single();
+        if (error) return { added: false, message: short(error.message, 200) };
+        await ctx.supabase.from("ai_actions").insert({
+          requested_by: ctx.userId,
+          prompt: short(`add line ${args.description}`, 500),
+          action_type: "change_draft_scope",
+          payload: { version_id: args.version_id, scope_id: args.scope_id, kind: "add_line", reason: args.reason, basis: plan.row.basis, basis_source: plan.row.basis_source_ref, changes: [{ field: "Line", before: "—", after: `${plan.row.description} · ${plan.row.quantity} ${plan.row.unit_code} @ ${plan.row.unit_cost}` }] },
+          status: "EXECUTED",
+          result: `Line ${data.id} added`,
+        });
+        return { added: true, lineId: data.id, path: `/os/estimating/${version.estimate_id}`, priced: plan.row.unit_cost > 0, next: "Totals recalculate in DPG's pricing engine." };
+      },
+    }),
+
     proposal_status: tool({
       description:
         "Look up estimates and their proposal versions (status, customer-facing price, missing information, generated PDFs). Use before preparing or generating a proposal.",
@@ -1359,6 +1438,8 @@ export const TOOL_LABELS: Record<string, string> = {
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
+  find_vendor_prices: "Vendor prices",
+  add_cost_line: "Add a cost line",
   generate_proposal_pdf: "Generate proposal PDF",
   find_or_check_customer: "Check existing customers",
   create_customer: "Create a customer",
@@ -1371,7 +1452,7 @@ export const TOOL_LABELS: Record<string, string> = {
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */
-export const WRITE_TOOLS = ["create_task", "change_draft_scope", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status", "update_media"] as const;
+export const WRITE_TOOLS = ["create_task", "change_draft_scope", "add_cost_line", "generate_proposal_pdf", "create_customer", "create_opportunity", "start_bid", "log_communication", "update_record_status", "update_media"] as const;
 export type WriteToolName = (typeof WRITE_TOOLS)[number];
 
 export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };
@@ -1430,4 +1511,20 @@ export async function decideVoiceAction(
   if (!row.used_at) await ctx.supabase.from("ai_action_requests").update({ decided_via: via, voice_phrase: phrase }).eq("tool_call_id", id).is("used_at", null);
   const result = (await t.execute(row.args, { toolCallId: id, messages: [] })) as Record<string, unknown>;
   return { ok: Boolean(result["created"] || result["changed"]), result };
+}
+
+/** Builds the cost line row. Material prices only ever come from a saved vendor rate. */
+async function planCostLine(
+  ctx: { supabase: AssistantContext["supabase"] },
+  args: { line_type: string; description: string; quantity: number; unit_code: string; rate_id: string; basis: string; basis_source: string },
+) {
+  const { costLineRow } = await import("../estimating/bid-changes");
+  let rate: Parameters<typeof costLineRow>[1] = null;
+  if (args.rate_id) {
+    if (!/^[0-9a-f-]{36}$/i.test(args.rate_id)) return { error: "That price-list rate id is not valid." };
+    const { data } = await ctx.supabase.from("vendor_material_rates").select("id, material_id, vendor_id, unit_code, cost_per_unit, expiration_date, is_current").eq("id", args.rate_id).maybeSingle();
+    if (!data) return { error: "That price-list rate was not found." };
+    rate = data;
+  }
+  return costLineRow(args, rate, new Date().toISOString().slice(0, 10));
 }
