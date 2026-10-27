@@ -1,6 +1,7 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { checkApproval } from "./approvals";
+import { customerCreationOutcome, scopeChangePreview } from "../estimating/bid-changes";
 import { checkVoiceApproval, SENSITIVE_VOICE_TOOLS } from "./voice-confirm";
 
 import type { AssistantContext } from "./context.server";
@@ -788,7 +789,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
 
     change_draft_scope: tool({
       description:
-        "Propose one change to a DRAFT or IN_REVIEW estimate version: add a scope, set quantity, set class (BASE, OPTIONAL, ALTERNATE, EXCLUDED), rewrite the customer-facing description, or remove (marks EXCLUDED, nothing is deleted). Always shown for approval. Approved/sent/accepted versions are locked; suggest a revision instead. New scopes start without prices; the person picks rates in the estimate workspace.",
+        "Propose one change to a DRAFT or IN_REVIEW estimate version: add a scope, set quantity, set class (BASE, OPTIONAL, ALTERNATE, EXCLUDED), rewrite the customer-facing description, or remove (marks EXCLUDED, nothing is deleted). Always shown for approval with a before → after preview. Always give the reason and the basis (VERIFIED needs a source). Approved/sent/accepted versions are locked; suggest a revision instead. New scopes start without prices; the person picks rates in the estimate workspace.",
       inputSchema: z
         .object({
           version_id: z.string(),
@@ -800,6 +801,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           commercial_class: z.string(),
           customer_description: z.string(),
           expected_revision: z.string(),
+          reason: z.string().describe("Why this change is proposed, in one sentence."),
+          basis: z.enum(["VERIFIED", "ESTIMATED", "ASSUMPTION"]).describe("VERIFIED only when a source document or measurement backs it."),
+          basis_source: z.string().describe("Where the value comes from (plan page, quote, customer statement); empty if none."),
         })
         .strict(),
       needsApproval: true,
@@ -816,6 +820,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         if (!allowed) return { changed: false, message: "Your role cannot change estimates." };
         const cls = ["BASE", "OPTIONAL", "ALTERNATE", "EXCLUDED"].includes(args.commercial_class.toUpperCase()) ? args.commercial_class.toUpperCase() : "BASE";
         let scopeId = args.scope_id;
+        let beforeScope: Parameters<typeof scopeChangePreview>[0] = null;
+        if (args.basis === "VERIFIED" && !args.basis_source.trim())
+          return { changed: false, message: "A verified change needs a source. Mark it ESTIMATED or ASSUMPTION, or give the source." };
         if (args.action === "add") {
           const name = short(args.name, 120);
           if (!name) return { changed: false, message: "A new scope needs a name." };
@@ -831,7 +838,8 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           scopeId = data.id;
         } else {
           if (!uuid.test(scopeId)) return { changed: false, message: "Choose which scope to change." };
-          const { data: scope } = await ctx.supabase.from("estimate_scopes").select("id, version_id, updated_at").eq("id", scopeId).maybeSingle();
+          const { data: scope } = await ctx.supabase.from("estimate_scopes").select("id, version_id, updated_at, name, quantity, unit_code, commercial_class, customer_description").eq("id", scopeId).maybeSingle();
+          beforeScope = scope;
           if (!scope || scope.version_id !== args.version_id) return { changed: false, message: "That scope does not belong to this version." };
           if (args.expected_revision && scope.updated_at !== args.expected_revision)
             return { changed: false, message: "This scope changed since the suggestion was made. Review it again before approving." };
@@ -848,7 +856,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           requested_by: ctx.userId,
           prompt: short(`${args.action} ${args.name}`, 500),
           action_type: "change_draft_scope",
-          payload: { ...args, scope_id: scopeId },
+          payload: { ...args, scope_id: scopeId, changes: scopeChangePreview(beforeScope, args), kind: args.action },
           status: "EXECUTED",
           result: `Scope ${scopeId} ${args.action}`,
         });
@@ -1065,8 +1073,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           .single();
         if (error) return { created: false, message: `The customer could not be saved: ${short(error.message, 160)}` };
         let leadId: string | null = null;
+        let leadError: string | null = null;
         if (args.create_lead !== false) {
-          const { data: lead } = await ctx.supabase
+          const { data: lead, error: leadErr } = await ctx.supabase
             .from("leads")
             .insert({
               lead_code: newCode("LD"),
@@ -1084,6 +1093,12 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
             .select("id")
             .single();
           leadId = (lead as { id?: string } | null)?.id ?? null;
+          if (leadErr) leadError = short(leadErr.message, 160);
+        }
+        const outcome = customerCreationOutcome(contact.id, args.create_lead !== false, leadId, leadError);
+        if (outcome.created === "partial") {
+          await logAction(ctx, "create_customer", { contact_id: contact.id, lead_error: leadError }, `Customer ${contact.id} created; lead failed`);
+          return outcome;
         }
         await logAction(ctx, "create_customer", { contact_id: contact.id, lead_id: leadId }, `Customer ${contact.id} created`);
         return {

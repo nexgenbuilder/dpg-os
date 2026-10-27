@@ -93,7 +93,6 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [x] BS-8a one-time 15-minute approvals in Ask DPG chat (Approve now actually runs the action)
 - [x] BS-8b voice approval cards (voice proposes, on-screen Approve runs once)
 - [x] BS-8c Proposal Studio progress stepper — saved-record Discovery → Scope → Pricing → Review → Proposal tracker on bid and proposal pages; verified Los Altos navigation/reload at desktop and mobile, with no record or financial-rule changes.
-- [ ] Phase 1 build BS-1…BS-7, then review with a real DPG job
 - [x] BS-1 saved bid sessions — atomic draft/conversation linking; entry points on estimate, opportunity, project and Studio; real chat/reload/pause/resume verified as Dave on desktop/mobile; transcript ownership and lock boundaries covered by tests. Clearly labeled DEMO verification bid retained.
 - [ ] Phase 2 Intelligent Media Hub — core done (visibility, guided upload, AI tagging, bulk, search, proposal media, Ask DPG media tools); next: proposal images in PDF, video poster AI
 - [x] Phase 3 demo vendor price lists seeded (3 DEMO vendors, history + expired quotes)
@@ -102,4 +101,12 @@ PR #2 is merged and R requested continued work centered on each project's materi
 - [ ] Phase 4 SOPs — postponed
 - [x] Ask DPG can create customers (with duplicate check), opportunities, bids, notes and status changes — all approval-gated, chat and voice.
 - [x] Hands-free can be turned on by voice ("turn on hands-free" + "yes") and off by voice.
-- [ ] BS-2 finish: highlight changed scopes after an AI action; phone Estimate/Conversation tabs.
+- [x] BS-2 split workspace — built + browser-checked as Dave (DEMO bid): docked chat on wide screens, Estimate/Conversation tabs on phones, "Recent AI changes" + changed-scope markers with before → after.
+- [x] Approval cards show before → after, reason and basis (chat and voice) — built, automated tests pass, browser-checked.
+- [x] BS-4 (partial) line basis Verified/Estimated/Assumption/Unknown with source rule — built + tests; AI proposing cost lines (propose_cost_lines) still open.
+- [x] Version comparison line-level diff + "Start a draft from this version" — built, tests pass; live click-through not yet done.
+- [x] Customer creation reports partial success when the lead fails — built + test.
+- [x] Approved cards stay approved after reload (append-only message versions) — built + test + browser-checked.
+- [ ] BS-3 open questions · BS-5 project documents · BS-6 explain + scenarios · BS-7 internal estimate PDF
+- [ ] Live acceptance: real DPG job end-to-end (voice scope change, compare, proposal, resume on another device) — waits on Dave/Catalina
+- [ ] Next after Bid Studio: shared project-event contract → timeline, communications hub, personal assistants (blueprint received 10/27)

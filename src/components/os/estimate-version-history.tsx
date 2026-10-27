@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { diffLines } from "@/lib/estimating/bid-changes";
 import { ChevronDown, History } from "lucide-react";
 import {
   buildEstimateInput,
@@ -46,7 +49,9 @@ function useVersionSummary(version: EstimateVersionRow | undefined) {
       selected: isScopePriced(item.scope, input.includedOptionalScopeIds ?? []),
       dpgCost: item.dpgCost,
     }));
-    return { version, result, scopes };
+    const linesByScope = new Map<string, typeof detail.lines>();
+    for (const l of detail.lines) linesByScope.set(l.scope_id, [...(linesByScope.get(l.scope_id) ?? []), l]);
+    return { version, result, scopes, linesByScope };
   }, [version, query.data]);
   return { ...query, summary };
 }
@@ -84,16 +89,33 @@ export function EstimateVersionHistory({
   versions,
   currentVersionId,
   onOpenVersion,
+  canRestore = false,
 }: {
   versions: EstimateVersionRow[];
   currentVersionId: string | undefined;
   onOpenVersion: (id: string) => void;
+  canRestore?: boolean;
 }) {
   const [compareA, setCompareA] = useState("");
   const [compareB, setCompareB] = useState("");
   const a = useVersionSummary(versions.find((version) => version.id === compareA));
   const b = useVersionSummary(versions.find((version) => version.id === compareB));
   const ready = !!compareA && !!compareB && compareA !== compareB;
+  const qc = useQueryClient();
+  const restore = useMutation({
+    mutationFn: async (source: EstimateVersionRow) => {
+      const { data, error } = await supabase.rpc("clone_estimate_revision", {
+        _source_version_id: source.id,
+        _revision_reason: `Draft started from v${source.version_number} (comparison)`,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: (id) => {
+      void qc.invalidateQueries();
+      onOpenVersion(id);
+    },
+  });
   const pairs = pairVersionScopes(a.summary?.scopes ?? [], b.summary?.scopes ?? []);
   const scopeLabel = (scope: ComparedScope | undefined) =>
     scope
@@ -314,6 +336,45 @@ export function EstimateVersionHistory({
                     );
                   })}
                 </OsTable>
+                <h3 className="font-semibold">Line changes</h3>
+                {(() => {
+                  const rows = pairs.flatMap((pair) => {
+                    const la = pair.a ? (a.summary!.linesByScope.get(pair.a.id) ?? []) : [];
+                    const lb = pair.b ? (b.summary!.linesByScope.get(pair.b.id) ?? []) : [];
+                    return diffLines(la, lb).map((d, i) => ({ ...d, scope: pair.name, key: `${pair.key}-${i}` }));
+                  });
+                  if (!rows.length) return <p className="text-sm text-muted-foreground">No line differences.</p>;
+                  return (
+                    <ul className="space-y-1.5 text-sm">
+                      {rows.map((r) => (
+                        <li key={r.key} className="rounded-lg border border-[var(--os-border)] p-2">
+                          <span className={r.kind === "added" ? "text-accent" : r.kind === "removed" ? "text-destructive" : "text-foreground"}>
+                            {r.kind === "added" ? "Added" : r.kind === "removed" ? "Removed" : "Changed"}
+                          </span>{" "}
+                          · {r.scope} · {r.description}
+                          {r.changes.map((c) => (
+                            <span key={c.field} className="block text-xs text-muted-foreground">
+                              {c.field}: {c.before} → {c.after}
+                            </span>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
+                {canRestore ? (
+                  <div className="flex flex-wrap gap-2">
+                    {[a.summary.version, b.summary.version].map((v) => (
+                      <OsButton key={v.id} variant="ghost" disabled={restore.isPending} onClick={() => restore.mutate(v)}>
+                        Start a draft from v{v.version_number}
+                      </OsButton>
+                    ))}
+                    {restore.error ? <p role="alert" className="text-sm text-destructive">{(restore.error as Error).message}</p> : null}
+                  </div>
+                ) : null}
+                <p className="text-xs text-muted-foreground">
+                  Starting a draft copies that version into a new Draft; the original is never changed.
+                </p>
                 <p className="text-xs text-muted-foreground">
                   Scopes match by name and order among repeated names. Renamed scopes appear
                   separately. Orange values differ between versions.

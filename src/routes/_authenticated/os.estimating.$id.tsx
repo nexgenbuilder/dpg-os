@@ -1,6 +1,8 @@
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
+import { BidAiChangesCard, useBidAiChanges } from "@/components/os/bid-ai-changes";
+import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -51,8 +53,9 @@ import {
 import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
-  validateSearch: (search: Record<string, unknown>): { version?: string | undefined; bid?: boolean | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { version?: string | undefined; bid?: boolean | undefined; view?: "estimate" | "chat" | undefined } => ({
     version: typeof search["version"] === "string" ? search["version"] : undefined,
+    view: search["view"] === "chat" || search["view"] === "estimate" ? search["view"] : undefined,
     bid: search["bid"] === true || search["bid"] === "true" ? true : undefined,
   }),
   head: () => ({
@@ -83,6 +86,7 @@ function BidWorkspace() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [bidDocked, setBidDocked] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
   const { data: session } = useOsSession();
   const { data: catalog, error: catalogError, isLoading: catalogLoading } = useEstimatingCatalog();
   const { data: estimateData, isLoading, error: estimateError } = useEstimate(id);
@@ -107,6 +111,11 @@ function BidWorkspace() {
     error: detailError,
   } = useVersionDetail(version?.id);
 
+  const aiChanges = useBidAiChanges(version?.id);
+  const recentAi = (aiChanges.data ?? []).filter((c) => Date.now() - new Date(c.at).getTime() < 86_400_000);
+  const mobileView = search.view ?? "estimate";
+  const setMobileView = (view: "estimate" | "chat") =>
+    void navigate({ to: ".", search: (prev) => ({ ...prev, view }), replace: true });
   const includedOptional = (detail?.scopes ?? [])
     .filter((scope) => scope.is_selected)
     .map((scope) => scope.id);
@@ -310,6 +319,8 @@ function BidWorkspace() {
     burden_factor: "0",
     allowance_amount: "0",
     notes: "",
+    basis: "",
+    basis_source_ref: "",
   };
   const [lineForm, setLineForm] = useState(emptyLine);
   const [editLineId, setEditLineId] = useState<string | null>(null);
@@ -333,6 +344,8 @@ function BidWorkspace() {
         if (!Number.isFinite(Number(lineForm[key])) || Number(lineForm[key]) < 0)
           throw new Error("Quantities, rates and factors must be non-negative numbers.");
       }
+      const basisProblem = basisError(lineForm.basis, lineForm.basis_source_ref);
+      if (basisProblem) throw new Error(basisProblem);
       const snapshot: Record<string, unknown> = {
         captured_at: new Date().toISOString(),
         unit_cost: Number(lineForm.unit_cost),
@@ -383,6 +396,8 @@ function BidWorkspace() {
         allowance_amount: Number(lineForm.allowance_amount) || 0,
         rate_snapshot: (sameRate ? originalLine.rate_snapshot : snapshot) as never,
         notes: lineForm.notes || null,
+        basis: lineForm.basis || null,
+        basis_source_ref: lineForm.basis_source_ref.trim() || null,
         sort_order: editLineId
           ? (detail?.lines.find((line) => line.id === editLineId)?.sort_order ?? 0)
           : (detail?.lines.filter((l) => l.scope_id === scopeId).length ?? 0) + 1,
@@ -615,7 +630,13 @@ function BidWorkspace() {
           </p>
         ))}
       {/* Version bar */}
-      {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid)} onDockChange={setBidDocked} /> : null}
+      {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid) || mobileView === "chat"} onDockChange={(d) => { setBidDocked(d); setHasSession(d); }} mobileView={mobileView} onMobileView={setMobileView} /> : null}
+      <div className={hasSession && mobileView === "chat" ? "hidden xl:block" : ""}>
+      {version ? <BidAiChangesCard changes={aiChanges.data ?? []} scopeNames={new Map((detail?.scopes ?? []).map((sc) => [sc.id, sc.name]))} /> : null}
+      {detail && detail.lines.length ? (() => { const b = basisSummary(detail.lines); return (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Line basis: {b.VERIFIED} verified · {b.ESTIMATED} estimated · {b.ASSUMPTION} assumption{b.ASSUMPTION === 1 ? "" : "s"} · <span className={b.UNKNOWN ? "text-accent" : ""}>{b.UNKNOWN} unknown</span>
+        </p>); })() : null}
       {version && detail ? (
         <BidStudioProgress
           status={version.status}
@@ -723,6 +744,7 @@ function BidWorkspace() {
         versions={versions}
         currentVersionId={version?.id}
         onOpenVersion={setVersionId}
+        canRestore={canWrite}
       />
 
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
@@ -742,8 +764,15 @@ function BidWorkspace() {
             );
             const isOpen = expanded.includes(scope.id);
             const priced = res ? isScopePriced(res.scope, includedOptional) : false;
+            const aiChange = recentAi.find((c) => c.scopeId === scope.id);
             return (
-              <OsCard key={scope.id}>
+              <OsCard key={scope.id} className={aiChange ? "ring-1 ring-accent/60" : ""}>
+                {aiChange ? (
+                  <p className="mb-2 text-xs text-accent">
+                    Changed by Ask DPG · {aiChange.kind}
+                    {aiChange.changes[0] ? ` · ${aiChange.changes[0].field} was ${aiChange.changes[0].before}` : ""}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-semibold">{scope.name}</h2>
@@ -881,6 +910,12 @@ function BidWorkspace() {
                           >
                             <td className="px-2 py-2.5">
                               <span className="text-foreground">{line.description}</span>
+                              <span
+                                title={line.basis_source_ref ?? undefined}
+                                className={`ml-2 inline-block rounded border px-1.5 text-[10px] uppercase tracking-wide ${basisOf(line.basis) === "VERIFIED" ? "border-accent/50 text-accent" : basisOf(line.basis) === "UNKNOWN" ? "border-dashed border-[var(--os-border)] text-muted-foreground" : "border-[var(--os-border)] text-muted-foreground"}`}
+                              >
+                                {BASIS_LABELS[basisOf(line.basis)]}
+                              </span>
                               {lineFactors.length ? (
                                 <div className="mt-1 flex flex-wrap gap-1">
                                   {lineFactors.map((f) => (
@@ -973,6 +1008,8 @@ function BidWorkspace() {
                                         burden_factor: String(Number(line.burden_factor) * 100),
                                         allowance_amount: String(line.allowance_amount),
                                         notes: line.notes ?? "",
+                                        basis: line.basis ?? "",
+                                        basis_source_ref: line.basis_source_ref ?? "",
                                       });
                                       setDialog({ kind: "line", scopeId: scope.id });
                                     }}
@@ -1642,6 +1679,23 @@ function BidWorkspace() {
               </>
             )}
 
+            <label className="block text-xs text-muted-foreground">
+              Basis
+              <select
+                value={lineForm.basis}
+                onChange={(e) => setLineForm({ ...lineForm, basis: e.target.value })}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground"
+              >
+                <option value="">Unknown</option>
+                {BASIS.map((b) => <option key={b} value={b}>{BASIS_LABELS[b]}</option>)}
+              </select>
+            </label>
+            <OsInput
+              label={lineForm.basis === "VERIFIED" ? "Source (required)" : "Source"}
+              value={lineForm.basis_source_ref}
+              placeholder="Quote #, price list, plan page, measurement"
+              onChange={(e) => setLineForm({ ...lineForm, basis_source_ref: e.target.value })}
+            />
             <OsTextarea
               label="Notes"
               value={lineForm.notes}
@@ -1821,6 +1875,7 @@ function BidWorkspace() {
           ) : null}
         </OsDialog>
       ) : null}
+      </div>
     </div>
   );
 }

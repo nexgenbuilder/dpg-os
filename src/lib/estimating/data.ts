@@ -218,6 +218,8 @@ export type EstimateCostLineRow = {
   includes_equipment: boolean;
   rate_snapshot: Record<string, unknown>;
   notes: string | null;
+  basis?: string | null;
+  basis_source_ref?: string | null;
   sort_order: number;
 };
 

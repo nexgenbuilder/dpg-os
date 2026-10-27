@@ -1,6 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import type { ChatAddToolApproveResponseFunction, UIMessage } from "ai";
+import { ActionPreview } from "@/components/os/action-preview";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrainIcon, Check, ChevronDownIcon, Copy, DraftingCompassIcon, Loader2, Mic, RotateCcw, ShieldCheck, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -318,6 +319,7 @@ function ToolView({
             <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <ShieldCheck className="size-4 text-accent" /> Needs your approval
             </p>
+            <ActionPreview tool={name} input={part.input} />
             <p className="mt-1 text-xs text-muted-foreground">Tap the card header to see the details. Nothing is saved until you approve, and the server re-checks your permissions. Approvals work once and expire after 15 minutes.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => onApprove({ id: awaiting.id, approved: true })}>

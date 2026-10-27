@@ -63,11 +63,13 @@ async function savedIds(supabase: AssistantContext["supabase"], conversationId: 
     .from("assistant_messages")
     .select("content")
     .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true })
     .limit(1000);
-  const ids = new Set<string>();
+  // Latest saved copy of each message id (rows are append-only, oldest first).
+  const ids = new Map<string, string>();
   for (const row of data ?? []) {
     const content = row.content as unknown as { id?: unknown };
-    if (typeof content?.id === "string") ids.add(content.id);
+    if (typeof content?.id === "string") ids.set(content.id, JSON.stringify(row.content));
   }
   return ids;
 }
@@ -80,15 +82,18 @@ async function persist(
   const existing = await savedIds(ctx.supabase, conversationId);
   const rows: MessageRow[] = [];
   for (const message of messages) {
-    if (!message?.id || existing.has(message.id)) continue;
+    if (!message?.id) continue;
     if (message.role !== "user" && message.role !== "assistant") continue;
     if (!message.parts?.length) continue;
+    const saved = existing.get(message.id);
+    // New message, or an assistant message that changed (e.g. approval answered).
+    if (saved !== undefined && (message.role !== "assistant" || saved === JSON.stringify(message))) continue;
     rows.push({
       conversation_id: conversationId,
       role: message.role,
       content: message as never,
     });
-    existing.add(message.id);
+    existing.set(message.id, JSON.stringify(message));
   }
   if (rows.length === 0) return;
 
