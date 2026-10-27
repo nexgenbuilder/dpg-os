@@ -8,10 +8,12 @@ import { EDIT_ROLES, hasAny, PRICE_ROLES } from "@/components/os/home-snapshot";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { VERSION_STATUS_LABELS } from "@/lib/estimating/types";
+import { StartBidButton } from "@/components/os/start-bid-button";
+import { OsButton, OsDialog, OsInput } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/proposals")({
   head: () => ({
-    meta: [{ title: "Proposal Studio · DPG OS" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Proposal Studio · DPG OS" }, { name: "description", content: "Track DPG estimates, saved AI bids, proposals and awarded work." }, { property: "og:title", content: "Proposal Studio · DPG OS" }, { property: "og:description", content: "Track DPG estimates, saved AI bids, proposals and awarded work." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
   component: ProposalsIndex,
 });
@@ -41,6 +43,8 @@ function ProposalsIndex() {
   const canEdit = hasAny(session?.roles, EDIT_ROLES);
   const showPrice = hasAny(session?.roles, PRICE_ROLES);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("estimates");
+  const [newBid, setNewBid] = useState(false);
+  const [bidName, setBidName] = useState("");
   const { data, isLoading, error } = useQuery({
     queryKey: ["proposal-index"],
     queryFn: async () => {
@@ -58,7 +62,7 @@ function ProposalsIndex() {
       return (versions.data ?? []).map((v) => ({ ...v, pdfs: counts.get(v.id) ?? 0 }));
     },
   });
-  const active = TABS.find((t) => t.key === tab)!;
+  const active = TABS.find((t) => t.key === tab) ?? TABS[0];
   const rows = useMemo(
     () => (data ?? []).filter((r) => active.statuses.length === 0 || (active.statuses as readonly string[]).includes(r.status)),
     [data, active],
@@ -71,6 +75,7 @@ function ProposalsIndex() {
         eyebrow="Estimates → Proposals → Projects"
         title="Proposal Studio"
         subtitle="Track every estimate as it becomes a customer proposal and then an awarded project."
+        actions={canEdit ? <OsButton onClick={() => setNewBid(true)}>Start bid with AI</OsButton> : undefined}
       />
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Stage" className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--os-border)] p-1">
@@ -143,6 +148,10 @@ function ProposalsIndex() {
           })}
         </ul>
       </OsCard>
+      {newBid ? <OsDialog title="Start an AI bid" onClose={() => setNewBid(false)}>
+        <OsInput label="Bid name" value={bidName} onChange={(event) => setBidName(event.target.value)} placeholder="Project or customer name" maxLength={180} />
+        <div className="mt-4 flex flex-wrap justify-end gap-2"><OsButton variant="ghost" onClick={() => setNewBid(false)}>Cancel</OsButton>{bidName.trim() ? <StartBidButton input={{ name: bidName }} label="Create draft & start" /> : null}</div>
+      </OsDialog> : null}
     </div>
   );
 }

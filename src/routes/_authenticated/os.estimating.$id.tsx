@@ -1,5 +1,6 @@
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
+import { BidSessionPanel } from "@/components/os/bid-session-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -50,6 +51,10 @@ import {
 import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
+  validateSearch: (search: Record<string, unknown>): { version?: string; bid?: boolean } => ({
+    version: typeof search["version"] === "string" ? search["version"] : undefined,
+    bid: search["bid"] === true || search["bid"] === "true" ? true : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Bid development — DPG OS" },
@@ -74,6 +79,7 @@ function money2(value: number) {
 
 function BidWorkspace() {
   const { id } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { data: session } = useOsSession();
@@ -81,7 +87,10 @@ function BidWorkspace() {
   const { data: estimateData, isLoading, error: estimateError } = useEstimate(id);
 
   const versions = useMemo(() => estimateData?.versions ?? [], [estimateData?.versions]);
-  const [versionId, setVersionId] = useState<string | undefined>(undefined);
+  const [versionId, setVersionId] = useState<string | undefined>(search.version);
+  useEffect(() => {
+    if (search.version) setVersionId(search.version);
+  }, [search.version]);
   useEffect(() => {
     const firstVersion = versions[0];
     if (!versionId && firstVersion) setVersionId(firstVersion.id);
@@ -605,6 +614,7 @@ function BidWorkspace() {
           </p>
         ))}
       {/* Version bar */}
+      {version ? <BidSessionPanel key={version.id} versionId={version.id} versionNumber={version.version_number} name={estimate.name} locked={versionLocked} initiallyOpen={Boolean(search.bid)} /> : null}
       {version && detail ? (
         <BidStudioProgress
           status={version.status}

@@ -1,4 +1,5 @@
 import { ProjectPhotos } from "@/components/os/project-photos";
+import { StartBidButton } from "@/components/os/start-bid-button";
 import { RecordTimeline } from "@/components/os/record-timeline";
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
@@ -37,7 +38,7 @@ import {
 import { statusTone } from "./os.projects.index";
 
 export const Route = createFileRoute("/_authenticated/os/projects/$id")({
-  head: () => ({ meta: [{ title: "Project — DPG OS" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Project — DPG OS" }, { name: "description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:title", content: "Project — DPG OS" }, { property: "og:description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
     view:
       typeof search["view"] === "string" &&
@@ -215,6 +216,7 @@ function ProjectDetail() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="projects" id={p.id} />
+            <StartBidButton input={{ projectId: p.id }} />
             <ProjectStatusButton project={p} />
             <OsPill label={labelize(p.status)} tone={statusTone(p.status)} />
           </div>

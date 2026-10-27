@@ -2,7 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
 import process from "node:process";
 
-import { readAssistantContext, loadConversation, type AssistantContext } from "./assistant/context.server";
+import { readAssistantContext, loadConversation, bidConversationNote, type AssistantContext } from "./assistant/context.server";
 import { buildBusinessTools, buildVoiceProposalTools, WRITE_TOOLS } from "./assistant/tools.server";
 import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./assistant/prompt.server";
 import {
@@ -286,6 +286,7 @@ export function bindLiveConnection(
   let caller: AssistantContext | undefined;
   let conversationId: string | undefined;
   let contextKind: string | null = null;
+  let savedBidNote = "";
 
   function backendFor() {
     const all = caller ? buildBusinessTools(caller) : {};
@@ -303,6 +304,7 @@ SPOKEN MODE
 - To create a task, change a draft estimate or make a proposal PDF, call the tool: it only shows an approval card on screen. Tell them to tap Approve; never say it is done.
 
 ${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null })}
+${savedBidNote}
 Today is ${new Date().toISOString().slice(0, 10)}.`;
     return { tools, system };
   }
@@ -616,6 +618,7 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
       const conversation = await loadConversation(caller.supabase, requestedConversation);
       conversationId = conversation.id;
       contextKind = conversation.context_type;
+      savedBidNote = await bidConversationNote(caller, conversation);
     }
     if (closing || browser.readyState !== 1) return;
     startupTimer = setTimeout(() => {

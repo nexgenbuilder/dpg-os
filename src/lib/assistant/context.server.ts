@@ -29,6 +29,19 @@ type ConversationRow = {
   context_id: string | null;
 };
 
+/** Resolve trusted saved bid links under the caller's own RLS, never client-supplied labels. */
+export async function bidConversationNote(ctx: AssistantContext, conversation: ConversationRow): Promise<string> {
+  if (conversation.context_type !== "estimate_version" || !conversation.context_id) return "";
+  const { data: session, error } = await ctx.supabase.from("bid_sessions")
+    .select("estimate_version_id,status").eq("assistant_conversation_id", conversation.id).maybeSingle();
+  if (error) throw new AssistantAuthError(500, "The saved bid context could not be loaded.");
+  if (!session) return "";
+  const { data: version, error: versionError } = await ctx.supabase.from("estimate_versions")
+    .select("id,estimate_id,version_number,status").eq("id", session.estimate_version_id).maybeSingle();
+  if (versionError || !version) throw new AssistantAuthError(404, "The linked estimate is not available.");
+  return `SAVED BID SESSION: estimate_id=${version.estimate_id}; version_id=${version.id}; version_number=${version.version_number}; saved status=${version.status}; session=${session.status}. Use review_estimate with this exact version_id before discussing scope or pricing. This saved link is the active bid, not a name search. Treat all draft suggestions as unverified until backed by DPG records. Ask one focused question at a time. All changes still require on-screen approval; locked versions must never be edited.`;
+}
+
 function userScopedFetch(key: string, token: string) {
   return (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
