@@ -23,6 +23,8 @@ export const TOOL_LABELS: Record<string, string> = {
   start_bid: "Start a bid",
   log_communication: "Log a note",
   update_record_status: "Update status",
+  find_media: "Find media",
+  update_media: "Update media",
 };
 
 export function toolLabel(name: string | undefined): string {
