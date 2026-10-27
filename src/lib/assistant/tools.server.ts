@@ -1,6 +1,7 @@
+import { checkApproval } from "./approvals";
+import { matchesParsedQuery, parseMediaQuery } from "@/lib/media/media-query";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { checkApproval } from "./approvals";
 import { customerCreationOutcome, scopeChangePreview } from "../estimating/bid-changes";
 import { checkVoiceApproval, SENSITIVE_VOICE_TOOLS } from "./voice-confirm";
 
@@ -1704,11 +1705,8 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         if (args.category) q = q.eq("category", args.category.toLowerCase());
         const { data, error } = await q;
         if (error) return { count: 0, message: short(error.message, 160) };
-        const words = args.query.toLowerCase().split(/\s+/).filter(Boolean);
-        const hits = (data ?? []).filter((m) => {
-          const hay = [m.filename, m.alt_text ?? "", ...(m.tags ?? [])].join(" ").toLowerCase();
-          return words.every((w) => hay.includes(w));
-        });
+        const parsed = parseMediaQuery(args.query);
+        const hits = (data ?? []).filter((m) => matchesParsedQuery({ ...m, tags: m.tags ?? [] }, parsed));
         return {
           count: hits.length,
           assets: hits.slice(0, 20).map((m) => ({
