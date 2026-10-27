@@ -90,7 +90,7 @@ describe("eventHref", () => {
 describe("clip", () => {
   it("trims and truncates long text", () => {
     expect(clip("  hi  ")).toBe("hi");
-    expect(clip("x".repeat(200), 10)).toBe("xxxxxxxx…");
+    expect(clip("x".repeat(200), 10)).toBe("xxxxxxxxx…");
     expect(clip("   ")).toBeNull();
     expect(clip(null)).toBeNull();
   });
