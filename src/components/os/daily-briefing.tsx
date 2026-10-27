@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
@@ -14,10 +14,12 @@ const visitKey = (userId: string) => `dpg-os:last-visit:${userId}`;
 export function DailyBriefing() {
   const { data: session } = useOsSession();
   const [since, setSince] = useState<number | null>(null);
+  const read = useRef(false);
 
   // Remember the previous visit, then mark this one (stored on this device only).
   useEffect(() => {
-    if (!session) return;
+    if (!session || read.current) return;
+    read.current = true;
     const key = visitKey(session.userId);
     setSince(resolveSince(window.localStorage.getItem(key), Date.now()));
     window.localStorage.setItem(key, new Date().toISOString());
