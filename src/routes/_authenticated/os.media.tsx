@@ -891,6 +891,8 @@ function AssetDrawer({
 
           <MediaProjectLinks mediaId={item.id} />
 
+          <MediaEditHistory mediaId={item.id} version={`${item.filename}|${item.alt_text}|${item.tags.join()}|${item.visibility}|${item.category}|${item.is_archived}`} />
+
           <section>
             <p className="text-xs font-medium uppercase text-muted-foreground">Proposals</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1083,4 +1085,52 @@ function formatSize(bytes: number | null) {
   if (!bytes) return "—";
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const HISTORY_FIELD_LABELS: Record<string, string> = {
+  filename: "Filename", description: "Description", alt_text: "Description / alt text",
+  tags: "Tags", visibility: "Visibility", category: "Category", archived: "Archived",
+};
+
+function historyValue(field: string, v: string | null) {
+  if (v == null || v === "") return "—";
+  if (field === "visibility") return visibilityLabel(v as Visibility);
+  if (field === "archived") return v === "true" ? "Yes" : "No";
+  return v;
+}
+
+function MediaEditHistory({ mediaId, version }: { mediaId: string; version: string }) {
+  const q = useQuery({
+    queryKey: ["media-edit-history", mediaId, version],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("media_edit_history")
+        .select("id, field, previous_value, new_value, changed_by, created_at")
+        .eq("media_id", mediaId).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const ids = [...new Set((data ?? []).map((r) => r.changed_by).filter(Boolean))] as string[];
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+        (people ?? []).forEach((p) => names.set(p.id, p.full_name || "Teammate"));
+      }
+      return (data ?? []).map((r) => ({ ...r, who: r.changed_by ? names.get(r.changed_by) ?? "Teammate" : "System" }));
+    },
+  });
+  return (
+    <section>
+      <p className="text-xs font-medium uppercase text-muted-foreground">Edit history</p>
+      {q.isLoading ? <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+        : !q.data?.length ? <p className="mt-2 text-xs text-muted-foreground">No edits since history started.</p>
+        : (
+          <ul className="mt-2 space-y-2">
+            {q.data.map((r) => (
+              <li key={r.id} className="rounded-lg border border-[var(--os-border)] p-2 text-xs">
+                <p className="text-muted-foreground">{r.who} · {shortDate(r.created_at)} · {HISTORY_FIELD_LABELS[r.field] ?? r.field}</p>
+                <p className="mt-1 break-words"><span className="text-muted-foreground line-through">{historyValue(r.field, r.previous_value)}</span> → <span className="text-foreground">{historyValue(r.field, r.new_value)}</span></p>
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
+  );
 }

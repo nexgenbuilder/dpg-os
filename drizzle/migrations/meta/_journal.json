@@ -176,6 +176,20 @@
       "when": 1793117791412,
       "tag": "0024_media_content_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793120529791,
+      "tag": "0025_media_edit_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793120551259,
+      "tag": "0026_media_edit_history_filename",
+      "breakpoints": true
     }
   ]
 }
