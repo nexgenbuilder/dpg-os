@@ -1,4 +1,5 @@
 import { EstimateAward } from "@/components/os/estimate-award";
+import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -50,7 +51,15 @@ import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-v
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
   head: () => ({
-    meta: [{ title: "Bid development — DPG OS" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Bid development — DPG OS" },
+      { name: "description", content: "Develop DPG construction bids, review pricing and prepare proposals in one workspace." },
+      { property: "og:title", content: "Bid development — DPG OS" },
+      { property: "og:description", content: "Develop DPG construction bids, review pricing and prepare proposals in one workspace." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: BidWorkspace,
 });
@@ -73,7 +82,8 @@ function BidWorkspace() {
   const versions = useMemo(() => estimateData?.versions ?? [], [estimateData?.versions]);
   const [versionId, setVersionId] = useState<string | undefined>(undefined);
   useEffect(() => {
-    if (!versionId && versions.length) setVersionId(versions[0]!.id);
+    const firstVersion = versions[0];
+    if (!versionId && firstVersion) setVersionId(firstVersion.id);
   }, [versions, versionId]);
 
   const version = versions.find((v) => v.id === versionId) ?? versions[0];
@@ -530,7 +540,7 @@ function BidWorkspace() {
   );
 
   return (
-    <>
+    <div id="bid-discovery">
       <OsPageHeader
         eyebrow={`Bid development · ${estimate.estimate_code}`}
         title={estimate.name}
@@ -594,6 +604,22 @@ function BidWorkspace() {
           </p>
         ))}
       {/* Version bar */}
+      {version && detail ? (
+        <BidStudioProgress
+          status={version.status}
+          scopeCount={detail.scopes.length}
+          lineCount={detail.lines.length}
+          sellingPrice={Number(version.selling_price)}
+          estimateId={id}
+          versionId={version.id}
+          onStep={(stage) => {
+            const target = stage === "Discovery" ? "bid-discovery" : stage === "Scope" ? "bid-scopes" : stage === "Pricing" ? "bid-pricing" : "bid-review";
+            document.getElementById(target)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+            document.getElementById(target)?.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
+      <div id="bid-review" tabIndex={-1} className="scroll-mt-5 outline-none">
       <OsCard className="mb-5">
         <div className="flex flex-wrap items-end gap-3">
           <OsSelect
@@ -675,6 +701,7 @@ function BidWorkspace() {
           </p>
         ) : null}
       </OsCard>
+      </div>
 
       <EstimateVersionHistory
         versions={versions}
@@ -684,7 +711,7 @@ function BidWorkspace() {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         {/* Scopes */}
-        <div className="space-y-4">
+        <div id="bid-scopes" tabIndex={-1} className="scroll-mt-5 space-y-4 outline-none">
           {(detail?.scopes ?? []).length === 0 ? (
             <OsCard>
               <OsEmpty message="No scopes yet. Add the first scope of work." />
@@ -1012,7 +1039,7 @@ function BidWorkspace() {
         </div>
 
         {/* Financial panel */}
-        <div className="space-y-4 xl:sticky xl:top-4 xl:self-start xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+        <div id="bid-pricing" tabIndex={-1} className="scroll-mt-5 space-y-4 outline-none xl:sticky xl:top-4 xl:self-start xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
           <OsCard>
             <h2 className="display mb-4 text-xl">Financial summary</h2>
             <dl className="space-y-2 text-sm">
