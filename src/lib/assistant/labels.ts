@@ -17,6 +17,12 @@ export const TOOL_LABELS: Record<string, string> = {
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
+  find_or_check_customer: "Check existing customers",
+  create_customer: "Create a customer",
+  create_opportunity: "Create an opportunity",
+  start_bid: "Start a bid",
+  log_communication: "Log a note",
+  update_record_status: "Update status",
 };
 
 export function toolLabel(name: string | undefined): string {
