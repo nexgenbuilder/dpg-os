@@ -1,4 +1,5 @@
 import { useChat } from "@ai-sdk/react";
+import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import type { ChatAddToolApproveResponseFunction, UIMessage } from "ai";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrainIcon, Check, ChevronDownIcon, Copy, DraftingCompassIcon, Loader2, Mic, RotateCcw, ShieldCheck, Square } from "lucide-react";
@@ -56,6 +57,8 @@ export function AssistantChat({
     id: threadId,
     messages: initialMessages,
     transport,
+    // After Approve/Cancel, send the decision so the server can run or skip the action.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // Saved history is refreshed as soon as an answer is stored, so reopening never shows stale data.
     onFinish: () => {
       void queryClient.invalidateQueries({ queryKey: ["assistant", "messages", threadId] });
