@@ -10,9 +10,18 @@ export const Route = createFileRoute("/api/assistant-action")({
       POST: async ({ request }) => {
         try {
           const ctx = await readAssistantContext(request);
-          const parsed = z.object({ id: z.string().min(6).max(80), approved: z.boolean() }).safeParse(await request.json().catch(() => null));
+          const parsed = z
+            .object({
+              id: z.string().min(6).max(80),
+              approved: z.boolean(),
+              via: z.enum(["tap", "voice"]).optional(),
+              phrases: z.array(z.string().max(200)).max(4).optional(),
+            })
+            .safeParse(await request.json().catch(() => null));
           if (!parsed.success) return Response.json({ ok: false, message: "Incomplete request." }, { status: 400 });
-          return Response.json(await decideVoiceAction(ctx, parsed.data.id, parsed.data.approved));
+          const { id, approved, via, phrases } = parsed.data;
+          const spoken = via === "voice" ? { phrases: phrases ?? [] } : undefined;
+          return Response.json(await decideVoiceAction(ctx, id, approved, spoken));
         } catch (e) {
           const status = e instanceof AssistantAuthError ? e.status : 500;
           return Response.json({ ok: false, message: e instanceof Error ? e.message : "Failed." }, { status });
