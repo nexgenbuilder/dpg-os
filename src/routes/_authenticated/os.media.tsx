@@ -23,10 +23,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { findMediaReferences, type MediaReference } from "@/lib/media-references";
 import { uploadLibraryMedia, ALLOWED_MEDIA, DuplicateMediaError, type UploadSettings } from "@/lib/media/library-upload";
 import { analyzeMediaAsset } from "@/lib/media/media.functions";
+import { matchesParsedQuery, parseMediaQuery } from "@/lib/media/media-query";
 import {
   UPLOAD_CATEGORIES,
   VISIBILITIES,
-  matchesMediaSearch,
   normalizeTags,
   visibilityChangeBlocker,
   visibilityLabel,
