@@ -1394,9 +1394,9 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
           requested_by: ctx.userId,
           prompt: short(args.description || args.title, 500),
           action_type: "create_task",
-          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
+          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId, assigned_to: assignee },
           status: "EXECUTED",
-          result: `Task ${data.id} created`,
+          result: assigneeName ? `Task handed off to ${assigneeName}` : `Task ${data.id} created`,
         });
 
         return {
