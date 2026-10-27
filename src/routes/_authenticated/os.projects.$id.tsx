@@ -1,6 +1,6 @@
 import { ProjectPhotos } from "@/components/os/project-photos";
 import { StartBidButton } from "@/components/os/start-bid-button";
-import { RecordTimeline } from "@/components/os/record-timeline";
+import { ProjectTimeline } from "@/components/os/project-timeline";
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
 import { ProjectChangeOrders } from "@/components/os/project-change-orders";
@@ -45,7 +45,6 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
       [
         "overview",
         "photos",
-        "history",
         "scope",
         "materials",
         "changes",
@@ -53,7 +52,6 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
         "tasks",
         "timeline",
         "client",
-        "activity",
       ].includes(search["view"])
         ? search["view"]
         : "overview",
@@ -81,7 +79,6 @@ function ProjectDetail() {
         payments,
         expenses,
         tasks,
-        activities,
         materials,
         budget,
         profiles,
@@ -99,12 +96,6 @@ function ProjectDetail() {
           .eq("related_type", "project")
           .eq("related_id", id)
           .order("due_at"),
-        supabase
-          .from("activities")
-          .select("*")
-          .eq("related_type", "project")
-          .eq("related_id", id)
-          .order("created_at", { ascending: false }),
         loadProjectMaterials(id),
         loadOriginalProjectBudget(id),
         supabase.from("profiles").select("id, full_name"),
@@ -118,7 +109,6 @@ function ProjectDetail() {
         payments,
         expenses,
         tasks,
-        activities,
         profiles,
       ]) {
         if (result.error) throw result.error;
@@ -151,7 +141,6 @@ function ProjectDetail() {
         payments: payments.data ?? [],
         expenses: expenses.data ?? [],
         tasks: tasks.data ?? [],
-        activities: activities.data ?? [],
         materials: materials.data,
         budget: budget.data,
         schemaReady: changeOrders.schemaReady && materials.schemaReady && budget.schemaReady,
@@ -291,8 +280,6 @@ function ProjectDetail() {
           { id: "timeline", label: "Timeline" },
           { id: "client", label: "Client" },
           { id: "photos", label: "Photos" },
-          { id: "history", label: "History" },
-          { id: "activity", label: "Activity" },
         ]}
         active={tab}
         onChange={setTab}
@@ -539,28 +526,7 @@ function ProjectDetail() {
       ) : null}
 
       {tab === "photos" ? <ProjectPhotos projectId={id} /> : null}
-      {tab === "history" ? <RecordTimeline projectId={id} /> : null}
-      {tab === "timeline" ? (
-        <OsCard>
-          <ul className="space-y-4">
-            {(data?.milestones ?? []).map((m) => (
-              <li key={m.id} className="flex items-start gap-4 border-l-2 border-accent/50 pl-4">
-                <div>
-                  <p className="text-sm text-foreground">{m.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Due {shortDate(m.due_date)}
-                    {m.completed_at ? ` · completed ${shortDate(m.completed_at)}` : ""}
-                  </p>
-                </div>
-                {m.completed_at ? <OsPill label="Complete" tone="good" /> : <OsPill label="Open" />}
-              </li>
-            ))}
-          </ul>
-          {(data?.milestones ?? []).length === 0 ? (
-            <OsEmpty message="No milestones scheduled." />
-          ) : null}
-        </OsCard>
-      ) : null}
+      {tab === "timeline" ? <ProjectTimeline projectId={id} /> : null}
 
       {tab === "client" ? (
         <OsCard>
@@ -604,25 +570,6 @@ function ProjectDetail() {
         </OsCard>
       ) : null}
 
-      {tab === "activity" ? (
-        <OsCard>
-          {(data?.activities ?? []).length === 0 ? (
-            <OsEmpty message="No activity recorded yet." />
-          ) : (
-            <ul className="space-y-4">
-              {(data?.activities ?? []).map((a) => (
-                <li key={a.id} className="border-l-2 border-accent/50 pl-4">
-                  <p className="text-sm text-foreground">{a.title}</p>
-                  {a.body ? <p className="mt-1 text-xs text-muted-foreground">{a.body}</p> : null}
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    {shortDate(a.created_at)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </OsCard>
-      ) : null}
     </>
   );
 }
