@@ -127,6 +127,13 @@
       "when": 1793090831957,
       "tag": "0017_saved_bid_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793094442348,
+      "tag": "0018_voice_approval_method",
+      "breakpoints": true
     }
   ]
 }

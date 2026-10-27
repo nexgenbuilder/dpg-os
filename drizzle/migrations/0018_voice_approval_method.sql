@@ -1,0 +1,2 @@
+ALTER TABLE public.ai_action_requests ADD COLUMN IF NOT EXISTS decided_via text CHECK (decided_via IN ('tap','voice'));
+ALTER TABLE public.ai_action_requests ADD COLUMN IF NOT EXISTS voice_phrase text CHECK (char_length(voice_phrase) <= 400);
