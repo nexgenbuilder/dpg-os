@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Mic, MicOff, PhoneOff, Play, AudioLines } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Play, AudioLines, ShieldCheck } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,35 @@ import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { supabase } from "@/integrations/supabase/client";
 
 type Caption = { role: "user" | "assistant"; text: string };
+type Proposal = { id: string; label: string; args: Record<string, unknown>; state: "waiting" | "working" | "done" | "failed"; message?: string };
+
+function describe(args: Record<string, unknown>) {
+  return Object.entries(args)
+    .filter(([k, v]) => v !== "" && v !== null && v !== undefined && !/(_id|revision)$/.test(k))
+    .map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`)
+    .join(" · ");
+}
 
 /** Two-way spoken conversation; the transcript is saved into this thread when the call ends. */
 export function AssistantVoice({ threadId }: { threadId: string }) {
   const queryClient = useQueryClient();
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [thinking, setThinking] = useState(false);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+
+  const decide = useCallback(async (id: string, approved: boolean) => {
+    setProposals((prev) => prev.map((p) => (p.id === id ? { ...p, state: "working" } : p)));
+    const { data } = await supabase.auth.getSession();
+    const res = await fetch("/api/assistant-action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+      body: JSON.stringify({ id, approved }),
+    }).then((r) => r.json()).catch(() => ({ ok: false, message: "Could not reach the server." }));
+    const r = res as { ok?: boolean; message?: string; result?: { message?: string } };
+    const message = r.message ?? r.result?.message ?? (approved ? "Done." : "Cancelled.");
+    setProposals((prev) => prev.map((p) => (p.id === id ? { ...p, state: r.ok ? "done" : "failed", message: approved && r.ok ? "Approved and saved." : message } : p)));
+    void queryClient.invalidateQueries();
+  }, [queryClient]);
 
   const onEvent = useCallback(
     (event: LiveEvent) => {
@@ -31,6 +54,10 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
         if (role === "assistant") setThinking(false);
       }
       if (type === "app.delegation.pending") setThinking(true);
+      if (type === "app.action.proposed") {
+        const a = (event as { action?: { id: string; label: string; args: Record<string, unknown> } }).action;
+        if (a?.id) setProposals((prev) => [...prev.filter((p) => p.id !== a.id), { ...a, state: "waiting" }]);
+      }
       if (type === "app.closed") {
         setThinking(false);
         // The server saves the transcript as the call closes; refresh shortly after.
@@ -122,6 +149,27 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
             ? "Microphone access is blocked. Allow it in your browser and try again."
             : voice.error}
         </p>
+      ) : null}
+      {proposals.length ? (
+        <div className="mx-auto mt-2 max-w-3xl space-y-2">
+          {proposals.map((p) => (
+            <div key={p.id} className="rounded-lg border border-accent/50 bg-accent/10 p-3">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                <ShieldCheck className="size-4 text-accent" /> {p.label} — needs your approval
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{describe(p.args) || "No details."}</p>
+              {p.state === "waiting" || p.state === "working" ? (
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" disabled={p.state === "working"} onClick={() => decide(p.id, true)}>Approve</Button>
+                  <Button size="sm" variant="outline" disabled={p.state === "working"} onClick={() => decide(p.id, false)}>Cancel</Button>
+                  <span className="self-center text-xs text-muted-foreground">Works once, expires in 15 minutes.</span>
+                </div>
+              ) : (
+                <p className={`mt-2 text-xs ${p.state === "failed" ? "text-destructive" : "text-foreground"}`}>{p.message}</p>
+              )}
+            </div>
+          ))}
+        </div>
       ) : null}
       {!idle && captions.length ? (
         <div className="mx-auto mt-2 max-h-32 max-w-3xl space-y-1 overflow-y-auto text-xs">
