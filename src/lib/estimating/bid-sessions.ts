@@ -5,10 +5,10 @@ export type BidStartInput = { versionId?: string; opportunityId?: string; projec
 
 export async function startBidSession(input: BidStartInput) {
   const { data, error } = await supabase.rpc("start_bid_session", {
-    _version_id: input.versionId,
-    _opportunity_id: input.opportunityId,
-    _project_id: input.projectId,
-    _name: input.name?.trim(),
+    ...(input.versionId ? { _version_id: input.versionId } : {}),
+    ...(input.opportunityId ? { _opportunity_id: input.opportunityId } : {}),
+    ...(input.projectId ? { _project_id: input.projectId } : {}),
+    ...(input.name?.trim() ? { _name: input.name.trim() } : {}),
   });
   if (error) throw new Error(error.message);
   const result = data?.[0];
