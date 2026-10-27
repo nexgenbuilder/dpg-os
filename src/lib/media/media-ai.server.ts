@@ -64,7 +64,7 @@ export async function analyzeMedia(supabase: Client, userId: string, mediaId: st
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: blob, error: dl } = await supabaseAdmin.storage
     .from(media.storage_bucket)
-    .download(media.storage_path);
+    .download(media.storage_path!);
   if (dl || !blob) {
     await upsert(supabase, mediaId, { status: "failed", error: "The file could not be read." });
     return { status: "failed" as const, message: "The file could not be read." };
