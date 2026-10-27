@@ -58,6 +58,7 @@ export type MediaRow = {
   storage_path: string | null;
   storage_bucket: string;
   media_kind: string;
+  poster_url?: string | null;
   is_archived: boolean;
   created_at: string;
   visibility: string;
@@ -87,7 +88,7 @@ function useMediaData() {
           supabase
             .from("media")
             .select(
-              "id, filename, url, alt_text, mime_type, size_bytes, storage_path, storage_bucket, media_kind, is_archived, created_at, visibility, category, tags, uploaded_by",
+              "id, filename, url, alt_text, mime_type, size_bytes, storage_path, storage_bucket, media_kind, poster_url, is_archived, created_at, visibility, category, tags, uploaded_by",
             )
             .order("created_at", { ascending: false })
             .limit(1000),
