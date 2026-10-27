@@ -37,6 +37,8 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   const handsFreeRef = useRef(false);
   const utterance = useRef("");
   const handled = useRef(false);
+  const hfPending = useRef(false);
+  const [hfNotice, setHfNotice] = useState<string | null>(null);
   proposalsRef.current = proposals;
   handsFreeRef.current = handsFree;
 
@@ -65,7 +67,35 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   /** In hands-free mode, a clear spoken "approve"/"cancel" decides the oldest waiting card. */
   const onSpoken = useCallback(
     (text: string) => {
-      if (!handsFreeRef.current || handled.current) return;
+      if (handled.current) return;
+      // Spoken hands-free switch: "turn on hands-free" then a clear "yes"; "turn off hands-free" is immediate.
+      const command = matchHandsFreeCommand(text);
+      if (command === "off") {
+        handled.current = true;
+        hfPending.current = false;
+        setHfNotice(handsFreeRef.current ? "Hands-free turned off by voice." : null);
+        return setHandsFree(false);
+      }
+      if (command === "on" && !handsFreeRef.current) {
+        handled.current = true;
+        hfPending.current = true;
+        return setHfNotice("Say “yes” to turn on hands-free approvals.");
+      }
+      if (hfPending.current) {
+        if (isPlainYes(text)) {
+          handled.current = true;
+          hfPending.current = false;
+          setHfNotice("Hands-free turned on by voice. Say “turn off hands-free” anytime.");
+          return setHandsFree(true);
+        }
+        if (matchVoiceDecision(text) === "cancel") {
+          handled.current = true;
+          hfPending.current = false;
+          return setHfNotice(null);
+        }
+        return;
+      }
+      if (!handsFreeRef.current) return;
       const target = proposalsRef.current.find((p) => p.state === "waiting");
       if (!target) return;
       const decision = matchVoiceDecision(text);
@@ -124,7 +154,11 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
   const voice = useLiveVoice({ onEvent, startPayload });
   const idle = voice.status === "idle" || voice.status === "closed";
   useEffect(() => {
-    if (idle) setHandsFree(false);
+    if (idle) {
+      setHandsFree(false);
+      setHfNotice(null);
+      hfPending.current = false;
+    }
   }, [idle]);
 
   const label =
