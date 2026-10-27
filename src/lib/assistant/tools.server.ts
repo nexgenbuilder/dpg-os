@@ -1,6 +1,5 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { checkApproval } from "./approvals";
 import { customerCreationOutcome, scopeChangePreview } from "../estimating/bid-changes";
 import { checkVoiceApproval, SENSITIVE_VOICE_TOOLS } from "./voice-confirm";
 
