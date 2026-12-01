@@ -86,6 +86,8 @@ import { Route as AuthenticatedOsProjectsIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedOsPropertiesIndexRouteImport } from './routes/_authenticated/os.properties.index'
 import { Route as AuthenticatedOsPropertiesIdRouteImport } from './routes/_authenticated/os.properties.$id'
 import { Route as AuthenticatedOsProposalVersionIdRouteImport } from './routes/_authenticated/os.proposal.$versionId'
+import { Route as AuthenticatedOsSopsIndexRouteImport } from './routes/_authenticated/os.sops.index'
+import { Route as AuthenticatedOsSopsSlugRouteImport } from './routes/_authenticated/os.sops.$slug'
 import { Route as ApiPublicMediaIdRouteImport } from './routes/api/public/media.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -506,6 +508,17 @@ const AuthenticatedOsProposalVersionIdRoute =
     path: '/proposal/$versionId',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsSopsIndexRoute =
+  AuthenticatedOsSopsIndexRouteImport.update({
+    id: '/sops/',
+    path: '/sops/',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
+const AuthenticatedOsSopsSlugRoute = AuthenticatedOsSopsSlugRouteImport.update({
+  id: '/sops/$slug',
+  path: '/sops/$slug',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const ApiPublicMediaIdRoute = ApiPublicMediaIdRouteImport.update({
   id: '/api/public/media/$id',
   path: '/api/public/media/$id',
@@ -580,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
   '/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
+  '/os/sops/$slug': typeof AuthenticatedOsSopsSlugRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
@@ -590,6 +604,7 @@ export interface FileRoutesByFullPath {
   '/os/opportunities/': typeof AuthenticatedOsOpportunitiesIndexRoute
   '/os/projects/': typeof AuthenticatedOsProjectsIndexRoute
   '/os/properties/': typeof AuthenticatedOsPropertiesIndexRoute
+  '/os/sops/': typeof AuthenticatedOsSopsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -647,6 +662,7 @@ export interface FileRoutesByTo {
   '/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
   '/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
+  '/os/sops/$slug': typeof AuthenticatedOsSopsSlugRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/os/blog': typeof AuthenticatedOsBlogIndexRoute
   '/os/companies': typeof AuthenticatedOsCompaniesIndexRoute
@@ -657,6 +673,7 @@ export interface FileRoutesByTo {
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesIndexRoute
   '/os/projects': typeof AuthenticatedOsProjectsIndexRoute
   '/os/properties': typeof AuthenticatedOsPropertiesIndexRoute
+  '/os/sops': typeof AuthenticatedOsSopsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -728,6 +745,7 @@ export interface FileRoutesById {
   '/_authenticated/os/projects/$id': typeof AuthenticatedOsProjectsIdRoute
   '/_authenticated/os/properties/$id': typeof AuthenticatedOsPropertiesIdRoute
   '/_authenticated/os/proposal/$versionId': typeof AuthenticatedOsProposalVersionIdRoute
+  '/_authenticated/os/sops/$slug': typeof AuthenticatedOsSopsSlugRoute
   '/api/public/media/$id': typeof ApiPublicMediaIdRoute
   '/_authenticated/os/blog/': typeof AuthenticatedOsBlogIndexRoute
   '/_authenticated/os/companies/': typeof AuthenticatedOsCompaniesIndexRoute
@@ -738,6 +756,7 @@ export interface FileRoutesById {
   '/_authenticated/os/opportunities/': typeof AuthenticatedOsOpportunitiesIndexRoute
   '/_authenticated/os/projects/': typeof AuthenticatedOsProjectsIndexRoute
   '/_authenticated/os/properties/': typeof AuthenticatedOsPropertiesIndexRoute
+  '/_authenticated/os/sops/': typeof AuthenticatedOsSopsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -809,6 +828,7 @@ export interface FileRouteTypes {
     | '/os/projects/$id'
     | '/os/properties/$id'
     | '/os/proposal/$versionId'
+    | '/os/sops/$slug'
     | '/api/public/media/$id'
     | '/os/blog/'
     | '/os/companies/'
@@ -819,6 +839,7 @@ export interface FileRouteTypes {
     | '/os/opportunities/'
     | '/os/projects/'
     | '/os/properties/'
+    | '/os/sops/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -876,6 +897,7 @@ export interface FileRouteTypes {
     | '/os/projects/$id'
     | '/os/properties/$id'
     | '/os/proposal/$versionId'
+    | '/os/sops/$slug'
     | '/api/public/media/$id'
     | '/os/blog'
     | '/os/companies'
@@ -886,6 +908,7 @@ export interface FileRouteTypes {
     | '/os/opportunities'
     | '/os/projects'
     | '/os/properties'
+    | '/os/sops'
   id:
     | '__root__'
     | '/'
@@ -956,6 +979,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/projects/$id'
     | '/_authenticated/os/properties/$id'
     | '/_authenticated/os/proposal/$versionId'
+    | '/_authenticated/os/sops/$slug'
     | '/api/public/media/$id'
     | '/_authenticated/os/blog/'
     | '/_authenticated/os/companies/'
@@ -966,6 +990,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/opportunities/'
     | '/_authenticated/os/projects/'
     | '/_authenticated/os/properties/'
+    | '/_authenticated/os/sops/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1534,6 +1559,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsProposalVersionIdRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/sops/': {
+      id: '/_authenticated/os/sops/'
+      path: '/sops'
+      fullPath: '/os/sops/'
+      preLoaderRoute: typeof AuthenticatedOsSopsIndexRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/sops/$slug': {
+      id: '/_authenticated/os/sops/$slug'
+      path: '/sops/$slug'
+      fullPath: '/os/sops/$slug'
+      preLoaderRoute: typeof AuthenticatedOsSopsSlugRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/api/public/media/$id': {
       id: '/api/public/media/$id'
       path: '/api/public/media/$id'
@@ -1729,6 +1768,8 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsWorkOrdersRoute: typeof AuthenticatedOsWorkOrdersRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
   AuthenticatedOsProposalVersionIdRoute: typeof AuthenticatedOsProposalVersionIdRoute
+  AuthenticatedOsSopsSlugRoute: typeof AuthenticatedOsSopsSlugRoute
+  AuthenticatedOsSopsIndexRoute: typeof AuthenticatedOsSopsIndexRoute
 }
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
@@ -1764,6 +1805,8 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsWorkOrdersRoute: AuthenticatedOsWorkOrdersRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
   AuthenticatedOsProposalVersionIdRoute: AuthenticatedOsProposalVersionIdRoute,
+  AuthenticatedOsSopsSlugRoute: AuthenticatedOsSopsSlugRoute,
+  AuthenticatedOsSopsIndexRoute: AuthenticatedOsSopsIndexRoute,
 }
 
 const AuthenticatedOsRouteWithChildren = AuthenticatedOsRoute._addFileChildren(

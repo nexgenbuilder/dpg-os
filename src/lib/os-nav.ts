@@ -136,6 +136,7 @@ export const navGroups: NavGroup[] = [
     collapsible: true,
     items: [
       { label: "Library", to: "/os/library", icon: BookOpen },
+      { label: "SOPs", to: "/os/sops", icon: BookOpen },
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
       { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {

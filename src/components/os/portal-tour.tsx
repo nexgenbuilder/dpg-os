@@ -189,6 +189,16 @@ export function PortalTour({
           >
             Open {step.title} <ExternalLink className="h-3.5 w-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              navigate({ to: "/os/sops" });
+              onOpenChange(false);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[var(--os-border)] px-3 py-2 text-xs font-medium text-accent hover:border-accent"
+          >
+            Open SOPs
+          </button>
 
           <div className="flex items-center gap-2">
             <button

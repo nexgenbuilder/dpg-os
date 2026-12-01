@@ -7,6 +7,7 @@ import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BidDocuments } from "@/components/os/bid-documents";
 import { BidWhatIf } from "@/components/os/bid-what-if";
 import { InternalPdfButton } from "@/components/os/internal-pdf-button";
+import { RecordMediaPanel } from "@/components/os/record-media-panel";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1320,6 +1321,17 @@ function BidWorkspace() {
           </OsCard>
         </div>
       </div>
+
+      {version ? (
+        <div className="mt-6">
+          <RecordMediaPanel
+            recordType="estimate_version"
+            recordId={version.id}
+            projectId={estimate?.project_id ?? null}
+            locked={versionLocked}
+          />
+        </div>
+      ) : null}
 
       {/* Dialogs */}
       {removal ? (

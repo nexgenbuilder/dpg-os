@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BeforeAfterComparisonsPanel } from "@/components/os/before-after-slider";
 import {
   CheckSquare,
   Grid2X2,
@@ -533,6 +534,9 @@ function MediaStudio() {
               ))}
             </OsCard>
           )}
+          <div className="mt-6">
+            <BeforeAfterComparisonsPanel />
+          </div>
         </>
       ) : null}
 

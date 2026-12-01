@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { OsActionButton, OsActionLink } from "./os-actions";
+import { RecordMediaPanel } from "./record-media-panel";
 import { OsButton, OsDialog } from "./os-form";
 import { OsField, labelize, shortDate } from "./os-ui";
 
@@ -120,6 +121,15 @@ function FinancialRecord({ kind, id, onClose }: { kind: Kind; id: string; onClos
               <OsFinancialRecordButton kind="invoices" id={record["invoice_id"]} />
             ) : null}
           </div>
+          {kind === "invoices" ? (
+            <div className="mt-5">
+              <RecordMediaPanel
+                recordType="invoice"
+                recordId={id}
+                projectId={typeof record["project_id"] === "string" ? record["project_id"] : null}
+              />
+            </div>
+          ) : null}
         </>
       )}
       <div className="mt-5 flex justify-end">

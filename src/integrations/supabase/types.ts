@@ -3515,6 +3515,69 @@ export type Database = {
           },
         ]
       }
+      media_comparisons: {
+        Row: {
+          after_media_id: string
+          before_media_id: string
+          caption: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          project_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          after_media_id: string
+          before_media_id: string
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          after_media_id?: string
+          before_media_id?: string
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_comparisons_after_media_id_fkey"
+            columns: ["after_media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_comparisons_before_media_id_fkey"
+            columns: ["before_media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_comparisons_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_comparisons_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_edit_history: {
         Row: {
           changed_by: string | null
@@ -4693,6 +4756,55 @@ export type Database = {
             columns: ["version_id"]
             isOneToOne: false
             referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      record_media: {
+        Row: {
+          caption: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          media_id: string
+          record_id: string
+          record_type: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          media_id: string
+          record_id: string
+          record_type: string
+          sort_order?: number
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          media_id?: string
+          record_id?: string
+          record_type?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "record_media_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_media_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
         ]

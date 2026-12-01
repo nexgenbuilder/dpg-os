@@ -1,4 +1,5 @@
 import { ProjectPhotos } from "@/components/os/project-photos";
+import { BeforeAfterComparisonsPanel } from "@/components/os/before-after-slider";
 import { StartBidButton } from "@/components/os/start-bid-button";
 import { TeamChatButton } from "@/components/os/team-chat-button";
 import { ProjectTimeline } from "@/components/os/project-timeline";
@@ -527,7 +528,12 @@ function ProjectDetail() {
         </OsCard>
       ) : null}
 
-      {tab === "photos" ? <ProjectPhotos projectId={id} /> : null}
+      {tab === "photos" ? (
+        <div className="space-y-6">
+          <ProjectPhotos projectId={id} />
+          <BeforeAfterComparisonsPanel projectId={id} />
+        </div>
+      ) : null}
       {tab === "timeline" ? <ProjectTimeline projectId={id} /> : null}
 
       {tab === "client" ? (
