@@ -1,10 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  AlertTriangle,
   Bell,
   Bot,
   Building2,
   CalendarCheck,
+  BookOpen,
   CheckCircle2,
+  ClipboardList,
+  Clock,
   DollarSign,
   FileSignature,
   FileText,
@@ -90,6 +94,8 @@ export const navGroups: NavGroup[] = [
       { label: "Proposal Studio", to: "/os/proposals", icon: FileSignature },
       { label: "Approvals", to: "/os/approvals", icon: CheckCircle2 },
       { label: "Projects", to: "/os/projects", icon: HardHat },
+      { label: "Work Orders", to: "/os/work-orders", icon: ClipboardList },
+      { label: "Blockers", to: "/os/blockers", icon: AlertTriangle },
       { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
       { label: "Messages", to: "/os/messages", icon: MessageCircle },
       { label: "Media Studio", to: "/os/media", icon: Images },
@@ -112,6 +118,12 @@ export const navGroups: NavGroup[] = [
       { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
       { label: "Labor & subcontractors", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
       {
+        label: "Payroll & Timesheets",
+        to: "/os/payroll",
+        icon: Clock,
+        roles: ["owner_admin", "admin", "accounting", "project_manager"],
+      },
+      {
         label: "Financials",
         to: "/os/financials",
         icon: DollarSign,
@@ -123,6 +135,7 @@ export const navGroups: NavGroup[] = [
     title: "Reports & tools",
     collapsible: true,
     items: [
+      { label: "Library", to: "/os/library", icon: BookOpen },
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
       { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {

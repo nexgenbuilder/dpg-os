@@ -30,6 +30,7 @@ import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as ApiAssistantActionRouteImport } from './routes/api/assistant-action'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
+import { Route as ClientTokenRouteImport } from './routes/client.$token'
 import { Route as JournalIndexRouteImport } from './routes/journal.index'
 import { Route as JournalSlugRouteImport } from './routes/journal.$slug'
 import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
@@ -40,6 +41,7 @@ import { Route as AuthenticatedOsAppearanceRouteImport } from './routes/_authent
 import { Route as AuthenticatedOsApprovalsRouteImport } from './routes/_authenticated/os.approvals'
 import { Route as AuthenticatedOsAskRouteImport } from './routes/_authenticated/os.ask'
 import { Route as AuthenticatedOsAutomationsRouteImport } from './routes/_authenticated/os.automations'
+import { Route as AuthenticatedOsBlockersRouteImport } from './routes/_authenticated/os.blockers'
 import { Route as AuthenticatedOsBlogRouteImport } from './routes/_authenticated/os.blog'
 import { Route as AuthenticatedOsCommunicationsRouteImport } from './routes/_authenticated/os.communications'
 import { Route as AuthenticatedOsCompaniesRouteImport } from './routes/_authenticated/os.companies'
@@ -49,17 +51,20 @@ import { Route as AuthenticatedOsFinancialsRouteImport } from './routes/_authent
 import { Route as AuthenticatedOsInventoryRouteImport } from './routes/_authenticated/os.inventory'
 import { Route as AuthenticatedOsLaborRouteImport } from './routes/_authenticated/os.labor'
 import { Route as AuthenticatedOsLeadsRouteImport } from './routes/_authenticated/os.leads'
+import { Route as AuthenticatedOsLibraryRouteImport } from './routes/_authenticated/os.library'
 import { Route as AuthenticatedOsMaterialsRouteImport } from './routes/_authenticated/os.materials'
 import { Route as AuthenticatedOsMediaRouteImport } from './routes/_authenticated/os.media'
 import { Route as AuthenticatedOsMessagesRouteImport } from './routes/_authenticated/os.messages'
 import { Route as AuthenticatedOsNotificationsRouteImport } from './routes/_authenticated/os.notifications'
 import { Route as AuthenticatedOsOpportunitiesRouteImport } from './routes/_authenticated/os.opportunities'
+import { Route as AuthenticatedOsPayrollRouteImport } from './routes/_authenticated/os.payroll'
 import { Route as AuthenticatedOsProjectsRouteImport } from './routes/_authenticated/os.projects'
 import { Route as AuthenticatedOsPropertiesRouteImport } from './routes/_authenticated/os.properties'
 import { Route as AuthenticatedOsProposalsRouteImport } from './routes/_authenticated/os.proposals'
 import { Route as AuthenticatedOsRelationshipsRouteImport } from './routes/_authenticated/os.relationships'
 import { Route as AuthenticatedOsReportsRouteImport } from './routes/_authenticated/os.reports'
 import { Route as AuthenticatedOsTasksRouteImport } from './routes/_authenticated/os.tasks'
+import { Route as AuthenticatedOsWorkOrdersRouteImport } from './routes/_authenticated/os.work-orders'
 import { Route as AuthenticatedOsAskThreadIdRouteImport } from './routes/_authenticated/os.ask.$threadId'
 import { Route as AuthenticatedOsBlogIndexRouteImport } from './routes/_authenticated/os.blog.index'
 import { Route as AuthenticatedOsBlogIdRouteImport } from './routes/_authenticated/os.blog.$id'
@@ -187,6 +192,11 @@ const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   path: '/api/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClientTokenRoute = ClientTokenRouteImport.update({
+  id: '/client/$token',
+  path: '/client/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JournalIndexRoute = JournalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -240,6 +250,11 @@ const AuthenticatedOsAutomationsRoute =
     path: '/automations',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsBlockersRoute = AuthenticatedOsBlockersRouteImport.update({
+  id: '/blockers',
+  path: '/blockers',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsBlogRoute = AuthenticatedOsBlogRouteImport.update({
   id: '/blog',
   path: '/blog',
@@ -290,6 +305,11 @@ const AuthenticatedOsLeadsRoute = AuthenticatedOsLeadsRouteImport.update({
   path: '/leads',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsLibraryRoute = AuthenticatedOsLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsMaterialsRoute =
   AuthenticatedOsMaterialsRouteImport.update({
     id: '/materials',
@@ -318,6 +338,11 @@ const AuthenticatedOsOpportunitiesRoute =
     path: '/opportunities',
     getParentRoute: () => AuthenticatedOsRoute,
   } as any)
+const AuthenticatedOsPayrollRoute = AuthenticatedOsPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
 const AuthenticatedOsProjectsRoute = AuthenticatedOsProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -351,6 +376,12 @@ const AuthenticatedOsTasksRoute = AuthenticatedOsTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
+const AuthenticatedOsWorkOrdersRoute =
+  AuthenticatedOsWorkOrdersRouteImport.update({
+    id: '/work-orders',
+    path: '/work-orders',
+    getParentRoute: () => AuthenticatedOsRoute,
+  } as any)
 const AuthenticatedOsAskThreadIdRoute =
   AuthenticatedOsAskThreadIdRouteImport.update({
     id: '/$threadId',
@@ -502,6 +533,7 @@ export interface FileRoutesByFullPath {
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/client/$token': typeof ClientTokenRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal/': typeof JournalIndexRoute
@@ -511,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/os/blockers': typeof AuthenticatedOsBlockersRoute
   '/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -520,17 +553,20 @@ export interface FileRoutesByFullPath {
   '/os/inventory': typeof AuthenticatedOsInventoryRouteWithChildren
   '/os/labor': typeof AuthenticatedOsLaborRoute
   '/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
+  '/os/library': typeof AuthenticatedOsLibraryRoute
   '/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/os/media': typeof AuthenticatedOsMediaRoute
   '/os/messages': typeof AuthenticatedOsMessagesRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
   '/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
+  '/os/payroll': typeof AuthenticatedOsPayrollRoute
   '/os/projects': typeof AuthenticatedOsProjectsRouteWithChildren
   '/os/properties': typeof AuthenticatedOsPropertiesRouteWithChildren
   '/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/os/work-orders': typeof AuthenticatedOsWorkOrdersRoute
   '/os/': typeof AuthenticatedOsIndexRoute
   '/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
@@ -573,6 +609,7 @@ export interface FileRoutesByTo {
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/client/$token': typeof ClientTokenRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal': typeof JournalIndexRoute
@@ -582,17 +619,21 @@ export interface FileRoutesByTo {
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/os/blockers': typeof AuthenticatedOsBlockersRoute
   '/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/os/financials': typeof AuthenticatedOsFinancialsRoute
   '/os/labor': typeof AuthenticatedOsLaborRoute
+  '/os/library': typeof AuthenticatedOsLibraryRoute
   '/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/os/media': typeof AuthenticatedOsMediaRoute
   '/os/messages': typeof AuthenticatedOsMessagesRoute
   '/os/notifications': typeof AuthenticatedOsNotificationsRoute
+  '/os/payroll': typeof AuthenticatedOsPayrollRoute
   '/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/os/reports': typeof AuthenticatedOsReportsRoute
   '/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/os/work-orders': typeof AuthenticatedOsWorkOrdersRoute
   '/os': typeof AuthenticatedOsIndexRoute
   '/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
@@ -640,6 +681,7 @@ export interface FileRoutesById {
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/client/$token': typeof ClientTokenRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/journal/': typeof JournalIndexRoute
@@ -649,6 +691,7 @@ export interface FileRoutesById {
   '/_authenticated/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRouteWithChildren
   '/_authenticated/os/automations': typeof AuthenticatedOsAutomationsRoute
+  '/_authenticated/os/blockers': typeof AuthenticatedOsBlockersRoute
   '/_authenticated/os/blog': typeof AuthenticatedOsBlogRouteWithChildren
   '/_authenticated/os/communications': typeof AuthenticatedOsCommunicationsRoute
   '/_authenticated/os/companies': typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -658,17 +701,20 @@ export interface FileRoutesById {
   '/_authenticated/os/inventory': typeof AuthenticatedOsInventoryRouteWithChildren
   '/_authenticated/os/labor': typeof AuthenticatedOsLaborRoute
   '/_authenticated/os/leads': typeof AuthenticatedOsLeadsRouteWithChildren
+  '/_authenticated/os/library': typeof AuthenticatedOsLibraryRoute
   '/_authenticated/os/materials': typeof AuthenticatedOsMaterialsRoute
   '/_authenticated/os/media': typeof AuthenticatedOsMediaRoute
   '/_authenticated/os/messages': typeof AuthenticatedOsMessagesRoute
   '/_authenticated/os/notifications': typeof AuthenticatedOsNotificationsRoute
   '/_authenticated/os/opportunities': typeof AuthenticatedOsOpportunitiesRouteWithChildren
+  '/_authenticated/os/payroll': typeof AuthenticatedOsPayrollRoute
   '/_authenticated/os/projects': typeof AuthenticatedOsProjectsRouteWithChildren
   '/_authenticated/os/properties': typeof AuthenticatedOsPropertiesRouteWithChildren
   '/_authenticated/os/proposals': typeof AuthenticatedOsProposalsRoute
   '/_authenticated/os/relationships': typeof AuthenticatedOsRelationshipsRoute
   '/_authenticated/os/reports': typeof AuthenticatedOsReportsRoute
   '/_authenticated/os/tasks': typeof AuthenticatedOsTasksRoute
+  '/_authenticated/os/work-orders': typeof AuthenticatedOsWorkOrdersRoute
   '/_authenticated/os/': typeof AuthenticatedOsIndexRoute
   '/_authenticated/os/ask/$threadId': typeof AuthenticatedOsAskThreadIdRoute
   '/_authenticated/os/blog/$id': typeof AuthenticatedOsBlogIdRoute
@@ -716,6 +762,7 @@ export interface FileRouteTypes {
     | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
+    | '/client/$token'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal/'
@@ -725,6 +772,7 @@ export interface FileRouteTypes {
     | '/os/approvals'
     | '/os/ask'
     | '/os/automations'
+    | '/os/blockers'
     | '/os/blog'
     | '/os/communications'
     | '/os/companies'
@@ -734,17 +782,20 @@ export interface FileRouteTypes {
     | '/os/inventory'
     | '/os/labor'
     | '/os/leads'
+    | '/os/library'
     | '/os/materials'
     | '/os/media'
     | '/os/messages'
     | '/os/notifications'
     | '/os/opportunities'
+    | '/os/payroll'
     | '/os/projects'
     | '/os/properties'
     | '/os/proposals'
     | '/os/relationships'
     | '/os/reports'
     | '/os/tasks'
+    | '/os/work-orders'
     | '/os/'
     | '/os/ask/$threadId'
     | '/os/blog/$id'
@@ -787,6 +838,7 @@ export interface FileRouteTypes {
     | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
+    | '/client/$token'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal'
@@ -796,17 +848,21 @@ export interface FileRouteTypes {
     | '/os/approvals'
     | '/os/ask'
     | '/os/automations'
+    | '/os/blockers'
     | '/os/communications'
     | '/os/financials'
     | '/os/labor'
+    | '/os/library'
     | '/os/materials'
     | '/os/media'
     | '/os/messages'
     | '/os/notifications'
+    | '/os/payroll'
     | '/os/proposals'
     | '/os/relationships'
     | '/os/reports'
     | '/os/tasks'
+    | '/os/work-orders'
     | '/os'
     | '/os/ask/$threadId'
     | '/os/blog/$id'
@@ -853,6 +909,7 @@ export interface FileRouteTypes {
     | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
+    | '/client/$token'
     | '/journal/$slug'
     | '/portfolio/$slug'
     | '/journal/'
@@ -862,6 +919,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/approvals'
     | '/_authenticated/os/ask'
     | '/_authenticated/os/automations'
+    | '/_authenticated/os/blockers'
     | '/_authenticated/os/blog'
     | '/_authenticated/os/communications'
     | '/_authenticated/os/companies'
@@ -871,17 +929,20 @@ export interface FileRouteTypes {
     | '/_authenticated/os/inventory'
     | '/_authenticated/os/labor'
     | '/_authenticated/os/leads'
+    | '/_authenticated/os/library'
     | '/_authenticated/os/materials'
     | '/_authenticated/os/media'
     | '/_authenticated/os/messages'
     | '/_authenticated/os/notifications'
     | '/_authenticated/os/opportunities'
+    | '/_authenticated/os/payroll'
     | '/_authenticated/os/projects'
     | '/_authenticated/os/properties'
     | '/_authenticated/os/proposals'
     | '/_authenticated/os/relationships'
     | '/_authenticated/os/reports'
     | '/_authenticated/os/tasks'
+    | '/_authenticated/os/work-orders'
     | '/_authenticated/os/'
     | '/_authenticated/os/ask/$threadId'
     | '/_authenticated/os/blog/$id'
@@ -928,6 +989,7 @@ export interface RootRouteChildren {
   ApiAssistantActionRoute: typeof ApiAssistantActionRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
+  ClientTokenRoute: typeof ClientTokenRoute
   ApiPublicMediaIdRoute: typeof ApiPublicMediaIdRoute
 }
 
@@ -1080,6 +1142,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/client/$token': {
+      id: '/client/$token'
+      path: '/client/$token'
+      fullPath: '/client/$token'
+      preLoaderRoute: typeof ClientTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/journal/': {
       id: '/journal/'
       path: '/'
@@ -1150,6 +1219,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsAutomationsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/blockers': {
+      id: '/_authenticated/os/blockers'
+      path: '/blockers'
+      fullPath: '/os/blockers'
+      preLoaderRoute: typeof AuthenticatedOsBlockersRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/_authenticated/os/blog': {
       id: '/_authenticated/os/blog'
       path: '/blog'
@@ -1213,6 +1289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsLeadsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
+    '/_authenticated/os/library': {
+      id: '/_authenticated/os/library'
+      path: '/library'
+      fullPath: '/os/library'
+      preLoaderRoute: typeof AuthenticatedOsLibraryRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
     '/_authenticated/os/materials': {
       id: '/_authenticated/os/materials'
       path: '/materials'
@@ -1246,6 +1329,13 @@ declare module '@tanstack/react-router' {
       path: '/opportunities'
       fullPath: '/os/opportunities'
       preLoaderRoute: typeof AuthenticatedOsOpportunitiesRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/payroll': {
+      id: '/_authenticated/os/payroll'
+      path: '/payroll'
+      fullPath: '/os/payroll'
+      preLoaderRoute: typeof AuthenticatedOsPayrollRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/projects': {
@@ -1288,6 +1378,13 @@ declare module '@tanstack/react-router' {
       path: '/tasks'
       fullPath: '/os/tasks'
       preLoaderRoute: typeof AuthenticatedOsTasksRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/work-orders': {
+      id: '/_authenticated/os/work-orders'
+      path: '/work-orders'
+      fullPath: '/os/work-orders'
+      preLoaderRoute: typeof AuthenticatedOsWorkOrdersRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/ask/$threadId': {
@@ -1606,6 +1703,7 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsApprovalsRoute: typeof AuthenticatedOsApprovalsRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRouteWithChildren
   AuthenticatedOsAutomationsRoute: typeof AuthenticatedOsAutomationsRoute
+  AuthenticatedOsBlockersRoute: typeof AuthenticatedOsBlockersRoute
   AuthenticatedOsBlogRoute: typeof AuthenticatedOsBlogRouteWithChildren
   AuthenticatedOsCommunicationsRoute: typeof AuthenticatedOsCommunicationsRoute
   AuthenticatedOsCompaniesRoute: typeof AuthenticatedOsCompaniesRouteWithChildren
@@ -1615,17 +1713,20 @@ interface AuthenticatedOsRouteChildren {
   AuthenticatedOsInventoryRoute: typeof AuthenticatedOsInventoryRouteWithChildren
   AuthenticatedOsLaborRoute: typeof AuthenticatedOsLaborRoute
   AuthenticatedOsLeadsRoute: typeof AuthenticatedOsLeadsRouteWithChildren
+  AuthenticatedOsLibraryRoute: typeof AuthenticatedOsLibraryRoute
   AuthenticatedOsMaterialsRoute: typeof AuthenticatedOsMaterialsRoute
   AuthenticatedOsMediaRoute: typeof AuthenticatedOsMediaRoute
   AuthenticatedOsMessagesRoute: typeof AuthenticatedOsMessagesRoute
   AuthenticatedOsNotificationsRoute: typeof AuthenticatedOsNotificationsRoute
   AuthenticatedOsOpportunitiesRoute: typeof AuthenticatedOsOpportunitiesRouteWithChildren
+  AuthenticatedOsPayrollRoute: typeof AuthenticatedOsPayrollRoute
   AuthenticatedOsProjectsRoute: typeof AuthenticatedOsProjectsRouteWithChildren
   AuthenticatedOsPropertiesRoute: typeof AuthenticatedOsPropertiesRouteWithChildren
   AuthenticatedOsProposalsRoute: typeof AuthenticatedOsProposalsRoute
   AuthenticatedOsRelationshipsRoute: typeof AuthenticatedOsRelationshipsRoute
   AuthenticatedOsReportsRoute: typeof AuthenticatedOsReportsRoute
   AuthenticatedOsTasksRoute: typeof AuthenticatedOsTasksRoute
+  AuthenticatedOsWorkOrdersRoute: typeof AuthenticatedOsWorkOrdersRoute
   AuthenticatedOsIndexRoute: typeof AuthenticatedOsIndexRoute
   AuthenticatedOsProposalVersionIdRoute: typeof AuthenticatedOsProposalVersionIdRoute
 }
@@ -1636,6 +1737,7 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsApprovalsRoute: AuthenticatedOsApprovalsRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRouteWithChildren,
   AuthenticatedOsAutomationsRoute: AuthenticatedOsAutomationsRoute,
+  AuthenticatedOsBlockersRoute: AuthenticatedOsBlockersRoute,
   AuthenticatedOsBlogRoute: AuthenticatedOsBlogRouteWithChildren,
   AuthenticatedOsCommunicationsRoute: AuthenticatedOsCommunicationsRoute,
   AuthenticatedOsCompaniesRoute: AuthenticatedOsCompaniesRouteWithChildren,
@@ -1645,18 +1747,21 @@ const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsInventoryRoute: AuthenticatedOsInventoryRouteWithChildren,
   AuthenticatedOsLaborRoute: AuthenticatedOsLaborRoute,
   AuthenticatedOsLeadsRoute: AuthenticatedOsLeadsRouteWithChildren,
+  AuthenticatedOsLibraryRoute: AuthenticatedOsLibraryRoute,
   AuthenticatedOsMaterialsRoute: AuthenticatedOsMaterialsRoute,
   AuthenticatedOsMediaRoute: AuthenticatedOsMediaRoute,
   AuthenticatedOsMessagesRoute: AuthenticatedOsMessagesRoute,
   AuthenticatedOsNotificationsRoute: AuthenticatedOsNotificationsRoute,
   AuthenticatedOsOpportunitiesRoute:
     AuthenticatedOsOpportunitiesRouteWithChildren,
+  AuthenticatedOsPayrollRoute: AuthenticatedOsPayrollRoute,
   AuthenticatedOsProjectsRoute: AuthenticatedOsProjectsRouteWithChildren,
   AuthenticatedOsPropertiesRoute: AuthenticatedOsPropertiesRouteWithChildren,
   AuthenticatedOsProposalsRoute: AuthenticatedOsProposalsRoute,
   AuthenticatedOsRelationshipsRoute: AuthenticatedOsRelationshipsRoute,
   AuthenticatedOsReportsRoute: AuthenticatedOsReportsRoute,
   AuthenticatedOsTasksRoute: AuthenticatedOsTasksRoute,
+  AuthenticatedOsWorkOrdersRoute: AuthenticatedOsWorkOrdersRoute,
   AuthenticatedOsIndexRoute: AuthenticatedOsIndexRoute,
   AuthenticatedOsProposalVersionIdRoute: AuthenticatedOsProposalVersionIdRoute,
 }
@@ -1724,6 +1829,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistantActionRoute: ApiAssistantActionRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
+  ClientTokenRoute: ClientTokenRoute,
   ApiPublicMediaIdRoute: ApiPublicMediaIdRoute,
 }
 export const routeTree = rootRouteImport

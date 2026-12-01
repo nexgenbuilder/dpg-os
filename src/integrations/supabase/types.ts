@@ -672,6 +672,71 @@ export type Database = {
           },
         ]
       }
+      blockers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          id: string
+          project_id: string | null
+          resolved_at: string | null
+          responsible_user_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          waiting_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          project_id?: string | null
+          resolved_at?: string | null
+          responsible_user_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          waiting_on?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          project_id?: string | null
+          resolved_at?: string | null
+          responsible_user_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          waiting_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blockers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blockers_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blockers_responsible_user_id_fkey"
+            columns: ["responsible_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_authors: {
         Row: {
           avatar_url: string | null
@@ -1070,6 +1135,86 @@ export type Database = {
           },
         ]
       }
+      client_share_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_type: string
+          estimate_version_id: string | null
+          expires_at: string
+          first_viewed_at: string | null
+          generated_document_id: string | null
+          id: string
+          invoice_id: string | null
+          last_viewed_at: string | null
+          material_list_id: string | null
+          recipient_email: string | null
+          recipient_name: string | null
+          status: string
+          token: string
+          view_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_type: string
+          estimate_version_id?: string | null
+          expires_at?: string
+          first_viewed_at?: string | null
+          generated_document_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          last_viewed_at?: string | null
+          material_list_id?: string | null
+          recipient_email?: string | null
+          recipient_name?: string | null
+          status?: string
+          token: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_type?: string
+          estimate_version_id?: string | null
+          expires_at?: string
+          first_viewed_at?: string | null
+          generated_document_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          last_viewed_at?: string | null
+          material_list_id?: string | null
+          recipient_email?: string | null
+          recipient_name?: string | null
+          status?: string
+          token?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_share_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_links_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_links_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       communication_mentions: {
         Row: {
           communication_id: string
@@ -1393,6 +1538,157 @@ export type Database = {
           sort_order?: number
         }
         Relationships: []
+      }
+      document_signatures: {
+        Row: {
+          action: string
+          comment: string | null
+          id: string
+          resulting_version_id: string | null
+          share_link_id: string
+          signature_text: string | null
+          signed_at: string
+          signer_email: string | null
+          signer_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          comment?: string | null
+          id?: string
+          resulting_version_id?: string | null
+          share_link_id: string
+          signature_text?: string | null
+          signed_at?: string
+          signer_email?: string | null
+          signer_name: string
+        }
+        Update: {
+          action?: string
+          comment?: string | null
+          id?: string
+          resulting_version_id?: string | null
+          share_link_id?: string
+          signature_text?: string | null
+          signed_at?: string
+          signer_email?: string | null
+          signer_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_signatures_resulting_version_id_fkey"
+            columns: ["resulting_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_signatures_share_link_id_fkey"
+            columns: ["share_link_id"]
+            isOneToOne: false
+            referencedRelation: "client_share_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_templates: {
+        Row: {
+          body_sections: NonNullable<Json>
+          category: string
+          created_at: string
+          description: string
+          id: string
+          is_active: boolean
+          mime_type: string | null
+          notes: string | null
+          original_filename: string | null
+          source_type: string
+          storage_path: string | null
+          template_key: string
+          title: string
+          updated_at: string
+          uploaded_by: string | null
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          body_sections?: NonNullable<Json>
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          mime_type?: string | null
+          notes?: string | null
+          original_filename?: string | null
+          source_type?: string
+          storage_path?: string | null
+          template_key: string
+          title: string
+          updated_at?: string
+          uploaded_by?: string | null
+          version_number?: number
+        }
+        Update: {
+          body_sections?: NonNullable<Json>
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          mime_type?: string | null
+          notes?: string | null
+          original_filename?: string | null
+          source_type?: string
+          storage_path?: string | null
+          template_key?: string
+          title?: string
+          updated_at?: string
+          uploaded_by?: string | null
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_templates_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_views: {
+        Row: {
+          id: string
+          share_link_id: string
+          user_agent: string | null
+          viewed_at: string
+          viewer_ip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          share_link_id: string
+          user_agent?: string | null
+          viewed_at?: string
+          viewer_ip?: string | null
+        }
+        Update: {
+          id?: string
+          share_link_id?: string
+          user_agent?: string | null
+          viewed_at?: string
+          viewer_ip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_views_share_link_id_fkey"
+            columns: ["share_link_id"]
+            isOneToOne: false
+            referencedRelation: "client_share_links"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       estimate_cost_lines: {
         Row: {
@@ -1929,45 +2225,79 @@ export type Database = {
       expenses: {
         Row: {
           amount: number
+          approval_status: string
+          approved_at: string | null
+          approved_by: string | null
           category: string
           created_at: string
           description: string | null
           entered_by: string | null
           expense_date: string
           id: string
+          is_recurring: boolean
+          ocr_extracted: Json | null
           payment_method: string | null
           project_id: string | null
+          purpose: string | null
+          receipt_storage_path: string | null
           receipt_url: string | null
+          recurrence_interval: string | null
+          requested_by: string | null
           vendor: string
         }
         ComputedFields: never
         Insert: {
           amount?: number
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           category?: string
           created_at?: string
           description?: string | null
           entered_by?: string | null
           expense_date?: string
           id?: string
+          is_recurring?: boolean
+          ocr_extracted?: Json | null
           payment_method?: string | null
           project_id?: string | null
+          purpose?: string | null
+          receipt_storage_path?: string | null
           receipt_url?: string | null
+          recurrence_interval?: string | null
+          requested_by?: string | null
           vendor: string
         }
         Update: {
           amount?: number
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           category?: string
           created_at?: string
           description?: string | null
           entered_by?: string | null
           expense_date?: string
           id?: string
+          is_recurring?: boolean
+          ocr_extracted?: Json | null
           payment_method?: string | null
           project_id?: string | null
+          purpose?: string | null
+          receipt_storage_path?: string | null
           receipt_url?: string | null
+          recurrence_interval?: string | null
+          requested_by?: string | null
           vendor?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "expenses_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "expenses_entered_by_fkey"
             columns: ["entered_by"]
@@ -1980,6 +2310,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2080,6 +2417,101 @@ export type Database = {
             columns: ["uploaded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      generated_documents: {
+        Row: {
+          body_markdown: string
+          created_at: string
+          created_by: string | null
+          document_type: string
+          estimate_version_id: string | null
+          id: string
+          opportunity_id: string | null
+          project_id: string | null
+          share_link_id: string | null
+          source_notes: string | null
+          status: string
+          template_id: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_markdown?: string
+          created_at?: string
+          created_by?: string | null
+          document_type: string
+          estimate_version_id?: string | null
+          id?: string
+          opportunity_id?: string | null
+          project_id?: string | null
+          share_link_id?: string | null
+          source_notes?: string | null
+          status?: string
+          template_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body_markdown?: string
+          created_at?: string
+          created_by?: string | null
+          document_type?: string
+          estimate_version_id?: string | null
+          id?: string
+          opportunity_id?: string | null
+          project_id?: string | null
+          share_link_id?: string | null
+          source_notes?: string | null
+          status?: string
+          template_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generated_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_documents_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_documents_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_documents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_documents_share_link_id_fkey"
+            columns: ["share_link_id"]
+            isOneToOne: false
+            referencedRelation: "client_share_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_documents_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "document_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -2303,6 +2735,7 @@ export type Database = {
           issue_date: string
           milestone: string | null
           notes: string | null
+          payment_instructions: string | null
           project_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
@@ -2320,6 +2753,7 @@ export type Database = {
           issue_date?: string
           milestone?: string | null
           notes?: string | null
+          payment_instructions?: string | null
           project_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
@@ -2336,6 +2770,7 @@ export type Database = {
           issue_date?: string
           milestone?: string | null
           notes?: string | null
+          payment_instructions?: string | null
           project_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
@@ -2683,6 +3118,152 @@ export type Database = {
           sort_order?: number
         }
         Relationships: []
+      }
+      material_list_items: {
+        Row: {
+          id: string
+          material_list_id: string
+          name: string
+          notes: string | null
+          quantity: number
+          sort_order: number
+          spec: string | null
+          unit: string
+          vendor_name: string | null
+          verified_in_walkthrough: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          material_list_id: string
+          name: string
+          notes?: string | null
+          quantity?: number
+          sort_order?: number
+          spec?: string | null
+          unit?: string
+          vendor_name?: string | null
+          verified_in_walkthrough?: boolean
+        }
+        Update: {
+          id?: string
+          material_list_id?: string
+          name?: string
+          notes?: string | null
+          quantity?: number
+          sort_order?: number
+          spec?: string | null
+          unit?: string
+          vendor_name?: string | null
+          verified_in_walkthrough?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_list_items_material_list_id_fkey"
+            columns: ["material_list_id"]
+            isOneToOne: false
+            referencedRelation: "material_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_lists: {
+        Row: {
+          assigned_to: string | null
+          client_signed_at: string | null
+          client_signed_by: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          estimate_version_id: string | null
+          id: string
+          notes: string | null
+          project_id: string | null
+          stage: string
+          title: string
+          updated_at: string
+          vendor_coordinator_id: string | null
+          work_order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          client_signed_at?: string | null
+          client_signed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          estimate_version_id?: string | null
+          id?: string
+          notes?: string | null
+          project_id?: string | null
+          stage?: string
+          title: string
+          updated_at?: string
+          vendor_coordinator_id?: string | null
+          work_order_id?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          client_signed_at?: string | null
+          client_signed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          estimate_version_id?: string | null
+          id?: string
+          notes?: string | null
+          project_id?: string | null
+          stage?: string
+          title?: string
+          updated_at?: string
+          vendor_coordinator_id?: string | null
+          work_order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_lists_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_lists_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_lists_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_lists_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_lists_vendor_coordinator_id_fkey"
+            columns: ["vendor_coordinator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_lists_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       materials: {
         Row: {
@@ -4184,6 +4765,45 @@ export type Database = {
           },
         ]
       }
+      report_runs: {
+        Row: {
+          created_at: string
+          generated_by: string | null
+          id: string
+          period_end: string | null
+          period_start: string | null
+          report_kind: string
+          summary: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          generated_by?: string | null
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          report_kind: string
+          summary?: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          generated_by?: string | null
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          report_kind?: string
+          summary?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_runs_generated_by_fkey"
+            columns: ["generated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       settings_options: {
         Row: {
           group_key: string
@@ -4726,6 +5346,126 @@ export type Database = {
         }
         Relationships: []
       }
+      timesheet_entries: {
+        Row: {
+          confirmed_by: string | null
+          corrects_entry_id: string | null
+          created_at: string
+          entry_kind: string
+          id: string
+          notes: string | null
+          overtime_hours: number
+          project_id: string | null
+          regular_hours: number
+          upload_id: string | null
+          work_date: string
+          worker_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_by?: string | null
+          corrects_entry_id?: string | null
+          created_at?: string
+          entry_kind?: string
+          id?: string
+          notes?: string | null
+          overtime_hours?: number
+          project_id?: string | null
+          regular_hours?: number
+          upload_id?: string | null
+          work_date: string
+          worker_name: string
+        }
+        Update: {
+          confirmed_by?: string | null
+          corrects_entry_id?: string | null
+          created_at?: string
+          entry_kind?: string
+          id?: string
+          notes?: string | null
+          overtime_hours?: number
+          project_id?: string | null
+          regular_hours?: number
+          upload_id?: string | null
+          work_date?: string
+          worker_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timesheet_entries_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timesheet_entries_corrects_entry_id_fkey"
+            columns: ["corrects_entry_id"]
+            isOneToOne: false
+            referencedRelation: "timesheet_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timesheet_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timesheet_entries_upload_id_fkey"
+            columns: ["upload_id"]
+            isOneToOne: false
+            referencedRelation: "timesheet_uploads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timesheet_uploads: {
+        Row: {
+          created_at: string
+          id: string
+          ocr_raw: Json | null
+          ocr_status: string
+          original_filename: string | null
+          pay_period_end: string
+          pay_period_start: string
+          storage_path: string | null
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          ocr_raw?: Json | null
+          ocr_status?: string
+          original_filename?: string | null
+          pay_period_end: string
+          pay_period_start: string
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ocr_raw?: Json | null
+          ocr_status?: string
+          original_filename?: string | null
+          pay_period_end?: string
+          pay_period_start?: string
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timesheet_uploads_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -4950,6 +5690,81 @@ export type Database = {
           },
           {
             foreignKeyName: "visualizations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_orders: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          estimate_version_id: string | null
+          id: string
+          project_id: string | null
+          scope_summary: string
+          status: string
+          title: string
+          updated_at: string
+          work_order_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          estimate_version_id?: string | null
+          id?: string
+          project_id?: string | null
+          scope_summary?: string
+          status?: string
+          title: string
+          updated_at?: string
+          work_order_number: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          estimate_version_id?: string | null
+          id?: string
+          project_id?: string | null
+          scope_summary?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          work_order_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_orders_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_estimate_version_id_fkey"
+            columns: ["estimate_version_id"]
+            isOneToOne: false
+            referencedRelation: "estimate_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
