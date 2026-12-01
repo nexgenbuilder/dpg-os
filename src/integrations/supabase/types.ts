@@ -3350,8 +3350,10 @@ export type Database = {
           id: string
           is_active: boolean
           last_login_at: string | null
+          must_change_password: boolean
           phone: string | null
           title: string | null
+          tour_completed_at: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -3363,8 +3365,10 @@ export type Database = {
           id: string
           is_active?: boolean
           last_login_at?: string | null
+          must_change_password?: boolean
           phone?: string | null
           title?: string | null
+          tour_completed_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -3375,8 +3379,10 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_login_at?: string | null
+          must_change_password?: boolean
           phone?: string | null
           title?: string | null
+          tour_completed_at?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -5014,6 +5020,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_thread_creator: { Args: { _thread_id: string }; Returns: boolean }
       my_roles: {
         Args: Record<PropertyKey, never>
@@ -5061,6 +5068,13 @@ export type Database = {
         }
         Returns: string
       }
+      set_user_roles: {
+        Args: {
+          _roles: Database["public"]["Enums"]["app_role"][]
+          _target_user_id: string
+        }
+        Returns: undefined
+      }
       start_bid_session: {
         Args: {
           _name?: string
@@ -5101,6 +5115,7 @@ export type Database = {
         | "accounting"
         | "field"
         | "estimator"
+        | "admin"
       blog_status:
         | "DRAFT"
         | "IN_REVIEW"
@@ -5314,6 +5329,7 @@ export const Constants = {
         "accounting",
         "field",
         "estimator",
+        "admin",
       ],
       blog_status: ["DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"],
       company_type: [
