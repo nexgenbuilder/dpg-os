@@ -118,8 +118,11 @@ export function useLiveVoice(
   const resumePlayback = useCallback(() => {
     void controller.current?.resumePlayback();
   }, []);
+  const send = useCallback((event: object) => {
+    controller.current?.send(event);
+  }, []);
 
-  return { ...call, audioRef, start, stop, setMuted, resumePlayback };
+  return { ...call, audioRef, start, stop, setMuted, resumePlayback, send };
 }
 
 type LiveOptions = {
@@ -406,5 +409,5 @@ function createLiveVoice(options: LiveOptions) {
     }
   }
 
-  return { start, stop, setMuted, resumePlayback };
+  return { start, stop, setMuted, resumePlayback, send };
 }

@@ -1773,6 +1773,162 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
         return { changed: (rows?.length ?? 0) > problems.length, updated: rows?.length ?? 0, problems };
       },
     }),
+    open_record: tool({
+      description:
+        "Open an estimate/bid, proposal, invoice, change order or work order in the split-screen workspace beside the chat. If more than one record matches, returns the candidates so you can ask which one they meant.",
+      inputSchema: z.object({
+        kind: z.enum(["estimate", "proposal", "invoice", "change_order", "work_order"]).optional(),
+        query: z.string().min(1).max(160).describe("Name, code, number, customer or UUID to search for"),
+      }),
+      execute: async ({ kind, query }) => {
+        const q = query.trim();
+        const qLower = q.toLowerCase();
+        const isUuid = UUID.test(q);
+        type Candidate = { kind: "estimate" | "proposal" | "invoice" | "change_order" | "work_order"; id: string; label: string; status: string };
+        const matches: Candidate[] = [];
+
+        if (!kind || kind === "estimate") {
+          const req = ctx.supabase.from("estimates").select("id, name, estimate_code").eq("is_archived", false).order("updated_at", { ascending: false }).limit(25);
+          const { data } = isUuid ? await req.eq("id", q) : await req;
+          for (const row of data ?? []) {
+            const label = `${row.estimate_code} · ${row.name}`;
+            if (isUuid || label.toLowerCase().includes(qLower)) {
+              matches.push({ kind: "estimate", id: row.id, label, status: "estimate" });
+            }
+          }
+        }
+        if (!kind || kind === "proposal") {
+          const req = ctx.supabase.from("estimate_versions").select("id, version_number, status, estimates(name, estimate_code)").order("updated_at", { ascending: false }).limit(25);
+          const { data } = isUuid ? await req.eq("id", q) : await req;
+          for (const row of data ?? []) {
+            const est = row.estimates as unknown as { name?: string; estimate_code?: string } | null;
+            const label = `${est?.name ?? "Proposal"} v${row.version_number}`;
+            if (isUuid || label.toLowerCase().includes(qLower) || (est?.estimate_code ?? "").toLowerCase().includes(qLower)) {
+              matches.push({ kind: "proposal", id: row.id, label, status: String(row.status) });
+            }
+          }
+        }
+        if (!kind || kind === "invoice") {
+          const req = ctx.supabase.from("invoices").select("id, invoice_number, milestone, status").order("issue_date", { ascending: false }).limit(25);
+          const { data } = isUuid ? await req.eq("id", q) : await req;
+          for (const row of data ?? []) {
+            const label = `${row.invoice_number}${row.milestone ? ` · ${row.milestone}` : ""}`;
+            if (isUuid || label.toLowerCase().includes(qLower)) {
+              matches.push({ kind: "invoice", id: row.id, label, status: String(row.status) });
+            }
+          }
+        }
+        if (!kind || kind === "change_order") {
+          const req = ctx.supabase.from("change_orders").select("id, code, description, status").order("created_at", { ascending: false }).limit(25);
+          const { data } = isUuid ? await req.eq("id", q) : await req;
+          for (const row of data ?? []) {
+            const label = `${row.code}${row.description ? ` · ${row.description.slice(0, 50)}` : ""}`;
+            if (isUuid || label.toLowerCase().includes(qLower)) {
+              matches.push({ kind: "change_order", id: row.id, label, status: String(row.status) });
+            }
+          }
+        }
+        if (!kind || kind === "work_order") {
+          const req = ctx.supabase.from("work_orders").select("id, work_order_number, title, status").order("updated_at", { ascending: false }).limit(25);
+          const { data } = isUuid ? await req.eq("id", q) : await req;
+          for (const row of data ?? []) {
+            const label = `${row.work_order_number} · ${row.title}`;
+            if (isUuid || label.toLowerCase().includes(qLower)) {
+              matches.push({ kind: "work_order", id: row.id, label, status: String(row.status) });
+            }
+          }
+        }
+
+        if (matches.length === 0) {
+          return { opened: false, message: `No matching ${kind ? kind.replace("_", " ") : "record"} found for "${q}".` };
+        }
+        if (matches.length > 1) {
+          const exact = matches.filter((m) => m.label.toLowerCase() === qLower || m.id === q);
+          if (exact.length === 1 && exact[0]) {
+            const pick = exact[0];
+            ctx.onWorkspaceEvent?.({ type: "open", kind: pick.kind, id: pick.id, label: pick.label });
+            return { opened: true, kind: pick.kind, id: pick.id, label: pick.label, status: pick.status };
+          }
+          return { opened: false, ambiguous: true, matches: matches.slice(0, 6) };
+        }
+        const pick = matches[0]!;
+        ctx.onWorkspaceEvent?.({ type: "open", kind: pick.kind, id: pick.id, label: pick.label });
+        return { opened: true, kind: pick.kind, id: pick.id, label: pick.label, status: pick.status };
+      },
+    }),
+    close_workspace: tool({
+      description: "Close the split-screen workspace pane beside the chat.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        ctx.onWorkspaceEvent?.({ type: "close" });
+        return { closed: true };
+      },
+    }),
+    describe_open_record: tool({
+      description:
+        "Read a concise summary (status, totals, line count, key details) of the record currently open in the split-screen workspace, or a specific record by kind and id.",
+      inputSchema: z.object({
+        kind: z.enum(["estimate", "proposal", "invoice", "change_order", "work_order"]).optional(),
+        id: z.string().optional(),
+      }),
+      execute: async ({ kind, id }) => {
+        const targetKind = kind ?? ctx.openWorkspace?.kind;
+        const targetId = id ?? ctx.openWorkspace?.id;
+        if (!targetKind || !targetId || !UUID.test(targetId)) {
+          return { found: false, message: "No record is currently open in the workspace." };
+        }
+        if (targetKind === "estimate") {
+          const { data: est } = await ctx.supabase.from("estimates").select("id, name, estimate_code").eq("id", targetId).maybeSingle();
+          if (!est) return { found: false, message: "Estimate not found." };
+          const { data: versions } = await ctx.supabase
+            .from("estimate_versions")
+            .select("id, version_number, status")
+            .eq("estimate_id", targetId)
+            .order("version_number", { ascending: false })
+            .limit(3);
+          const latest = versions?.[0];
+          const { count } = latest
+            ? await ctx.supabase.from("estimate_scopes").select("id", { count: "exact", head: true }).eq("version_id", latest.id)
+            : { count: 0 };
+          return { found: true, kind: "estimate", id: est.id, label: `${est.estimate_code} · ${est.name}`, latest_version: latest ?? null, scope_count: count ?? 0 };
+        }
+        if (targetKind === "proposal") {
+          const { data: ver } = await ctx.supabase
+            .from("estimate_versions")
+            .select("id, estimate_id, version_number, status, estimates(name, estimate_code)")
+            .eq("id", targetId)
+            .maybeSingle();
+          if (!ver) return { found: false, message: "Proposal version not found." };
+          const est = ver.estimates as unknown as { name?: string; estimate_code?: string } | null;
+          return { found: true, kind: "proposal", id: ver.id, label: `${est?.name ?? "Proposal"} v${ver.version_number}`, status: ver.status };
+        }
+        if (targetKind === "invoice") {
+          const { data: inv } = await ctx.supabase
+            .from("invoices")
+            .select("id, invoice_number, status, subtotal, tax, total, due_date, milestone, notes")
+            .eq("id", targetId)
+            .maybeSingle();
+          if (!inv) return { found: false, message: "Invoice not found." };
+          return { found: true, kind: "invoice", ...inv };
+        }
+        if (targetKind === "change_order") {
+          const { data: co } = await ctx.supabase
+            .from("change_orders")
+            .select("id, code, description, status, amount, project_id, cost_notes")
+            .eq("id", targetId)
+            .maybeSingle();
+          if (!co) return { found: false, message: "Change order not found." };
+          return { found: true, kind: "change_order", ...co };
+        }
+        const { data: wo } = await ctx.supabase
+          .from("work_orders")
+          .select("id, work_order_number, title, status, scope_summary, due_date, project_id")
+          .eq("id", targetId)
+          .maybeSingle();
+        if (!wo) return { found: false, message: "Work order not found." };
+        return { found: true, kind: "work_order", ...wo };
+      },
+    }),
   };
 }
 
@@ -1805,6 +1961,9 @@ export const TOOL_LABELS: Record<string, string> = {
   update_record_status: "Update status",
   find_media: "Find media",
   update_media: "Update media",
+  open_record: "Open in workspace",
+  close_workspace: "Close workspace",
+  describe_open_record: "Read open record",
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */

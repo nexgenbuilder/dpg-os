@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
+import type { WorkspaceRecordKind, WorkspaceRecordRef } from "./workspace";
 
 export class AssistantAuthError extends Error {
   readonly status: number;
@@ -19,6 +20,10 @@ export type AssistantContext = {
   fullName: string;
   roles: string[];
   isAdmin: boolean;
+  openWorkspace?: WorkspaceRecordRef | null;
+  onWorkspaceEvent?: (
+    event: { type: "open"; kind: WorkspaceRecordKind; id: string; label?: string } | { type: "close" },
+  ) => void;
 };
 
 type ConversationRow = {

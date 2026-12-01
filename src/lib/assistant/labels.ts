@@ -27,6 +27,9 @@ export const TOOL_LABELS: Record<string, string> = {
   update_record_status: "Update status",
   find_media: "Find media",
   update_media: "Update media",
+  open_record: "Open in workspace",
+  close_workspace: "Close workspace",
+  describe_open_record: "Read open record",
 };
 
 export function toolLabel(name: string | undefined): string {
