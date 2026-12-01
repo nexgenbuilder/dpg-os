@@ -96,7 +96,7 @@ export async function readAssistantContext(request: Request): Promise<AssistantC
     email: profile?.email ?? data.user.email ?? "",
     fullName: profile?.full_name ?? "",
     roles,
-    isAdmin: roles.includes("owner_admin"),
+    isAdmin: roles.includes("owner_admin") || roles.includes("admin"),
   };
 }
 

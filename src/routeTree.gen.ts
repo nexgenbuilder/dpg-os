@@ -24,6 +24,7 @@ import { Route as PergolasRouteImport } from './routes/pergolas'
 import { Route as PoolsRouteImport } from './routes/pools'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as ApiAssistantActionRouteImport } from './routes/api/assistant-action'
@@ -154,6 +155,11 @@ const PortfolioRoute = PortfolioRouteImport.update({
 const ProcessRoute = ProcessRouteImport.update({
   id: '/process',
   path: '/process',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesRoute = ServicesRouteImport.update({
@@ -490,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/pools': typeof PoolsRoute
   '/portfolio': typeof PortfolioRouteWithChildren
   '/process': typeof ProcessRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
   '/api/assistant-action': typeof ApiAssistantActionRoute
@@ -561,6 +568,7 @@ export interface FileRoutesByTo {
   '/pergolas': typeof PergolasRoute
   '/pools': typeof PoolsRoute
   '/process': typeof ProcessRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
@@ -626,6 +634,7 @@ export interface FileRoutesById {
   '/pools': typeof PoolsRoute
   '/portfolio': typeof PortfolioRouteWithChildren
   '/process': typeof ProcessRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
   '/api/assistant-action': typeof ApiAssistantActionRoute
@@ -701,6 +710,7 @@ export interface FileRouteTypes {
     | '/pools'
     | '/portfolio'
     | '/process'
+    | '/reset-password'
     | '/services'
     | '/os'
     | '/api/assistant-action'
@@ -772,6 +782,7 @@ export interface FileRouteTypes {
     | '/pergolas'
     | '/pools'
     | '/process'
+    | '/reset-password'
     | '/services'
     | '/api/assistant-action'
     | '/api/chat'
@@ -836,6 +847,7 @@ export interface FileRouteTypes {
     | '/pools'
     | '/portfolio'
     | '/process'
+    | '/reset-password'
     | '/services'
     | '/_authenticated/os'
     | '/api/assistant-action'
@@ -911,6 +923,7 @@ export interface RootRouteChildren {
   PoolsRoute: typeof PoolsRoute
   PortfolioRoute: typeof PortfolioRouteWithChildren
   ProcessRoute: typeof ProcessRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
   ApiAssistantActionRoute: typeof ApiAssistantActionRoute
   ApiChatRoute: typeof ApiChatRoute
@@ -1023,6 +1036,13 @@ declare module '@tanstack/react-router' {
       path: '/process'
       fullPath: '/process'
       preLoaderRoute: typeof ProcessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/services': {
@@ -1699,6 +1719,7 @@ const rootRouteChildren: RootRouteChildren = {
   PoolsRoute: PoolsRoute,
   PortfolioRoute: PortfolioRouteWithChildren,
   ProcessRoute: ProcessRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
   ApiAssistantActionRoute: ApiAssistantActionRoute,
   ApiChatRoute: ApiChatRoute,

@@ -29,7 +29,8 @@ export type BriefingInput = {
 };
 
 const DAY = 86_400_000;
-const has = (roles: string[], ...r: string[]) => roles.includes("owner_admin") || r.some((x) => roles.includes(x));
+const has = (roles: string[], ...r: string[]) =>
+  roles.includes("owner_admin") || roles.includes("admin") || r.some((x) => roles.includes(x));
 
 /** Default "since your last visit" window when no visit is known: the last 24 hours. */
 export function resolveSince(lastVisit: string | null, now: number): number {

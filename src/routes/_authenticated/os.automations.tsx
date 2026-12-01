@@ -27,7 +27,7 @@ const LIBRARY = [
 function AutomationCenter() {
   const qc = useQueryClient();
   const { data: session } = useOsSession();
-  const isAdmin = session?.roles.includes("owner_admin") ?? false;
+  const isAdmin = Boolean(session?.isAdmin);
   const { data, isLoading, error } = useQuery({
     queryKey: ["automation-center"],
     queryFn: async () => {
