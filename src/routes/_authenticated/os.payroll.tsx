@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Download, Plus } from "lucide-react";
+import { Download, Loader2, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { extractTimesheetFn } from "@/lib/ops/ai-ops.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,57 @@ function PayrollPage() {
   const [projectId, setProjectId] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scannedRows, setScannedRows] = useState<
+    Array<{ worker_name: string; work_date: string; regular_hours: number; overtime_hours: number; notes: string }>
+  >([]);
+
+  async function scanPhoto(file: File | undefined) {
+    if (!file) return;
+    setScanning(true);
+    try {
+      const imageDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.onerror = () => reject(new Error("Could not read photo"));
+        reader.readAsDataURL(file);
+      });
+      const res = await extractTimesheetFn({ data: { imageDataUrl, filename: file.name } });
+      if (!res.entries.length) {
+        toast.error("No timesheet rows could be read from that photo.");
+      } else {
+        setScannedRows(res.entries);
+        toast.success(`Read ${res.entries.length} timesheet row(s) — review and save below`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not read timesheet photo");
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  async function saveScannedRows() {
+    if (!scannedRows.length) return;
+    setSaving(true);
+    const { error } = await supabase.from("timesheet_entries").insert(
+      scannedRows.map((r) => ({
+        worker_name: r.worker_name,
+        work_date: r.work_date,
+        regular_hours: r.regular_hours,
+        overtime_hours: r.overtime_hours,
+        notes: r.notes || null,
+        entry_kind: "regular",
+      })),
+    );
+    setSaving(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setScannedRows([]);
+    toast.success("Scanned timesheet entries added to ledger");
+    await qc.invalidateQueries({ queryKey: ["os", "timesheets"] });
+  }
 
   const { data: projects = [] } = useQuery({
     queryKey: ["payroll-projects"],
@@ -135,7 +187,29 @@ function PayrollPage() {
             <Button variant="outline" disabled={saving} onClick={() => void addEntry("correction")}>
               Add correction entry
             </Button>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-accent">
+              {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {scanning ? "Reading photo…" : "Scan timesheet photo"}
+              <input type="file" accept="image/*" className="hidden" disabled={scanning} onChange={(e) => void scanPhoto(e.target.files?.[0])} />
+            </label>
           </div>
+          {scannedRows.length > 0 ? (
+            <div className="mt-4 space-y-2 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">Review scanned rows ({scannedRows.length})</p>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setScannedRows([])}>Discard</Button>
+                  <Button size="sm" disabled={saving} onClick={() => void saveScannedRows()}>Save all to ledger</Button>
+                </div>
+              </div>
+              {scannedRows.map((row, idx) => (
+                <div key={`${row.worker_name}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
+                  <span><strong>{row.worker_name}</strong> · {row.work_date}{row.notes ? ` · ${row.notes}` : ""}</span>
+                  <span>{row.regular_hours}h reg / {row.overtime_hours}h OT</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 

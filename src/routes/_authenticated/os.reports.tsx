@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { loadChangeOrderBudgetRows, loadProjectMaterials } from "@/lib/project-schema";
+import { WeeklyReportsBar } from "@/components/os/weekly-reports-bar";
 import {
   OsBar,
   OsCard,
@@ -370,6 +371,10 @@ function ReportsPage() {
           </button>
         }
       />
+
+      <div className="mb-5">
+        <WeeklyReportsBar />
+      </div>
 
       {!error && report && !report.schemaReady ? (
         <OsCard className="mb-4 border-accent/40">

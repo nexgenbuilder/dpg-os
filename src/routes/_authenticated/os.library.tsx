@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useOsSession } from "@/lib/os-session";
+import { AgreementDrafter } from "@/components/os/agreement-drafter";
 import {
   TEMPLATE_CATEGORY_LABELS,
   buildBlankTemplatePdf,
@@ -169,6 +170,8 @@ function OsLibraryPage() {
           </p>
         </div>
       </header>
+
+      <AgreementDrafter />
 
       <div className="flex flex-wrap gap-2">
         {CATEGORIES.map((c) => (
