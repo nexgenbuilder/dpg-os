@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Images, Lock, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
-import { uploadLibraryAsset } from "@/lib/media/library-upload";
+import { DuplicateMediaError, uploadLibraryMedia } from "@/lib/media/library-upload";
 import { isCustomerSafeVisibility, type RecordMediaKind } from "@/lib/media/record-media";
 import { OsCard, OsEmpty, OsPill, OsSectionTitle } from "@/components/os/os-ui";
 
@@ -46,7 +46,7 @@ export function RecordMediaPanel({
           .order("sort_order", { ascending: true }),
         supabase
           .from("media")
-          .select("id, filename, visibility, project_id")
+          .select("id, filename, visibility")
           .eq("is_archived", false)
           .like("mime_type", "image/%")
           .order("created_at", { ascending: false })
@@ -100,18 +100,27 @@ export function RecordMediaPanel({
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
-        const res = await uploadLibraryAsset(file, {
-          visibility: "client",
-          projectId: projectId ?? null,
-          category: "site_photo",
-          tags: [],
-        });
-        if (res.status === "uploaded" && res.mediaId) {
-          await attachMedia(res.mediaId);
-        } else if (res.status === "duplicate" && res.existingId) {
-          await attachMedia(res.existingId);
-        } else {
-          toast.error(res.error ?? "Upload failed.");
+        try {
+          const uploaded = await uploadLibraryMedia(
+            file,
+            "",
+            {
+              visibility: "client",
+              category: "site_photo",
+              album: "General",
+              tags: [],
+              projectIds: projectId ? [projectId] : [],
+              versionIds: recordType === "estimate_version" ? [recordId] : [],
+            },
+            session?.userId,
+          );
+          await attachMedia(uploaded.id);
+        } catch (err) {
+          if (err instanceof DuplicateMediaError) {
+            await attachMedia(err.existing.id);
+          } else {
+            toast.error(err instanceof Error ? err.message : "Upload failed.");
+          }
         }
       }
     } finally {

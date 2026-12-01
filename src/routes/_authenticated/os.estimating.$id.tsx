@@ -1327,7 +1327,7 @@ function BidWorkspace() {
           <RecordMediaPanel
             recordType="estimate_version"
             recordId={version.id}
-            projectId={estimate?.project_id ?? null}
+            projectId={null}
             locked={versionLocked}
           />
         </div>

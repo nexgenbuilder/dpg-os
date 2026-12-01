@@ -11,10 +11,9 @@ type MediaRow = {
   id: string;
   filename: string;
   url: string;
-  storage_path: string;
+  storage_path: string | null;
   storage_bucket: string;
   visibility: string;
-  project_id: string | null;
 };
 
 async function resolveMediaUrls(items: MediaRow[]): Promise<Record<string, string>> {
@@ -100,18 +99,20 @@ export function BeforeAfterComparisonsPanel({ projectId }: { projectId?: string 
         compQuery,
         supabase
           .from("media")
-          .select("id, filename, url, storage_path, storage_bucket, visibility, project_id, mime_type")
+          .select("id, filename, url, storage_path, storage_bucket, visibility, mime_type")
           .eq("is_archived", false)
           .like("mime_type", "image/%")
           .order("created_at", { ascending: false })
           .limit(300),
         supabase.from("projects").select("id, name, project_code").order("created_at", { ascending: false }),
       ]);
+      const { data: pmRows } = await supabase.from("media_project_links").select("project_id, media_id");
       const mediaRows = (mediaRes.data ?? []) as MediaRow[];
       const urls = await resolveMediaUrls(mediaRows);
       return {
         comparisons: compsRes.data ?? [],
         media: mediaRows,
+        projectMedia: pmRows ?? [],
         projects: projRes.data ?? [],
         urls,
       };
@@ -120,11 +121,20 @@ export function BeforeAfterComparisonsPanel({ projectId }: { projectId?: string 
 
   const mediaById = new Map((data?.media ?? []).map((m) => [m.id, m]));
   const projectById = new Map((data?.projects ?? []).map((p) => [p.id, p]));
-  const projectPhotos = (data?.media ?? []).filter((m) => m.project_id === activeProjectId);
+  const projectMediaIds = new Set(
+    (data?.projectMedia ?? []).filter((pm) => pm.project_id === activeProjectId).map((pm) => pm.media_id),
+  );
+  const projectPhotos = (data?.media ?? []).filter((m) => projectMediaIds.has(m.id));
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    const check = validateBeforeAfterPair(mediaById.get(beforeId), mediaById.get(afterId), activeProjectId);
+    const b = mediaById.get(beforeId);
+    const a = mediaById.get(afterId);
+    const check = validateBeforeAfterPair(
+      b ? { id: b.id, project_id: projectMediaIds.has(b.id) ? activeProjectId : null, visibility: b.visibility } : null,
+      a ? { id: a.id, project_id: projectMediaIds.has(a.id) ? activeProjectId : null, visibility: a.visibility } : null,
+      activeProjectId,
+    );
     if (!check.ok) {
       toast.error(check.error);
       return;

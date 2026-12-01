@@ -232,6 +232,20 @@
       "when": 1796148356581,
       "tag": "0032_media_comparisons_and_record_media",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796148736977,
+      "tag": "0033_fix_media_comparison_project_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796148851294,
+      "tag": "0034_fix_media_comparison_links_table",
+      "breakpoints": true
     }
   ]
 }
