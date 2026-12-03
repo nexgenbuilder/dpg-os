@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { createPersistentConnectionStore, createPersistentAuditSink, createPersistentRequestBudget, type MetadataSql, type MetadataDatabase } from "./persistence.server";
+import { randomUUID, randomBytes } from "node:crypto";
+import { sealDelegation, unsealDelegation } from "./delegation-crypto.server";
+import { createPersistentConnectionStore, createPersistentAuditSink, createPersistentRequestBudget, createPersistentDelegationStore, purgeExpiredDelegations, type MetadataSql, type MetadataDatabase } from "./persistence.server";
 import { provisionPilotConnection, authenticatePilotConnection, rotatePilotCredential, revokePilotConnection } from "./connections.server";
 
 const schema = readFileSync(new URL("../../../docs/agent-os/agent-persistence-draft.sql", import.meta.url), "utf8");
@@ -75,5 +76,38 @@ describe("private agent persistence (PostgreSQL semantics)", () => {
     await provision();
     await pg.exec("reset role; set role authenticated;");
     await expect(pg.query("select * from dpg_agent_private.credentials")).rejects.toThrow();
+  });
+});
+
+describe("persistent delegated grants", () => {
+  it("binds encrypted consent to the employee and connection revision", async () => {
+    const { store, issued, now } = await provision();
+    const delegation = createPersistentDelegationStore(db);
+    const key = randomBytes(32).toString("hex");
+    const sealed = sealDelegation("synthetic-token", { connectionId: issued.connection.id,
+      employeeId: owner.userId,sessionId:randomUUID(),expiresAt:now+60000 }, key, now);
+    expect(await delegation.save(sealed,99)).toBe(false);
+    expect(await delegation.save({...sealed,employeeId:randomUUID()},1)).toBe(false);
+    expect(await delegation.save(sealed,1)).toBe(true);
+    expect(await delegation.find(issued.connection.id,randomUUID())).toBeNull();
+    const stored = await delegation.find(issued.connection.id,owner.userId);
+    expect(stored).not.toBeNull();
+    expect(unsealDelegation(stored!,key,now)).toBe("synthetic-token");
+    await rotatePilotCredential(store,owner,issued.connection.id,now+1800000,now);
+    expect(await delegation.find(issued.connection.id,owner.userId)).toBeNull();
+    expect(await delegation.save(sealed,1)).toBe(false);
+    expect(await delegation.save(sealed,2)).toBe(true);
+    await revokePilotConnection(store,owner,issued.connection.id,now);
+    expect(await delegation.find(issued.connection.id,owner.userId)).toBeNull();
+  });
+  it("ignores and purges expired encrypted grants", async () => {
+    const { issued, now } = await provision();
+    const delegation = createPersistentDelegationStore(db);
+    const sealed = sealDelegation("synthetic-token",{connectionId:issued.connection.id,employeeId:owner.userId,
+      sessionId:randomUUID(),expiresAt:now+60000},randomBytes(32).toString("hex"),now);
+    expect(await delegation.save(sealed,1)).toBe(true);
+    await db.query("update dpg_agent_private.delegations set expires_at=now()-interval '1 second' returning connection_id",[]);
+    expect(await delegation.find(issued.connection.id,owner.userId)).toBeNull();
+    expect(await purgeExpiredDelegations(db)).toBe(1);
   });
 });

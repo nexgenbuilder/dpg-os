@@ -13,3 +13,10 @@ DPG only. No Studio integration.
 - Wire private metadata driver, staging schema and edge rate limiting. Full test/build/typecheck with bun.lock. Existing registry metadata is not a reviewed production allowlist. Audit query coverage and permissions before adding any tool.
 - HTTP handler is not MCP; JSON Schema discovery and standards-compliant MCP adapter are next. No external write action route.
 - Supabase references: https://supabase.com/docs/guides/auth/sessions and https://supabase.com/docs/reference/javascript/auth-getuser.
+
+## Increment 2
+- Encrypted delegation persistence now has a concrete parameterized PostgreSQL adapter and fifth private table candidate. Consent save locks the connection and checks current revision, ownership, expiry and status. Rotation/revocation delete the stored grant atomically; expiration is checked on lookup, and a cleanup function is available (not scheduled).
+- Tool discovery now serializes the current read-only Zod schemas into strict JSON Schema objects, preserving required fields, primitive types, nullable enums and descriptions. Unsupported constructs fail closed. No external writes or unreviewed tools are exposed.
+- Added PGlite fixtures for delegation consent, rotation/revocation and expiry, plus schema contract tests. Full dependency-installed validation remains pending.
+- Authoritative auth.session verification remains a required dependency. Supabase documents that an auth.sessions row can remain after time-box/inactivity expiry; existence alone is not sufficient under every configuration. Verify actual project session settings and enforce them before live activation. No broad auth-schema grants are introduced.
+- For unattended production agents, evaluate Supabase's native OAuth 2.1 MCP support with separate client-specific RLS and grants before committing to a refresh-token vault. References: https://supabase.com/docs/guides/auth/sessions and https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication. Feature availability, provider compatibility, and migration impact remain unverified for DPG.

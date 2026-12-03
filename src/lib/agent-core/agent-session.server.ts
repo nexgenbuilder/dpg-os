@@ -2,6 +2,7 @@ import { authenticatePilotConnection, type ConnectionStore, type EmployeeLookup 
 import type { BusinessOperationContext } from "./context.server";
 import { buildBusinessOperations } from "./operations.server";
 import { discoverGrantedReads, executeGrantedRead, type AuditSink } from "./executor.server";
+import { operationInputSchema } from "./tool-schema";
 
 /**
  * Server-only dependencies. employeeContext MUST validate a delegated RLS session
@@ -29,7 +30,13 @@ export async function openPilotSession(deps: AgentSessionDependencies, credentia
 }
 export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
   const session = await openPilotSession(deps, credential);
-  return session ? discoverGrantedReads(session.registry, session.grant.scopes) : null;
+  if (!session) return null;
+  const tools = discoverGrantedReads(session.registry, session.grant.scopes).map(tool => {
+    const operation = session.registry[tool.name];
+    if (!operation) throw new Error("Missing operation definition.");
+    return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
+  });
+  return tools;
 }
 export async function runPilotTool(deps: AgentSessionDependencies, credential: unknown, name: string, input: unknown) {
   // Re-authenticate and rebuild the employee-scoped registry on every operation.

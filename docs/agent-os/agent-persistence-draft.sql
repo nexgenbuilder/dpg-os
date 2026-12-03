@@ -50,6 +50,18 @@ create table dpg_agent_private.request_buckets (
   request_count integer not null check (request_count between 1 and 60),
   primary key(connection_id, bucket_start)
 );
+create table dpg_agent_private.delegations (
+  connection_id uuid primary key,
+  employee_id uuid not null,
+  session_id uuid not null,
+  connection_revision integer not null check(connection_revision > 0),
+  ciphertext text not null check(char_length(ciphertext) between 39 and 23000),
+  expires_at timestamptz not null,
+  updated_at timestamptz not null default now(),
+  foreign key(connection_id, employee_id) references dpg_agent_private.connections(id, employee_id)
+);
+create index delegation_expiry on dpg_agent_private.delegations(expires_at);
+alter table dpg_agent_private.delegations enable row level security;
 alter table dpg_agent_private.request_buckets enable row level security;
 alter table dpg_agent_private.connections enable row level security;
 alter table dpg_agent_private.credentials enable row level security;
@@ -68,6 +80,10 @@ grant select, insert on dpg_agent_private.execution_events to dpg_agent_metadata
 grant usage, select on all sequences in schema dpg_agent_private to dpg_agent_metadata;
 grant select, insert on dpg_agent_private.request_buckets to dpg_agent_metadata;
 grant update(request_count) on dpg_agent_private.request_buckets to dpg_agent_metadata;
+grant select, insert, delete on dpg_agent_private.delegations to dpg_agent_metadata;
+grant update(session_id, connection_revision, ciphertext, expires_at, updated_at) on dpg_agent_private.delegations to dpg_agent_metadata;
+create policy metadata_delegations on dpg_agent_private.delegations
+  for all to dpg_agent_metadata using (true) with check (true);
 create policy metadata_connections on dpg_agent_private.connections
   for all to dpg_agent_metadata using (true) with check (true);
 create policy metadata_credentials on dpg_agent_private.credentials

@@ -1,3 +1,5 @@
+import type { DelegationStore } from "./delegation.server";
+import type { SealedDelegation } from "./delegation-crypto.server";
 import type { AgentConnection, AgentCredentialRecord, ConnectionRecord, ConnectionStore } from "./connections.server";
 import type { AuditSink } from "./executor.server";
 
@@ -63,6 +65,7 @@ export function createPersistentConnectionStore(db: MetadataDatabase): Connectio
         const rows = await tx.query<{id: string}>(`update ${PREFIX}.connections set status='revoked',revision=revision+1
           where id=$1 and employee_id=$2 and revision=$3 and status<>'revoked' returning id`, [id,employeeId,revision]);
         if (!rows.length) return false;
+        await tx.query(`delete from ${PREFIX}.delegations where connection_id=$1`, [id]);
         await tx.query(`update ${PREFIX}.credentials set revoked_at=$2::timestamptz
           where connection_id=$1 and revoked_at is null returning id`, [id,timestamp(now)]);
         return true;
@@ -76,6 +79,7 @@ export function createPersistentConnectionStore(db: MetadataDatabase): Connectio
           and expires_at>greatest($4::timestamptz,now()) and expires_at >= $5::timestamptz returning id`,
           [id,employeeId,revision,timestamp(now),timestamp(credential.expiresAt)]);
         if (!rows.length) return false;
+        await tx.query(`delete from ${PREFIX}.delegations where connection_id=$1`, [id]);
         await tx.query(`update ${PREFIX}.credentials set revoked_at=$2::timestamptz
           where connection_id=$1 and revoked_at is null returning id`, [id,timestamp(now)]);
         await insertCredential(tx, credential);
@@ -111,4 +115,49 @@ export function createPersistentRequestBudget(db: MetadataSql) {
       where request_buckets.request_count<60 returning request_count`, [connectionId,employeeId]);
     return rows.length === 1;
   };
+}
+
+type DelegationRow = { connection_id: string; employee_id: string; session_id: string; ciphertext: string; expires_ms: string | number };
+
+/** Uses the same private metadata store and transaction boundaries as credentials.
+ * Connection row lock serializes consent with rotation/revocation. */
+export function createPersistentDelegationStore(db: MetadataDatabase): DelegationStore {
+  return {
+    async save(record, expectedRevision) {
+      return db.transaction(async tx => {
+        const allowed = await tx.query<{id: string}>(`select id from ${PREFIX}.connections
+          where id=$1 and employee_id=$2 and revision=$3 and status='active'
+          and expires_at>= $4::timestamptz and $4::timestamptz>now()
+          and $4::timestamptz<=now()+interval '15 minutes' for update`,
+          [record.connectionId,record.employeeId,expectedRevision,timestamp(record.expiresAt)]);
+        if (allowed.length !== 1) return false;
+        const rows = await tx.query<{connection_id: string}>(`insert into ${PREFIX}.delegations
+          (connection_id,employee_id,session_id,connection_revision,ciphertext,expires_at)
+          values ($1,$2,$3,$4,$5,$6::timestamptz)
+          on conflict(connection_id) do update set session_id=excluded.session_id,
+          connection_revision=excluded.connection_revision,ciphertext=excluded.ciphertext,
+          expires_at=excluded.expires_at,updated_at=now()
+          where delegations.employee_id=excluded.employee_id returning connection_id`,
+          [record.connectionId,record.employeeId,record.sessionId,expectedRevision,record.ciphertext,timestamp(record.expiresAt)]);
+        return rows.length === 1;
+      });
+    },
+    async find(connectionId,employeeId) {
+      const rows = await db.query<DelegationRow>(`select d.connection_id,d.employee_id,d.session_id,d.ciphertext,
+        extract(epoch from d.expires_at)*1000 as expires_ms from ${PREFIX}.delegations d
+        join ${PREFIX}.connections c on c.id=d.connection_id and c.employee_id=d.employee_id
+        where d.connection_id=$1 and d.employee_id=$2 and d.expires_at>now()
+        and c.expires_at>now() and c.status='active' and c.revision=d.connection_revision`,[connectionId,employeeId]);
+      const row = rows[0];
+      if (!row) return null;
+      const result: SealedDelegation = { connectionId:row.connection_id,employeeId:row.employee_id,
+        sessionId:row.session_id,ciphertext:row.ciphertext,expiresAt:Number(row.expires_ms) };
+      return result;
+    },
+  };
+}
+export async function purgeExpiredDelegations(db: MetadataSql) {
+  const rows = await db.query<{connection_id: string}>(`delete from ${PREFIX}.delegations
+    where expires_at<=now() returning connection_id`,[]);
+  return rows.length;
 }
