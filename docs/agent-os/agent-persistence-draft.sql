@@ -14,7 +14,8 @@ create table dpg_agent_private.connections (
   revision integer not null default 1 check (revision > 0),
   expires_at timestamptz not null,
   created_at timestamptz not null default now(),
-  check (expires_at > created_at)
+  check (expires_at > created_at),
+  unique(id, employee_id)
 );
 create index on dpg_agent_private.connections (employee_id);
 create table dpg_agent_private.credentials (
@@ -36,15 +37,50 @@ create table dpg_agent_private.execution_events (
   operation text not null,
   phase text not null check (phase in ('started','completed','failed')),
   created_at timestamptz not null default now(),
-  unique(execution_id, phase)
+  unique(execution_id, phase),
+  foreign key (connection_id, employee_id) references dpg_agent_private.connections(id, employee_id)
 );
+create unique index one_terminal_event_per_execution
+  on dpg_agent_private.execution_events(execution_id) where phase in ('completed','failed');
+create index execution_events_connection_time
+  on dpg_agent_private.execution_events(connection_id, created_at desc);
+create table dpg_agent_private.request_buckets (
+  connection_id uuid not null references dpg_agent_private.connections(id),
+  bucket_start timestamptz not null,
+  request_count integer not null check (request_count between 1 and 60),
+  primary key(connection_id, bucket_start)
+);
+alter table dpg_agent_private.request_buckets enable row level security;
 alter table dpg_agent_private.connections enable row level security;
 alter table dpg_agent_private.credentials enable row level security;
 alter table dpg_agent_private.execution_events enable row level security;
 revoke all on all tables in schema dpg_agent_private from public, anon, authenticated;
 revoke all on all sequences in schema dpg_agent_private from public, anon, authenticated;
--- Intentionally no RLS policies or backend grants yet. Design least-privilege
--- role and policies, test transaction semantics and enforce append-only audit.
+-- Runtime role candidate. No login, no role inheritance from clients, no RLS bypass.
+-- A dedicated backend login can be provisioned separately after staging review.
+create role dpg_agent_metadata nologin nosuperuser nocreatedb nocreaterole nobypassrls;
+grant usage on schema dpg_agent_private to dpg_agent_metadata;
+grant select, insert on dpg_agent_private.connections to dpg_agent_metadata;
+grant update(status, revision) on dpg_agent_private.connections to dpg_agent_metadata;
+grant select, insert on dpg_agent_private.credentials to dpg_agent_metadata;
+grant update(revoked_at) on dpg_agent_private.credentials to dpg_agent_metadata;
+grant select, insert on dpg_agent_private.execution_events to dpg_agent_metadata;
+grant usage, select on all sequences in schema dpg_agent_private to dpg_agent_metadata;
+grant select, insert on dpg_agent_private.request_buckets to dpg_agent_metadata;
+grant update(request_count) on dpg_agent_private.request_buckets to dpg_agent_metadata;
+create policy metadata_connections on dpg_agent_private.connections
+  for all to dpg_agent_metadata using (true) with check (true);
+create policy metadata_credentials on dpg_agent_private.credentials
+  for all to dpg_agent_metadata using (true) with check (true);
+create policy metadata_audit_read on dpg_agent_private.execution_events
+  for select to dpg_agent_metadata using (true);
+create policy metadata_audit_insert on dpg_agent_private.execution_events
+  for insert to dpg_agent_metadata with check (true);
+create policy metadata_request_buckets on dpg_agent_private.request_buckets
+  for all to dpg_agent_metadata using (true) with check (true);
+-- No update/delete grant or policy on audit records. No business-table grants
+-- are introduced here. Verify inherited/public privileges before provisioning
+-- a login. The metadata role is not an employee business-data identity.
 -- Employee IDs intentionally preserved as historical identifiers, not cascading
 -- from auth.users; runtime lookup must deny missing or disabled accounts.
 commit;

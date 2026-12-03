@@ -19,3 +19,10 @@ DPG only. No Studio dependencies or shared infrastructure.
 5. Validate build/typecheck/tests on a dependency-installed runner; staging synthetic data and Dave's authorization before live connection. No credentials issued to real users yet.
 
 Reference: https://supabase.com/docs/guides/api/securing-your-api and https://supabase.com/docs/guides/auth/jwts.
+
+## Increment 2 — persistence and audit
+- Parameterized PostgreSQL connection-store adapter, transaction-bound credential creation, compare-and-set rotation and revocation.
+- Private schema draft adds a dedicated NOLOGIN metadata role, column-limited updates, append-only execution events, one terminal event per execution, attribution constraints and atomic 60/minute per-connection request buckets.
+- Added PGlite integration fixtures for real SQL semantics, rollback, stale revision, audit and RLS grants. Fixtures are committed but not yet executed in a dependency-installed environment.
+- The adapter is injectable; no live driver/login configuration, public routes, migrations or provider access. The request budget is a primitive; network adapter must enforce it after authentication, add pre-auth throttling, and define bucket cleanup. A revoke can race with a read already in flight; audit start rejects revoked/expired connections, but a separately validated context and a final authorization check are needed before delivering sensitive results.
+- Runtime role provisioning requires checking public/inherited grants on the actual database and staging advisors. No employee or agent may receive this backend credential. Existing Supabase employee RLS still governs business data. See https://supabase.com/docs/guides/api/securing-your-api and https://supabase.com/docs/guides/database/connecting-to-postgres.
