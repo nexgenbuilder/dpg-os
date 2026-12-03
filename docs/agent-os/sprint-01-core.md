@@ -27,3 +27,10 @@ This is a development branch; do not merge or expose network routes until valida
 - Dave authorizes his own connection and permitted workflows before any live data access.
 
 No migrations, provider subscriptions, live data access or deployments are part of this increment.
+
+## Increment 2
+- All 26 operations now have proposed scope/risk/module metadata.
+- Internal scoped read executor returns a versioned envelope, blocks writes, validates inputs, and requires an injected audit sink. Completion means invocation returned, not necessarily the business objective succeeded (inspect result).
+- Counted pagination and fail-closed errors for executive snapshot and project financial reports. Project forecast uses shared budget engine; draft/void invoices excluded. Detail lists may be explicitly truncated without truncating totals. Queries are not a transactionally consistent snapshot; RLS-visible data only.
+- New regression tests cover scope denial, inherited names, audit failures and pagination.
+- Still pending: dependency-installed tests/build/typecheck, real authorization and persistent audit sink, RLS review, remaining report tools, atomic approval execution, integration/provider testing. Do not expose this internal executor to external requests yet.

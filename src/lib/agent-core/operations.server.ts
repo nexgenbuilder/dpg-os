@@ -1,3 +1,5 @@
+import { readCompleteRows, requireQuery } from "./complete-rows";
+import { calcProjectBudget } from "../estimating/calc";
 import { defineOperation } from "./registry";
 import { z } from "zod";
 import { checkApproval } from "../assistant/approvals";
@@ -104,7 +106,7 @@ function projectLink(row: Row) {
 
 async function findProject(ctx: BusinessOperationContext, term: string) {
   const q = like(term);
-  const { data } = await ctx.supabase
+  const result = await ctx.supabase
     .from("projects")
     .select(
       "id, project_code, name, status, city, property_address, contract_value, estimated_cost, progress, current_phase, start_date, target_completion, actual_completion",
@@ -112,7 +114,7 @@ async function findProject(ctx: BusinessOperationContext, term: string) {
     .or(`name.ilike.${q},project_code.ilike.${q},city.ilike.${q},property_address.ilike.${q}`)
     .order("updated_at", { ascending: false })
     .limit(6);
-  return asRows(data);
+  return asRows(requireQuery(result));
 }
 
 async function findCustomer(ctx: BusinessOperationContext, term: string) {
@@ -230,35 +232,29 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({}).strict(),
       execute: async () => {
         const [opportunities, projects, invoices, payments, tasks, leads] = await Promise.all([
-          ctx.supabase
-            .from("opportunities")
-            .select("id, name, opportunity_code, stage, estimated_value, last_activity_at, proposal_sent_at, next_action_at")
-            .limit(500),
-          ctx.supabase
-            .from("projects")
-            .select("id, name, project_code, status, contract_value, estimated_cost, progress, current_phase, target_completion")
-            .limit(300),
-          ctx.supabase.from("invoices").select("id, invoice_number, status, total, due_date").limit(500),
-          ctx.supabase.from("payments").select("id, amount, payment_date, project_id").limit(500),
-          ctx.supabase
-            .from("tasks")
-            .select("id, title, status, due_at, priority, assigned_to, related_type, related_id, related_label")
-            .limit(500),
-          ctx.supabase
-            .from("leads")
-            .select("id, lead_code, first_name, last_name, status, next_action_at, created_at")
-            .limit(300),
+          readCompleteRows((from, to) => ctx.supabase.from("opportunities")
+            .select("id, name, opportunity_code, stage, estimated_value, last_activity_at, proposal_sent_at, next_action_at", { count: "exact" }).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("projects")
+            .select("id, name, project_code, status, contract_value, estimated_cost, progress, current_phase, target_completion", { count: "exact" }).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("invoices")
+            .select("id, invoice_number, status, total, due_date", { count: "exact" }).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("payments")
+            .select("id, amount, payment_date, project_id", { count: "exact" }).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("tasks")
+            .select("id, title, status, due_at, priority, assigned_to, related_type, related_id, related_label", { count: "exact" }).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("leads")
+            .select("id, lead_code, first_name, last_name, status, next_action_at, created_at", { count: "exact" }).order("id").range(from, to)),
         ]);
 
-        const opps = asRows(opportunities.data);
+        const opps = asRows(opportunities);
         const open = opps.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
         const proposals = opps.filter((row) => row.stage === "PROPOSAL");
-        const projRows = asRows(projects.data);
+        const projRows = asRows(projects);
         const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
-        const invRows = asRows(invoices.data);
+        const invRows = asRows(invoices).filter(row => row.status !== "DRAFT" && row.status !== "VOID");
         const unpaid = invRows.filter((row) => ["SENT", "OVERDUE"].includes(String(row.status)));
-        const taskRows = asRows(tasks.data).filter((row) => row.status === OPEN_TASK);
-        const leadRows = asRows(leads.data);
+        const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
+        const leadRows = asRows(leads);
 
         return {
           pipeline: {
@@ -274,8 +270,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           },
           money: {
             invoiced: total(invRows, "total"),
-            collected: total(asRows(payments.data), "amount"),
-            outstanding: total(unpaid, "total"),
+            collected: total(asRows(payments), "amount"),
+            outstanding: round(total(invRows, "total") - total(asRows(payments), "amount")),
             overdue_invoices: unpaid.filter((row) => row.status === "OVERDUE" || isPast(row.due_date)).length,
           },
           work: {
@@ -285,6 +281,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
               (row) => row.status === "NEW" && !row.next_action_at,
             ).length,
           },
+          reporting_scope: "Employee-visible records; totals use all returned pages. Active project values are base contract values. Reads are not a transactional snapshot.",
           attention: [
             ...unpaid
               .filter((row) => row.status === "OVERDUE" || isPast(row.due_date))
@@ -472,61 +469,63 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         }
         const row = matches[0];
         if (!row) return { found: false, message: "That project could not be loaded." };
-        const [budget, invoices, payments, expenses, changeOrders] = await Promise.all([
-          ctx.supabase
-            .from("project_original_budgets")
+        const [budgetResult, invoices, payments, expenses, changeOrders] = await Promise.all([
+          ctx.supabase.from("project_original_budgets")
             .select("id, selling_price, projected_cost, created_at")
-            .eq("project_id", row.id)
-            .order("created_at", { ascending: false })
-            .limit(1),
-          ctx.supabase
-            .from("invoices")
-            .select("id, invoice_number, status, total, issue_date, due_date")
-            .eq("project_id", row.id)
-            .limit(100),
-          ctx.supabase.from("payments").select("id, amount, payment_date, method").eq("project_id", row.id).limit(100),
-          ctx.supabase
-            .from("expenses")
-            .select("id, vendor, category, amount, expense_date")
-            .eq("project_id", row.id)
-            .limit(200),
-          ctx.supabase
-            .from("change_orders")
-            .select("id, code, amount, status")
-            .eq("project_id", row.id)
-            .limit(50),
+            .eq("project_id", row.id).order("created_at", { ascending: false }).limit(1),
+          readCompleteRows((from, to) => ctx.supabase.from("invoices")
+            .select("id, invoice_number, status, total, issue_date, due_date", { count: "exact" })
+            .eq("project_id", row.id).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("payments")
+            .select("id, amount, payment_date, method", { count: "exact" })
+            .eq("project_id", row.id).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("expenses")
+            .select("id, vendor, category, amount, expense_date", { count: "exact" })
+            .eq("project_id", row.id).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("change_orders")
+            .select("id, project_id, code, amount, status, cost_impact", { count: "exact" })
+            .eq("project_id", row.id).order("id").range(from, to)),
         ]);
-        const invRows = asRows(invoices.data);
-        const payRows = asRows(payments.data);
-        const expRows = asRows(expenses.data);
-        const approvedChanges = asRows(changeOrders.data).filter((order) => order.status === "APPROVED");
-        const awarded = asRows(budget.data)[0];
-        const invoiced = total(invRows, "total");
-        const collected = total(payRows, "amount");
-        const costs = total(expRows, "amount");
-        const contract = num(awarded?.selling_price ?? row.contract_value);
+        const awarded = requireQuery(budgetResult)[0];
+        const issued = invoices.filter(i => i.status !== "DRAFT" && i.status !== "VOID");
+        const invoiced = total(asRows(issued), "total");
+        const collected = total(asRows(payments), "amount");
+        const costs = total(asRows(expenses), "amount");
+        const current = calcProjectBudget({
+          id: row.id,
+          contract_value: num(row.contract_value),
+          estimated_cost: num(row.estimated_cost),
+        }, changeOrders, costs);
         return {
           found: true,
           project: { id: row.id, name: row.name, code: row.project_code, path: `/os/projects/${row.id}` },
           awarded: {
-            contract_value: contract,
+            contract_value: num(awarded?.selling_price ?? row.contract_value),
             projected_cost: awarded ? num(awarded.projected_cost) : null,
             has_original_budget: Boolean(awarded),
           },
+          current_contract: current.currentContract,
+          current_cost_budget: current.currentCostBudget,
+          forecast_cost: current.forecastCost,
+          projected_profit: current.projectedProfit,
+          margin: current.projectedProfit,
+          margin_percent: current.marginPercent,
+          missing_change_order_cost_count: current.missingCostCount,
           invoiced,
           collected,
           outstanding: round(invoiced - collected),
-          invoices: invRows.map((inv) => ({
+          invoice_count: issued.length,
+          invoices_truncated: issued.length > 100,
+          invoices: issued.slice(0, 100).map(inv => ({
             number: inv.invoice_number,
             status: inv.status,
             total: num(inv.total),
             due: String(inv.due_date ?? "").slice(0, 10) || null,
           })),
           costs_recorded: costs,
-          cost_lines: expRows.length,
-          approved_change_orders: round(approvedChanges.reduce((sum, order) => sum + num(order.amount), 0)),
-          margin: round(contract - costs),
-          margin_percent: contract > 0 ? round(((contract - costs) / contract) * 100) : null,
+          cost_lines: expenses.length,
+          approved_change_orders: current.approvedContractChange,
+          reporting_scope: "Employee-visible records; totals use all returned pages. Forecast margin, not realized profit. Reads are not a transactional snapshot.",
         };
       },
     }),
