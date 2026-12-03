@@ -16,7 +16,7 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
     out[name] = tool({
       description: operation.description,
       inputSchema: operation.inputSchema as z.ZodTypeAny,
-      needsApproval: operation.needsApproval,
+      ...(operation.needsApproval === true ? { needsApproval: true } : {}),
       execute: (input: unknown, options: { toolCallId: string }) => operation.invoke(input, options),
     }) as never;
   }

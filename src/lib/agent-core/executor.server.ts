@@ -2,9 +2,9 @@ import { z } from "zod";
 import { OPERATION_METADATA, type OperationName } from "./metadata";
 import { OPERATOR_VERSION, type OperationRegistry } from "./registry";
 
-type Grant = { employeeId: string; connectionId: string; scopes: readonly string[] };
-type AuditEvent = { executionId: string; employeeId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed" };
-type AuditSink = (event: AuditEvent) => Promise<void>;
+export type Grant = { employeeId: string; connectionId: string; scopes: readonly string[] };
+export type AuditEvent = { executionId: string; employeeId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed" };
+export type AuditSink = (event: AuditEvent) => Promise<void>;
 type FailureCode = "UNKNOWN_TOOL" | "FORBIDDEN" | "APPROVAL_REQUIRED" | "INVALID_INPUT" | "READ_FAILED" | "AUDIT_UNAVAILABLE";
 export type ReadResult =
   | { version: string; executionId: string; status: "completed"; result: unknown }
@@ -38,6 +38,7 @@ export async function executeGrantedRead(
   if (!meta || !Object.prototype.hasOwnProperty.call(registry, name))
     return fail("UNKNOWN_TOOL", "Unknown operation.");
   const operation = registry[name];
+  if (!operation) return fail("UNKNOWN_TOOL", "Unknown operation.");
   if (operation.needsApproval || meta.risk === "approval")
     return fail("APPROVAL_REQUIRED", "This operation is not available through the read path.");
   if (!grant.employeeId || !grant.connectionId || !meta.scopes.every(scope => grant.scopes.includes(scope)))
