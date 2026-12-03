@@ -84,7 +84,7 @@ export async function authenticatePilotConnection(store: ConnectionStore, lookup
   const employee = await lookup(connection.employeeId);
   if (!isPilotOwner(employee) || employee.userId !== connection.employeeId) return null;
   if (!connection.scopes.length || connection.scopes.some(scope => !readScopes.has(scope))) return null;
-  return { connectionId: connection.id, employeeId: connection.employeeId, scopes: [...connection.scopes], provider: connection.provider };
+  return { connectionId: connection.id, employeeId: connection.employeeId, scopes: [...connection.scopes], provider: connection.provider, revision: connection.revision };
 }
 
 export async function revokePilotConnection(store: ConnectionStore, actor: VerifiedEmployee, id: string, now = Date.now()) {

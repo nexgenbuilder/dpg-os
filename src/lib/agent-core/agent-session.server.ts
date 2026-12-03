@@ -13,13 +13,19 @@ export type AgentSessionDependencies = {
   employeeLookup: EmployeeLookup;
   employeeContext: (employeeId: string) => Promise<BusinessOperationContext | null>;
   audit: AuditSink;
+  reserveRequest: (connectionId: string, employeeId: string) => Promise<boolean>;
+  /** Explicit staging-reviewed operation allowlist; empty means no operations. */
+  reviewedTools: readonly string[];
 };
 export async function openPilotSession(deps: AgentSessionDependencies, credential: unknown) {
   const grant = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential);
   if (!grant) return null;
   const context = await deps.employeeContext(grant.employeeId);
   if (!context || context.userId !== grant.employeeId || !context.roles.includes("owner_admin") || !context.isAdmin) return null;
-  return { grant, registry: buildBusinessOperations(context) };
+  if (!(await deps.reserveRequest(grant.connectionId, grant.employeeId))) return null;
+  const registry = Object.fromEntries(Object.entries(buildBusinessOperations(context))
+    .filter(([name, operation]) => deps.reviewedTools.includes(name) && (!("needsApproval" in operation) || operation.needsApproval !== true)));
+  return { grant, registry };
 }
 export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
   const session = await openPilotSession(deps, credential);
@@ -29,5 +35,11 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   // Re-authenticate and rebuild the employee-scoped registry on every operation.
   const session = await openPilotSession(deps, credential);
   if (!session) return null;
-  return executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
+  const result = await executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
+  // A credential revoked, rotated or demoted during an in-flight read must not
+  // receive the result. This cannot cancel an already executed database read.
+  const current = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential);
+  if (!current || current.connectionId !== session.grant.connectionId || current.employeeId !== session.grant.employeeId ||
+      current.revision !== session.grant.revision || [...current.scopes].sort().join("|") !== [...session.grant.scopes].sort().join("|")) return null;
+  return result;
 }
