@@ -11,7 +11,7 @@ import { discoverGrantedReads, executeGrantedRead, type AuditSink } from "./exec
 export type AgentSessionDependencies = {
   store: ConnectionStore;
   employeeLookup: EmployeeLookup;
-  employeeContext: (employeeId: string) => Promise<BusinessOperationContext | null>;
+  employeeContext: (employeeId: string, connectionId: string) => Promise<BusinessOperationContext | null>;
   audit: AuditSink;
   reserveRequest: (connectionId: string, employeeId: string) => Promise<boolean>;
   /** Explicit staging-reviewed operation allowlist; empty means no operations. */
@@ -20,7 +20,7 @@ export type AgentSessionDependencies = {
 export async function openPilotSession(deps: AgentSessionDependencies, credential: unknown) {
   const grant = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential);
   if (!grant) return null;
-  const context = await deps.employeeContext(grant.employeeId);
+  const context = await deps.employeeContext(grant.employeeId, grant.connectionId);
   if (!context || context.userId !== grant.employeeId || !context.roles.includes("owner_admin") || !context.isAdmin) return null;
   if (!(await deps.reserveRequest(grant.connectionId, grant.employeeId))) return null;
   const registry = Object.fromEntries(Object.entries(buildBusinessOperations(context))
@@ -41,5 +41,7 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   const current = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential);
   if (!current || current.connectionId !== session.grant.connectionId || current.employeeId !== session.grant.employeeId ||
       current.revision !== session.grant.revision || [...current.scopes].sort().join("|") !== [...session.grant.scopes].sort().join("|")) return null;
+  const finalContext = await deps.employeeContext(current.employeeId, current.connectionId);
+  if (!finalContext || finalContext.userId !== current.employeeId || !finalContext.isAdmin || !finalContext.roles.includes("owner_admin")) return null;
   return result;
 }
