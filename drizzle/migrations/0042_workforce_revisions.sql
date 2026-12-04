@@ -19,6 +19,12 @@ CREATE POLICY workforce_revision_read ON public.workforce_day_revisions FOR SELE
 CREATE POLICY workforce_revision_insert ON public.workforce_day_revisions FOR INSERT TO authenticated
  WITH CHECK(created_by=auth.uid() AND public.can_write('finance') AND EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND is_active));
 --> statement-breakpoint
+-- Row locks must also be available for confirmed days. The existing immutable
+-- guard_workforce_day trigger still rejects every direct update of a confirmed
+-- row; a_guard_revised_workforce_day additionally rejects updates of revised days.
+ALTER POLICY workforce_days_confirm ON public.workforce_days
+ USING(public.can_write('finance') AND EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND is_active));
+--> statement-breakpoint
 CREATE FUNCTION public.guard_workforce_revision() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE original public.workforce_days%ROWTYPE;
  prev public.workforce_day_revisions%ROWTYPE;
