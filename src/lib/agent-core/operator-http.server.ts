@@ -1,26 +1,7 @@
 import { listPilotTools, runPilotTool, type AgentSessionDependencies } from "./agent-session.server";
 
-const MAX_BODY = 32 * 1024;
-const response = (status: number, body: unknown) => new Response(JSON.stringify(body), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
-});
+import { boundedBody, jsonResponse as response } from "./transport-utils";
 const fail = (status: number, code: string) => response(status, { error: { code } });
-async function boundedBody(request: Request): Promise<unknown> {
-  if (!request.body) throw new Error("Missing body.");
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let length = 0, body = "";
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > MAX_BODY) throw new Error("Payload too large.");
-      body += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(body + decoder.decode());
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-}
 export type OperatorHttpDependencies = {
   sessions: AgentSessionDependencies;
   /** Deployment-owned trusted edge limiter, before credential lookup. */
