@@ -1,3 +1,4 @@
+import { ConstructionPortfolioCard } from "@/components/os/construction-portfolio-card";
 import { calcProjectBudget } from "@/lib/estimating/calc";
 import { OsActions, OsActionLink, OsActionButton } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
@@ -114,6 +115,8 @@ function ProjectsPage() {
           value={money(projects.reduce((s, p) => s + p.outstanding, 0))}
         />
       </div>
+
+      <ConstructionPortfolioCard />
 
       <OsFilterBar
         options={[

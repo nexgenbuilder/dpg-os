@@ -1,3 +1,6 @@
+import { ProjectFieldReports } from "@/components/os/project-field-reports";
+import { ConstructionPlanningCard } from "@/components/os/construction-planning-card";
+import { ConstructionBriefCard } from "@/components/os/construction-brief-card";
 import { ProjectPhotos } from "@/components/os/project-photos";
 import { StartBidButton } from "@/components/os/start-bid-button";
 import { RecordTimeline } from "@/components/os/record-timeline";
@@ -188,7 +191,7 @@ function ProjectDetail() {
     projectedProfit,
     marginPercent: margin,
   } = currentBudget;
-  const openTasks = (data?.tasks ?? []).filter((t) => t.status !== "COMPLETED");
+  const openTasks = (data?.tasks ?? []).filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS");
   const nextMilestone = (data?.milestones ?? []).find((m) => !m.completed_at);
 
   const materialRows = (data?.materials ?? [])
@@ -297,6 +300,8 @@ function ProjectDetail() {
         active={tab}
         onChange={setTab}
       />
+
+      {tab === "overview" ? <ConstructionBriefCard projectId={id} onOpen={setTab}/> : null}
 
       {tab === "overview" && data?.budget ? (
         <div className="mb-5">
@@ -540,6 +545,8 @@ function ProjectDetail() {
 
       {tab === "photos" ? <ProjectPhotos projectId={id} /> : null}
       {tab === "history" ? <RecordTimeline projectId={id} /> : null}
+      {tab === "timeline" ? <ConstructionPlanningCard key={p.id} projectId={p.id} currentTarget={p.target_completion}/> : null}
+
       {tab === "timeline" ? (
         <OsCard>
           <ul className="space-y-4">
@@ -603,6 +610,8 @@ function ProjectDetail() {
           </div>
         </OsCard>
       ) : null}
+
+      {tab === "activity" ? <ProjectFieldReports key={p.id} projectId={p.id} status={p.status}/> : null}
 
       {tab === "activity" ? (
         <OsCard>

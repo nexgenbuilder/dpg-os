@@ -1,0 +1,74 @@
+import {PGlite} from "@electric-sql/pglite";
+import {readFileSync} from "node:fs";
+import {afterEach,beforeEach,expect,it} from "vitest";
+const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const actor=id(1),outsider=id(2),inactive=id(3),project=id(4);
+const path=(n:number,sha:string)=>actor+"/"+id(n)+"/"+sha+".png";
+const hash=(n:number)=>String(n).repeat(64);
+const draft={vendor:"Supply Co",date:"2020-01-01",receiptNumber:"R1",currency:"USD",items:[{description:"Pavers",sku:"A",quantity:"2",unit:"EA",unitPrice:"10.50",lineTotal:"21.00"}],subtotal:"21.00",tax:"1.50",discount:"0",otherCharges:"0",total:"22.50",warnings:[]};
+let pg:PGlite;
+beforeEach(async()=>{
+ pg=new PGlite();
+ await pg.exec(`
+ create role anon; create role authenticated;
+ create schema auth; create schema storage;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;
+ create table public.profiles(id uuid primary key,is_active boolean not null);
+ create function public.can_write(text) returns boolean language sql stable as $$select $1='finance' and auth.uid() in ('${actor}'::uuid,'${inactive}'::uuid)$$;
+ create table public.projects(id uuid primary key);
+ create table public.expenses(id uuid primary key,vendor text not null,category text not null,amount numeric(12,2) not null,expense_date date not null,project_id uuid references public.projects(id),receipt_url text,description text,entered_by uuid references public.profiles(id));
+ create table public.audit_events(actor_id uuid,action text,record_type text,record_id uuid,record_label text,new_value text);
+ create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+ alter table storage.objects enable row level security;
+ grant usage on schema auth,storage to authenticated;
+ grant select on public.profiles,public.projects to authenticated;
+ grant select,insert,update,delete on public.expenses to authenticated;
+ grant select,insert on public.audit_events,storage.objects to authenticated;
+ insert into public.profiles values('${actor}',true),('${outsider}',true),('${inactive}',false);
+ insert into public.projects values('${project}');
+ `);
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0029_receipt_intake.sql",import.meta.url),"utf8"));
+ await asUser(actor);
+},30_000);
+afterEach(async()=>{await pg?.close();});
+async function asUser(user:string){await pg.exec("reset role; set role authenticated;");await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);}
+async function original(n:number,sha:string){await pg.query("insert into storage.objects values('expense-receipts',$1)",[path(n,sha)]);}
+const post=(n:number,sha:string,review:object=draft,ack=false)=>pg.query("select public.post_reviewed_expense($1,$2,$3,$4::jsonb,$5,'Materials',$6)",[id(n),path(n,sha),sha,JSON.stringify(review),project,ack]);
+async function counts(){return (await pg.query<{expenses:number;receipts:number;audits:number}>("select (select count(*)::int from public.expenses) as expenses,(select count(*)::int from public.expense_receipts) as receipts,(select count(*)::int from public.audit_events) as audits")).rows[0];}
+it("posts one reconciled expense, retains the reviewed items and makes identical retries safe",async()=>{
+ await original(10,hash(1));await post(10,hash(1));await post(10,hash(1));
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+ const r=await pg.query<{amount:string;project_id:string;reviewed:typeof draft}>("select e.amount,e.project_id,r.reviewed from public.expenses e join public.expense_receipts r on r.expense_id=e.id");
+ expect(Number(r.rows[0]?.amount)).toBe(22.5);expect(r.rows[0]?.project_id).toBe(project);expect(r.rows[0]?.reviewed.items).toEqual(draft.items);
+ await expect(pg.exec("update public.expenses set amount=99")).rejects.toThrow();
+ await expect(pg.exec("delete from public.expenses")).rejects.toThrow();
+ await pg.exec("update public.expenses set project_id=null");
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+});
+it("requires original evidence and reconciled totals; rolls back all financial writes on failure",async()=>{
+ await expect(post(10,hash(1))).rejects.toThrow();
+ await original(10,hash(1));
+ await expect(post(10,hash(1),{...draft,total:"99.00"})).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+ await pg.exec("reset role; revoke insert on public.audit_events from authenticated;");
+ await asUser(actor);await expect(post(10,hash(1))).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+});
+it("blocks exact duplicate images and receipt numbers; requires review of similar purchases",async()=>{
+ await original(10,hash(1));await post(10,hash(1));
+ await original(11,hash(1));await expect(post(11,hash(1),{...draft,receiptNumber:"R2"},true)).rejects.toThrow();
+ await original(12,hash(2));await expect(post(12,hash(2),{...draft,receiptNumber:" r1 "},true)).rejects.toThrow();
+ await expect(post(12,hash(2),{...draft,receiptNumber:"R2"})).rejects.toThrow();
+ await post(12,hash(2),{...draft,receiptNumber:"R2"},true);
+ expect(await counts()).toEqual({expenses:2,receipts:2,audits:2});
+});
+it("denies non-finance and inactive staff receipt evidence and posting",async()=>{
+ await original(10,hash(1));await post(10,hash(1));
+ for(const user of [outsider,inactive]){
+  await asUser(user);
+  expect((await pg.query("select * from public.expense_receipts")).rows).toHaveLength(0);
+  expect((await pg.query("select * from storage.objects")).rows).toHaveLength(0);
+  await expect(post(11,hash(2))).rejects.toThrow();
+ }
+});

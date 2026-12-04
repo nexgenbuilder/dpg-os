@@ -21,9 +21,9 @@ import {
   readAssistantContext,
   type AssistantContext,
 } from "./context.server.ts";
-import { buildBusinessTools } from "./tools.server.ts";
+import { buildBusinessTools, WRITE_TOOLS } from "./tools.server.ts";
 import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./prompt.server.ts";
-import { pendingApprovals } from "./approvals";
+import { newBoundApprovals } from "./approvals";
 
 const MAX_TURNS = 60;
 
@@ -199,10 +199,10 @@ export async function handleChat(request: Request): Promise<Response> {
           console.error("assistant message save failed", error),
         );
         // Start the 15-minute clock for every new approval card.
-        const pending = pendingApprovals(allMessages);
+        const pending = newBoundApprovals(allMessages,messages).filter(p=>(WRITE_TOOLS as readonly string[]).includes(p.tool));
         if (pending.length) {
           const { error } = await ctx!.supabase.from("ai_action_requests").upsert(
-            pending.map((p) => ({ tool_call_id: p.toolCallId, tool: p.tool, user_id: ctx!.userId, conversation_id: conversationId })),
+            pending.map((p) => ({ tool_call_id: p.toolCallId, tool: p.tool, user_id: ctx!.userId, conversation_id: conversationId, args:p.args as never })),
             { onConflict: "tool_call_id", ignoreDuplicates: true },
           );
           if (error) console.error("approval request save failed", error.message);

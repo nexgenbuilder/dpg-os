@@ -1,3 +1,4 @@
+import {PostedReceiptDetails} from "./posted-receipt-details";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -105,6 +106,7 @@ function FinancialRecord({ kind, id, onClose }: { kind: Kind; id: string; onClos
               );
             })}
           </div>
+          {kind === "expenses" && typeof record["receipt_url"] === "string" && record["receipt_url"].startsWith("receipt-private:") ? <PostedReceiptDetails expenseId={id}/> : null}
           <div className="mt-5 flex flex-wrap gap-2">
             {typeof record["project_id"] === "string" ? (
               <OsActionLink to="/os/projects/$id" params={{ id: record["project_id"] }}>

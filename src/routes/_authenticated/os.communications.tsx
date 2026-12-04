@@ -1,3 +1,7 @@
+import {EmployeeCommunicationBrief} from "@/components/os/employee-communication-brief";
+import {ReviewedDraftDetails} from "@/components/os/reviewed-draft-details";
+import { CommunicationIntelligence } from "@/components/os/communication-intelligence";
+import { readCompleteRows } from "@/lib/agent-core/complete-rows";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Search } from "lucide-react";
@@ -37,33 +41,22 @@ type Relation = {
   name: string | null;
 };
 
-function useCommunications() {
+function useCommunications(userId: string | undefined) {
   return useQuery({
-    queryKey: ["os-communications"],
+    queryKey: ["os-communications",userId],
+    enabled:!!userId,
     queryFn: async () => {
-      const [comms, staff, contacts, leads, opportunities, projects, mentions] = await Promise.all([
-        supabase
-          .from("communications")
-          .select("*")
-          .order("occurred_at", { ascending: false })
-          .limit(200),
-        supabase.from("profiles").select("id, full_name").order("full_name"),
-        supabase
-          .from("contacts")
-          .select("id, first_name, last_name, email")
-          .order("last_name")
-          .limit(200),
-        supabase
-          .from("leads")
-          .select("id, first_name, last_name, email, relationship_contact_id, lead_code")
-          .eq("archived", false)
-          .limit(200),
-        supabase.from("opportunities").select("id, name, opportunity_code, contact_id").limit(200),
-        supabase.from("projects").select("id, name, project_code, contact_id").limit(200),
-        supabase.from("communication_mentions").select("communication_id, mentioned_user_id"),
+      const [comms, staffRows, contactRows, leadRows, opportunityRows, projectRows, mentionRows] = await Promise.all([
+        supabase.from("communications").select("*",{count:"exact"}).order("occurred_at",{ascending:false}).order("id").limit(200),
+        readCompleteRows((from,to)=>supabase.from("profiles").select("id,full_name,is_active",{count:"exact"}).order("full_name").order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("contacts").select("id,first_name,last_name,email",{count:"exact"}).order("last_name").order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("leads").select("id,first_name,last_name,email,relationship_contact_id,lead_code",{count:"exact"}).eq("archived",false).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("opportunities").select("id,name,opportunity_code,contact_id",{count:"exact"}).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("projects").select("id,name,project_code,contact_id",{count:"exact"}).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("communication_mentions").select("id,communication_id,mentioned_user_id",{count:"exact"}).order("id").range(from,to)),
       ]);
-      for (const result of [comms, staff, contacts, leads, opportunities, projects])
-        if (result.error) throw result.error;
+      if(comms.error||comms.count===null)throw Error("Unable to load communication feed.");
+      const contacts={data:contactRows},leads={data:leadRows},opportunities={data:opportunityRows},projects={data:projectRows},staff={data:staffRows};
       const contactMap = new Map((contacts.data ?? []).map((item) => [item.id, item]));
       const contactMeta = (contactId: string | null) => {
         const contact = contactId ? contactMap.get(contactId) : undefined;
@@ -106,7 +99,7 @@ function useCommunications() {
           ...contactMeta(item.contact_id),
         })),
       ];
-      return { comms: comms.data ?? [], staff: staff.data ?? [], relations, mentions: mentions.data ?? [] };
+      return { comms: comms.data ?? [], total:comms.count, staff: staff.data ?? [], relations, mentions: mentionRows.filter(m=>(comms.data??[]).some(c=>c.id===m.communication_id)) };
     },
   });
 }
@@ -114,7 +107,7 @@ function useCommunications() {
 function CommunicationsPage() {
   const qc = useQueryClient();
   const { data: session } = useOsSession();
-  const { data, isLoading, error, refetch } = useCommunications();
+  const { data, isLoading, error, refetch } = useCommunications(session?.userId);
   const [typeFilter, setTypeFilter] = useState("all");
   const [direction, setDirection] = useState("all");
   const [search, setSearch] = useState("");
@@ -128,6 +121,7 @@ function CommunicationsPage() {
     relationKey: "",
   });
   const [tagged, setTagged] = useState<string[]>([]);
+  const [tagWarning,setTagWarning]=useState("");
 
   const relation = data?.relations.find((item) => item.key === form.relationKey);
   const list = useMemo(
@@ -151,6 +145,8 @@ function CommunicationsPage() {
 
   const log = useMutation({
     mutationFn: async () => {
+      setTagWarning("");
+      if (!session?.userId) throw new Error("Sign in again.");
       if (!form.subject.trim() && !form.body.trim())
         throw new Error("Add a subject or note before saving.");
       const internal = form.comm_type === "NOTE" || form.comm_type === "MEETING";
@@ -173,11 +169,13 @@ function CommunicationsPage() {
           _communication_id: saved.id,
           _user_ids: tagged,
         });
-        if (mentionError) throw new Error(`Saved, but tagging failed: ${mentionError.message}`);
+        if (mentionError) setTagWarning("Communication saved, but tagging failed. Do not create another copy; review the saved record.");
       }
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["os-communications"] });
+      void qc.invalidateQueries({ queryKey: ["os-notifications"] });
+      void qc.invalidateQueries({ queryKey: ["os-notifications-page"] });
       setTagged([]);
       setForm({ comm_type: "CALL", direction: "OUTBOUND", subject: "", body: "", relationKey: "" });
     },
@@ -193,16 +191,20 @@ function CommunicationsPage() {
         title="COMMUNICATIONS"
         subtitle="Review every customer touchpoint, prepare messages, and keep activity connected to the right record."
         actions={
-          <OsButton onClick={() => setComposerRelation(data?.relations[0] ?? null)}>
+          <OsButton disabled={!relation} onClick={() => setComposerRelation(relation ?? null)}>
             <Mail className="size-4" />
             Prepare email
           </OsButton>
         }
       />
 
+      <EmployeeCommunicationBrief/>
+
+      <CommunicationIntelligence relations={data?.relations??[]} choicesUnavailable={isLoading||!!error} onPrepare={key=>setComposerRelation(data?.relations.find(r=>r.key===key)??null)}/>
+
       {composerRelation ? (
         <div className="mb-5">
-          <CommunicationComposer
+          <CommunicationComposer key={composerRelation.key}
             context={{
               contactId: composerRelation.contactId,
               recipient: composerRelation.email,
@@ -271,7 +273,7 @@ function CommunicationsPage() {
                 </legend>
                 <div className="flex flex-wrap gap-1.5">
                   {(data?.staff ?? [])
-                    .filter((person) => person.id !== session?.userId)
+                    .filter((person) => person.is_active && person.id !== session?.userId)
                     .map((person) => {
                       const on = tagged.includes(person.id);
                       return (
@@ -295,6 +297,7 @@ function CommunicationsPage() {
                 </div>
               </fieldset>
             </div>
+            {tagWarning && <p role="alert" className="mt-3 text-sm text-accent">{tagWarning}</p>}
             {log.error ? (
               <p role="alert" className="mt-3 text-sm text-destructive">
                 {log.error.message}
@@ -305,7 +308,7 @@ function CommunicationsPage() {
                 Communication saved to the linked timeline.
               </p>
             ) : null}
-            <OsButton className="mt-4 w-full" disabled={log.isPending} onClick={() => log.mutate()}>
+            <OsButton className="mt-4 w-full" disabled={log.isPending||!session?.userId} onClick={() => log.mutate()}>
               {log.isPending ? "Saving…" : "Save to timeline"}
             </OsButton>
           </OsCard>
@@ -324,6 +327,7 @@ function CommunicationsPage() {
 
         <section className="min-w-0 space-y-4">
           <OsCard>
+            <p className="mb-3 text-xs text-muted-foreground">Recent feed: {data?.comms.length??0} of {data?.total??0} saved communications. Filters search this recent feed; choose a record above for linked history.</p>
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
@@ -477,6 +481,7 @@ function CommunicationsPage() {
                   Close
                 </OsButton>
               </div>
+              {selected.status==="DRAFT_LOGGED"&&<ReviewedDraftDetails id={selected.id}/>}
               <p className="mt-5 whitespace-pre-wrap text-sm text-foreground">
                 {selected.body || "No message body recorded."}
               </p>

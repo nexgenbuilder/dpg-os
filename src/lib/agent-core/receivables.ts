@@ -31,3 +31,9 @@ export function reconcileInvoices<T extends Invoice>(invoices: T[], payments: Pa
     outstanding: outstanding / 100,
   };
 }
+
+/** Same overdue ledger rule for executive briefings and the financial dashboard. */
+export function overdueInvoices<T extends Invoice & { due_date: string | null; balance: number }>(issued: T[], today: string) {
+  return issued.filter(i => i.balance > 0 && (i.status === "OVERDUE" || (i.due_date !== null && i.due_date < today)))
+    .sort((a,b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || b.balance-a.balance || a.id.localeCompare(b.id));
+}

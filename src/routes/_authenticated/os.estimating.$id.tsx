@@ -1,3 +1,5 @@
+import { CatalogRateReview } from "@/components/os/catalog-rate-review";
+import type { RateKind } from "@/lib/estimating/rate-preview";
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
@@ -132,6 +134,7 @@ function BidWorkspace() {
     | { kind: "factor"; scopeId?: string; lineId?: string }
     | { kind: "revision" }
   >(null);
+  const [rateReview,setRateReview]=useState<{versionId:string;scopeId:string;lineId:string;kind:RateKind}|null>(null);
   const [showMath, setShowMath] = useState(false);
   const [editScopeId, setEditScopeId] = useState<string | null>(null);
   const [removal, setRemoval] = useState<{
@@ -985,6 +988,7 @@ function BidWorkspace() {
                             <td className="px-2 py-2.5 text-right">
                               {!locked ? (
                                 <OsActions>
+                                  {version && ["MATERIAL","LABOR","SUBCONTRACT"].includes(line.line_type) && line.responsibility==="DPG" && scope.commercial_class!=="EXCLUDED" ? <OsActionButton action="edit" onClick={()=>setRateReview({versionId:version.id,scopeId:scope.id,lineId:line.id,kind:line.line_type as RateKind})}>Catalog rate</OsActionButton> : null}
                                   <OsActionButton
                                     action="add"
                                     onClick={() => {
@@ -1320,6 +1324,7 @@ function BidWorkspace() {
       </div>
 
       {/* Dialogs */}
+      {rateReview && !locked && version?.id===rateReview.versionId ? <CatalogRateReview key={rateReview.lineId} {...rateReview} onClose={()=>setRateReview(null)} onApplied={refresh}/> : null}
       {removal ? (
         <OsConfirmAction
           title={`Delete ${removal.kind}?`}

@@ -31,3 +31,8 @@ describe("what-if scenarios", () => {
     expect(r.scenario.sellingPrice).toBeCloseTo(r.scenario.projectedCost * 1.5, 2);
   });
 });
+
+it("scales labor duration rather than silently ignoring quantity changes",()=>{
+  const r=runScenario(input,{quantityPct:10});
+  expect(r.scenario.byCategory.LABOR).toBeCloseTo(r.base.byCategory.LABOR*1.1,2);
+});
