@@ -1,7 +1,9 @@
+import {PostedReceiptDetails} from "./posted-receipt-details";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { OsActionButton, OsActionLink } from "./os-actions";
+import { RecordMediaPanel } from "./record-media-panel";
 import { OsButton, OsDialog } from "./os-form";
 import { OsField, labelize, shortDate } from "./os-ui";
 
@@ -105,6 +107,7 @@ function FinancialRecord({ kind, id, onClose }: { kind: Kind; id: string; onClos
               );
             })}
           </div>
+          {kind === "expenses" && typeof record["receipt_url"] === "string" && record["receipt_url"].startsWith("receipt-private:") ? <PostedReceiptDetails expenseId={id}/> : null}
           <div className="mt-5 flex flex-wrap gap-2">
             {typeof record["project_id"] === "string" ? (
               <OsActionLink to="/os/projects/$id" params={{ id: record["project_id"] }}>
@@ -120,6 +123,15 @@ function FinancialRecord({ kind, id, onClose }: { kind: Kind; id: string; onClos
               <OsFinancialRecordButton kind="invoices" id={record["invoice_id"]} />
             ) : null}
           </div>
+          {kind === "invoices" ? (
+            <div className="mt-5">
+              <RecordMediaPanel
+                recordType="invoice"
+                recordId={id}
+                projectId={typeof record["project_id"] === "string" ? record["project_id"] : null}
+              />
+            </div>
+          ) : null}
         </>
       )}
       <div className="mt-5 flex justify-end">

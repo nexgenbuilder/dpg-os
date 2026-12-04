@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlatformSettings } from "./platform-runtime.server";
-import { externalReadsVerified } from "./pilot-gates.server";
+import { externalReadsVerified,durableAuthorizationVerified,nativeOAuthVerified } from "./pilot-gates.server";
 import { createAgentDispatcher, dispatchAgentRoute } from "./pilot-router.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { buildBusinessOperations } from "./operations.server";
@@ -19,6 +19,11 @@ beforeEach(() => {
     DPG_AGENT_METADATA_DATABASE_URL: `postgresql://dpg_agent_runtime:fixture@db.${ref}.supabase.co/postgres`,
     DPG_AGENT_REVIEWED_TOOLS: "sales_pipeline",
     DPG_AGENT_EXTERNAL_READS: "",
+    DPG_AGENT_DURABLE_AUTHORIZATION:"",
+    DPG_AGENT_NATIVE_OAUTH:"",
+    DPG_AGENT_PILOT_MODE: "",
+    DPG_AGENT_OWNER_CATALOG: "",
+    DPG_AGENT_EMPLOYEE_ENROLLMENT: "",
   };
   for (const [key, value] of Object.entries(settings)) vi.stubEnv(key, value);
 });
@@ -46,6 +51,15 @@ describe("Lovable pilot configuration", () => {
     ],
   ])("rejects an invalid %s", (key, value) => {
     vi.stubEnv(key, value);
+    expect(readPlatformSettings).toThrow();
+  });
+  it("requires an explicit employee gate and rejects write names in expanded mode",()=>{
+    vi.stubEnv("DPG_AGENT_PILOT_MODE","employee-pilot");
+    vi.stubEnv("DPG_AGENT_REVIEWED_TOOLS","my_work_summary");
+    expect(readPlatformSettings).toThrow();
+    vi.stubEnv("DPG_AGENT_EMPLOYEE_ENROLLMENT","authorization-verified");
+    expect(readPlatformSettings().teamMode).toBe(true);
+    vi.stubEnv("DPG_AGENT_REVIEWED_TOOLS","create_task");
     expect(readPlatformSettings).toThrow();
   });
   it("provides scoped discovery while both business transports are locked", async () => {
@@ -98,4 +112,41 @@ describe("Lovable pilot configuration", () => {
     for (const tool of EXECUTIVE_TOOLS) expect(names).toContain(tool.name);
     expect(EXECUTIVE_SCOPES.every((scope) => scope.endsWith(".read"))).toBe(true);
   });
+});
+
+it("durable routes remain independently gated and do not fall back to the legacy operator",async()=>{
+ const pilot=vi.fn(async()=>new Response("pilot"));
+ const durable=vi.fn(async()=>new Response("durable"));
+ const route="/api/agent/v2/tools";
+ const request=new Request("https://example.invalid"+route);
+ const disabled=createAgentDispatcher(async()=>({center:pilot,operator:pilot,mcp:pilot}),externalReadsVerified);
+ expect((await disabled(request)).status).toBe(503);
+ vi.stubEnv("DPG_AGENT_EXTERNAL_READS","authorization-verified");
+ expect(durableAuthorizationVerified()).toBe(false);
+ expect((await disabled(request)).status).toBe(503);
+ expect(pilot).not.toHaveBeenCalled();
+ vi.stubEnv("DPG_AGENT_DURABLE_AUTHORIZATION","authorization-verified");
+ expect(durableAuthorizationVerified()).toBe(true);
+ const enabled=createAgentDispatcher(async()=>({center:pilot,operator:pilot,mcp:pilot,durable}),externalReadsVerified);
+ expect(await (await enabled(request)).text()).toBe("durable");
+ expect(durable).toHaveBeenCalledTimes(1);
+});
+
+it("keeps OAuth metadata and resource routes behind their independent runtime gate",async()=>{
+ const legacy=vi.fn(async()=>new Response("legacy"));
+ const oauth=vi.fn(async()=>new Response("oauth"));
+ const paths=["/.well-known/oauth-authorization-server","/.well-known/oauth-protected-resource/api/mcp/oauth","/api/mcp/oauth","/api/agent/oauth/authorize","/api/agent/oauth/consent","/api/agent/oauth/token"];
+ const request=(path:string)=>new Request("https://example.invalid"+path);
+ const disabled=createAgentDispatcher(async()=>({center:legacy,operator:legacy,mcp:legacy}),externalReadsVerified);
+ vi.stubEnv("DPG_AGENT_EXTERNAL_READS","authorization-verified");
+ vi.stubEnv("DPG_AGENT_DURABLE_AUTHORIZATION","authorization-verified");
+ expect(nativeOAuthVerified()).toBe(false);
+ for(const path of paths)expect(await (await disabled(request(path))).json()).toMatchObject({error:{code:"OAUTH_DISABLED"}});
+ expect(legacy).not.toHaveBeenCalled();
+ vi.stubEnv("DPG_AGENT_NATIVE_OAUTH","authorization-verified");
+ expect(nativeOAuthVerified()).toBe(true);
+ const enabled=createAgentDispatcher(async()=>({center:legacy,operator:legacy,mcp:legacy,oauth}),externalReadsVerified);
+ for(const path of paths)expect(await (await enabled(request(path))).text()).toBe("oauth");
+ expect(oauth).toHaveBeenCalledTimes(paths.length);
+ expect(legacy).not.toHaveBeenCalled();
 });

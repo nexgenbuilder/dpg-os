@@ -23,6 +23,7 @@ export function applyScenario(input: EstimateInput, s: Scenario): EstimateInput 
       lines: scope.lines.map((line) => ({
         ...line,
         quantity: line.quantity * q,
+        duration: line.lineType === "LABOR" ? line.duration * q : line.duration,
         unitCost: line.unitCost * (1 + (s.ratePct?.[line.lineType] ?? 0) / 100),
       })),
     })),

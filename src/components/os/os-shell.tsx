@@ -1,10 +1,15 @@
+import { MessageCircle } from "lucide-react";
+import { useTeamUnread } from "@/lib/team/use-team-unread";
 import { AssistantLauncher } from "./assistant-panel";
+import { FirstLoginPasswordModal } from "./first-login-password-modal";
+import { PortalTour } from "./portal-tour";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
   ChevronDown,
+  Compass,
   Home,
   CalendarCheck,
   HardHat,
@@ -145,8 +150,18 @@ export function OsShell({ children }: { children: ReactNode }) {
   const menuButton = useRef<HTMLButtonElement | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const autoTourChecked = useRef(false);
   const [term, setTerm] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+
+  useEffect(() => {
+    if (!session || autoTourChecked.current) return;
+    if (!session.mustChangePassword && !session.tourCompletedAt) {
+      autoTourChecked.current = true;
+      setTourOpen(true);
+    }
+  }, [session]);
 
   const { data: notifications = [] } = useNotifications(session?.userId);
   const unread = notifications.filter((n) => !n.is_read).length;
@@ -165,12 +180,15 @@ export function OsShell({ children }: { children: ReactNode }) {
         { label: "Home", to: "/os", icon: Home },
         { label: "Leads", to: "/os/leads", icon: Target },
         { label: "Pipeline", to: "/os/opportunities", icon: HardHat },
+        { label: "Messages", to: "/os/messages", icon: MessageCircle },
       ]
     : [
         { label: "Home", to: "/os", icon: Home },
         { label: "Projects", to: "/os/projects", icon: HardHat },
         { label: "Tasks", to: "/os/tasks", icon: CalendarCheck },
+        { label: "Messages", to: "/os/messages", icon: MessageCircle },
       ];
+  const { data: teamUnread = 0 } = useTeamUnread(session?.userId);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -258,6 +276,18 @@ export function OsShell({ children }: { children: ReactNode }) {
             </p>
           </div>
           <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              setTourOpen(true);
+            }}
+            aria-label="Portal tour"
+            title="Portal tour"
+            className="rounded-lg p-2.5 text-muted-foreground hover:bg-[var(--os-surface)] hover:text-foreground"
+          >
+            <Compass className="h-4 w-4" />
+          </button>
+          <button
             onClick={signOut}
             aria-label="Sign out"
             title="Sign out"
@@ -343,6 +373,18 @@ export function OsShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <AssistantLauncher />
+        {session ? (
+          <>
+            <FirstLoginPasswordModal open={session.mustChangePassword} userId={session.userId} />
+            <PortalTour
+              open={tourOpen && !session.mustChangePassword}
+              onOpenChange={setTourOpen}
+              userId={session.userId}
+              roles={roles}
+              completedAt={session.tourCompletedAt}
+            />
+          </>
+        ) : null}
       </div>
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
@@ -453,7 +495,7 @@ export function OsShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[var(--os-border)] bg-[var(--os-panel)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--os-border)] bg-[var(--os-panel)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {mobileItems.map((item) => (
           <Link
@@ -463,7 +505,14 @@ export function OsShell({ children }: { children: ReactNode }) {
             activeProps={{ "data-active": "true", "aria-current": "page" }}
             className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground data-[active=true]:text-accent"
           >
-            <item.icon className="h-5 w-5" />
+            <span className="relative">
+              <item.icon className="h-5 w-5" />
+              {item.to === "/os/messages" && teamUnread > 0 ? (
+                <span aria-label={`${teamUnread} unread messages`} className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-accent-foreground">
+                  {teamUnread > 99 ? "99+" : teamUnread}
+                </span>
+              ) : null}
+            </span>
             {item.label}
           </Link>
         ))}

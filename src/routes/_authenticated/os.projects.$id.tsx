@@ -1,6 +1,12 @@
+import {loadEffectiveExpenseCosts} from "@/lib/effective-expense-costs";
+import { ProjectFieldReports } from "@/components/os/project-field-reports";
+import { ConstructionPlanningCard } from "@/components/os/construction-planning-card";
+import { ConstructionBriefCard } from "@/components/os/construction-brief-card";
 import { ProjectPhotos } from "@/components/os/project-photos";
+import { BeforeAfterComparisonsPanel } from "@/components/os/before-after-slider";
 import { StartBidButton } from "@/components/os/start-bid-button";
-import { RecordTimeline } from "@/components/os/record-timeline";
+import { TeamChatButton } from "@/components/os/team-chat-button";
+import { ProjectTimeline } from "@/components/os/project-timeline";
 import { ProjectMaterials } from "@/components/os/project-materials";
 import { ProjectBudget } from "@/components/os/project-budget";
 import { ProjectChangeOrders } from "@/components/os/project-change-orders";
@@ -38,6 +44,7 @@ import {
 import { statusTone } from "./os.projects.index";
 
 export const Route = createFileRoute("/_authenticated/os/projects/$id")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Project — DPG OS" }, { name: "description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:title", content: "Project — DPG OS" }, { property: "og:description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
     view:
@@ -45,15 +52,15 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
       [
         "overview",
         "photos",
-        "history",
         "scope",
         "materials",
         "changes",
         "financials",
         "tasks",
         "timeline",
-        "client",
         "activity",
+        "history",
+        "client",
       ].includes(search["view"])
         ? search["view"]
         : "overview",
@@ -81,7 +88,6 @@ function ProjectDetail() {
         payments,
         expenses,
         tasks,
-        activities,
         materials,
         budget,
         profiles,
@@ -92,19 +98,13 @@ function ProjectDetail() {
         supabase.from("project_milestones").select("*").eq("project_id", id).order("sort_order"),
         supabase.from("invoices").select("*").eq("project_id", id).order("issue_date"),
         supabase.from("payments").select("*").eq("project_id", id).order("payment_date"),
-        supabase.from("expenses").select("*").eq("project_id", id).order("expense_date"),
+        loadEffectiveExpenseCosts(supabase,id),
         supabase
           .from("tasks")
           .select("*")
           .eq("related_type", "project")
           .eq("related_id", id)
           .order("due_at"),
-        supabase
-          .from("activities")
-          .select("*")
-          .eq("related_type", "project")
-          .eq("related_id", id)
-          .order("created_at", { ascending: false }),
         loadProjectMaterials(id),
         loadOriginalProjectBudget(id),
         supabase.from("profiles").select("id, full_name"),
@@ -116,9 +116,7 @@ function ProjectDetail() {
         milestones,
         invoices,
         payments,
-        expenses,
         tasks,
-        activities,
         profiles,
       ]) {
         if (result.error) throw result.error;
@@ -149,9 +147,8 @@ function ProjectDetail() {
         milestones: milestones.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
-        expenses: expenses.data ?? [],
+        expenses,
         tasks: tasks.data ?? [],
-        activities: activities.data ?? [],
         materials: materials.data,
         budget: budget.data,
         schemaReady: changeOrders.schemaReady && materials.schemaReady && budget.schemaReady,
@@ -188,7 +185,7 @@ function ProjectDetail() {
     projectedProfit,
     marginPercent: margin,
   } = currentBudget;
-  const openTasks = (data?.tasks ?? []).filter((t) => t.status !== "COMPLETED");
+  const openTasks = (data?.tasks ?? []).filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS");
   const nextMilestone = (data?.milestones ?? []).find((m) => !m.completed_at);
 
   const materialRows = (data?.materials ?? [])
@@ -217,6 +214,7 @@ function ProjectDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="projects" id={p.id} />
             <StartBidButton input={{ projectId: p.id }} />
+            <TeamChatButton type="project" id={p.id} label={`${p.name} (${p.project_code})`} />
             <ProjectStatusButton project={p} />
             <OsPill label={labelize(p.status)} tone={statusTone(p.status)} />
           </div>
@@ -289,14 +287,15 @@ function ProjectDetail() {
           { id: "financials", label: "Financials" },
           { id: "tasks", label: "Tasks" },
           { id: "timeline", label: "Timeline" },
+          { id: "activity", label: "Field reports" },
           { id: "client", label: "Client" },
           { id: "photos", label: "Photos" },
-          { id: "history", label: "History" },
-          { id: "activity", label: "Activity" },
         ]}
         active={tab}
         onChange={setTab}
       />
+
+      {tab === "overview" ? <ConstructionBriefCard projectId={id} onOpen={setTab}/> : null}
 
       {tab === "overview" && data?.budget ? (
         <div className="mb-5">
@@ -491,10 +490,10 @@ function ProjectDetail() {
                   className="flex justify-between border-b border-[var(--os-border)] pb-2 text-sm last:border-0"
                 >
                   <span className="text-foreground">
-                    {e.vendor} <span className="text-muted-foreground">· {e.category}</span>
+                    {e.vendor} <span className="text-muted-foreground">· {e.category}{e.allocation_revision>0?" · Allocated receipt":""}</span>
                   </span>
                   <span className="text-muted-foreground">
-                    {shortDate(e.expense_date)} · {money(Number(e.amount ?? 0))}
+                    {shortDate(e.expense_date)} · {money(Number(e.amount ?? 0))} <OsFinancialRecordButton kind="expenses" id={e.expense_id}/>
                   </span>
                 </li>
               ))}
@@ -538,29 +537,14 @@ function ProjectDetail() {
         </OsCard>
       ) : null}
 
-      {tab === "photos" ? <ProjectPhotos projectId={id} /> : null}
-      {tab === "history" ? <RecordTimeline projectId={id} /> : null}
-      {tab === "timeline" ? (
-        <OsCard>
-          <ul className="space-y-4">
-            {(data?.milestones ?? []).map((m) => (
-              <li key={m.id} className="flex items-start gap-4 border-l-2 border-accent/50 pl-4">
-                <div>
-                  <p className="text-sm text-foreground">{m.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Due {shortDate(m.due_date)}
-                    {m.completed_at ? ` · completed ${shortDate(m.completed_at)}` : ""}
-                  </p>
-                </div>
-                {m.completed_at ? <OsPill label="Complete" tone="good" /> : <OsPill label="Open" />}
-              </li>
-            ))}
-          </ul>
-          {(data?.milestones ?? []).length === 0 ? (
-            <OsEmpty message="No milestones scheduled." />
-          ) : null}
-        </OsCard>
+      {tab === "timeline" ? <ConstructionPlanningCard key={p.id} projectId={p.id} currentTarget={p.target_completion}/> : null}
+      {tab === "photos" ? (
+        <div className="space-y-6">
+          <ProjectPhotos projectId={id} />
+          <BeforeAfterComparisonsPanel projectId={id} />
+        </div>
       ) : null}
+      {(tab === "timeline" || tab === "history") ? <ProjectTimeline projectId={id} /> : null}
 
       {tab === "client" ? (
         <OsCard>
@@ -604,25 +588,7 @@ function ProjectDetail() {
         </OsCard>
       ) : null}
 
-      {tab === "activity" ? (
-        <OsCard>
-          {(data?.activities ?? []).length === 0 ? (
-            <OsEmpty message="No activity recorded yet." />
-          ) : (
-            <ul className="space-y-4">
-              {(data?.activities ?? []).map((a) => (
-                <li key={a.id} className="border-l-2 border-accent/50 pl-4">
-                  <p className="text-sm text-foreground">{a.title}</p>
-                  {a.body ? <p className="mt-1 text-xs text-muted-foreground">{a.body}</p> : null}
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    {shortDate(a.created_at)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </OsCard>
-      ) : null}
+      {tab === "activity" ? <ProjectFieldReports key={p.id} projectId={p.id} status={p.status}/> : null}
     </>
   );
 }

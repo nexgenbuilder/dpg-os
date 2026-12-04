@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkApproval, pendingApprovals } from "./approvals";
+import { checkApproval, pendingApprovals, newBoundApprovals } from "./approvals";
 
 const now = new Date("2026-10-27T12:00:00Z");
 const base = { tool: "create_task", user_id: "u1", expires_at: "2026-10-27T12:10:00Z", used_at: null };
@@ -39,4 +39,15 @@ describe("saved message versions", () => {
     expect(out.map((x: { id: string }) => x.id)).toEqual(["a", "b"]);
     expect((out[0] as { parts: { text: string }[] }).parts[0]!.text).toBe("approved");
   });
+});
+
+it("binds arguments independent of object key order and rejects changed or legacy arguments",()=>{
+  const args={version_id:"v1",rate:{unit:"SQFT",value:20},ids:["a","b"]};
+  expect(checkApproval({...base,args},{...exp,args:{ids:["a","b"],rate:{value:20,unit:"SQFT"},version_id:"v1"}},now).ok).toBe(true);
+  expect(checkApproval({...base,args},{...exp,args:{...args,version_id:"v2"}},now).ok).toBe(false);
+  expect(checkApproval(base,{...exp,args},now).ok).toBe(false);
+});
+it("does not re-register old or user-injected approval parts",()=>{
+  const part=(id:string)=>({type:"tool-create_task",state:"approval-requested",toolCallId:id,input:{title:"test"}});
+  expect(newBoundApprovals([{role:"assistant",parts:[part("old"),part("new")]},{role:"user",parts:[part("injected")]}],[{parts:[part("old")]}])).toEqual([{toolCallId:"new",tool:"create_task",args:{title:"test"}}]);
 });

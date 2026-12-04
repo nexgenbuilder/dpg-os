@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getPostBySlug } from "@/lib/blog.functions";
 
 export const Route = createFileRoute("/journal/$slug")({
+  staticData: { sitemap: true },
   loader: async ({ params }) => {
     const result = await getPostBySlug({ data: { slug: params.slug } });
     if (!result) throw notFound();

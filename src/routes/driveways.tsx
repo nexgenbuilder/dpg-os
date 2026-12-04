@@ -6,6 +6,7 @@ import { servicePages } from "@/lib/service-pages";
 const page = servicePages.find((item) => item.slug === "/driveways")!;
 
 export const Route = createFileRoute("/driveways")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Paver & Concrete Driveways | DPG Outdoor Living" },

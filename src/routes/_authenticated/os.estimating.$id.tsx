@@ -1,3 +1,6 @@
+import { CatalogRateReview } from "@/components/os/catalog-rate-review";
+import type { RateKind } from "@/lib/estimating/rate-preview";
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
@@ -6,6 +9,7 @@ import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BidDocuments } from "@/components/os/bid-documents";
 import { BidWhatIf } from "@/components/os/bid-what-if";
 import { InternalPdfButton } from "@/components/os/internal-pdf-button";
+import { RecordMediaPanel } from "@/components/os/record-media-panel";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -57,6 +61,7 @@ import {
 import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { version?: string | undefined; bid?: boolean | undefined; view?: "estimate" | "chat" | undefined } => ({
     version: typeof search["version"] === "string" ? search["version"] : undefined,
     view: search["view"] === "chat" || search["view"] === "estimate" ? search["view"] : undefined,
@@ -132,6 +137,7 @@ function BidWorkspace() {
     | { kind: "factor"; scopeId?: string; lineId?: string }
     | { kind: "revision" }
   >(null);
+  const [rateReview,setRateReview]=useState<{versionId:string;scopeId:string;lineId:string;kind:RateKind}|null>(null);
   const [showMath, setShowMath] = useState(false);
   const [editScopeId, setEditScopeId] = useState<string | null>(null);
   const [removal, setRemoval] = useState<{
@@ -582,6 +588,7 @@ function BidWorkspace() {
           .join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
+            <TeamChatButton type="estimate" id={estimate.id} label={`${estimate.name} (${estimate.estimate_code})`} />
             <OsButton variant="ghost" onClick={() => setShowMath((v) => !v)}>
               {showMath ? "Hide math" : "Show math"}
             </OsButton>
@@ -985,6 +992,7 @@ function BidWorkspace() {
                             <td className="px-2 py-2.5 text-right">
                               {!locked ? (
                                 <OsActions>
+                                  {version && ["MATERIAL","LABOR","SUBCONTRACT"].includes(line.line_type) && line.responsibility==="DPG" && scope.commercial_class!=="EXCLUDED" ? <OsActionButton action="edit" onClick={()=>setRateReview({versionId:version.id,scopeId:scope.id,lineId:line.id,kind:line.line_type as RateKind})}>Catalog rate</OsActionButton> : null}
                                   <OsActionButton
                                     action="add"
                                     onClick={() => {
@@ -1319,7 +1327,19 @@ function BidWorkspace() {
         </div>
       </div>
 
+      {version ? (
+        <div className="mt-6">
+          <RecordMediaPanel
+            recordType="estimate_version"
+            recordId={version.id}
+            projectId={null}
+            locked={versionLocked}
+          />
+        </div>
+      ) : null}
+
       {/* Dialogs */}
+      {rateReview && !locked && version?.id===rateReview.versionId ? <CatalogRateReview key={rateReview.lineId} {...rateReview} onClose={()=>setRateReview(null)} onApplied={refresh}/> : null}
       {removal ? (
         <OsConfirmAction
           title={`Delete ${removal.kind}?`}

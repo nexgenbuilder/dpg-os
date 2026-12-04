@@ -8,7 +8,7 @@ describe("agent discovery input contracts", () => {
   it("exports every existing read schema as a strict object", () => {
     const registry = buildBusinessOperations({} as BusinessOperationContext);
     const reads = Object.entries(registry).filter(([name]) => !(WRITE_TOOLS as readonly string[]).includes(name));
-    expect(reads).toHaveLength(16);
+    expect(reads).toHaveLength(29);
     for (const [,operation] of reads) {
       const schema = operationInputSchema(operation.inputSchema);
       expect(schema.type).toBe("object");

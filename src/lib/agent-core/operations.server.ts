@@ -1,6 +1,20 @@
+import { matchesParsedQuery, parseMediaQuery } from "../media/media-query";
+import {loadEffectiveExpenseCosts} from "../effective-expense-costs";
+import {loadMyWork} from "./my-work";
+import { loadCommunicationHistory, loadFollowUpReview, findCommunicationRecords } from "../communication-intelligence-data";
+import {prepareCorrespondence} from "../correspondence-data";
+import {loadEmployeeCommunicationBrief} from "../employee-communication-brief-data";
+import { loadFinancialReview } from "../financial-review-data";
+import { loadFinancialPeriod } from "../financial-period-data";
+import { loadConstructionBrief, loadConstructionPortfolio, loadAllocationBrief } from "../construction-brief-data";
+import { previewProjectTarget, previewSavedChange, findTradeCandidates } from "../construction-planning-data";
+import { loadFieldReports } from "../field-report-data";
+import { previewSelectedRate } from "../estimating/rate-preview";
+import { loadReviewInput } from "../estimating/review-input";
+import { inspectBidReadiness } from "../estimating/bid-readiness";
 import { findTradeRates } from "../estimating/trade-rates.server";
 import { studioProgress } from "../estimating/studio-progress";
-import { reconcileInvoices } from "./receivables";
+import { reconcileInvoices, overdueInvoices } from "./receivables";
 import { readCompleteRows, requireQuery } from "./complete-rows";
 import { calcProjectBudget } from "../estimating/calc";
 import { defineOperation } from "./registry";
@@ -205,18 +219,20 @@ async function customerMatches(ctx: BusinessOperationContext, name: string, emai
  * One-time, 15-minute approval claim for write tools. Returns a refusal
  * message, or null when the action may run (and is now marked used).
  */
-async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, tool: string): Promise<string | null> {
+export async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, tool: string, args: unknown): Promise<string | null> {
   const { data: row } = await ctx.supabase
     .from("ai_action_requests")
-    .select("tool, user_id, expires_at, used_at")
+    .select("tool, user_id, expires_at, used_at, args")
     .eq("tool_call_id", toolCallId)
     .maybeSingle();
-  const check = checkApproval(row, { tool, userId: ctx.userId });
+  const check = checkApproval(row, { tool, userId: ctx.userId, args });
   if (!check.ok) return check.message;
   const { data: claimed } = await ctx.supabase
     .from("ai_action_requests")
     .update({ used_at: new Date().toISOString(), outcome: "approved" })
     .eq("tool_call_id", toolCallId)
+    .eq("user_id",ctx.userId).eq("tool",tool)
+    .gt("expires_at",new Date().toISOString())
     .is("used_at", null)
     .select("id");
   if (!claimed?.length) return "This action was already approved and carried out once. It will not run again.";
@@ -228,8 +244,89 @@ async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, 
  * Every query runs through the caller's own session, so row-level security
  * decides what the assistant can see — never a wider admin path.
  */
-export function buildBusinessOperations(ctx: BusinessOperationContext) {
+export function buildBusinessOperations(ctx: BusinessOperationContext, portalHandoffs = false) {
   return {
+    preview_project_target: defineOperation({
+      description:"Preview a proposed target completion date for one project, checking open tasks and milestones beyond that date. Does not save or reschedule anything.",
+      inputSchema:z.object({project:z.string(),target_date:z.string()}).strict(),
+      execute:async({project,target_date})=>{
+        if(!project.trim())return {found:false,message:"Choose a project."};
+        const matches=await findProject(ctx,project);
+        if(matches.length!==1)return {found:false,ambiguous:matches.length>1,candidates:matches.map(r=>({name:r.name,code:r.project_code}))};
+        return {found:true,...await previewProjectTarget(ctx.supabase,matches[0]!.id,target_date),path:`/os/projects/${matches[0]!.id}?view=timeline`};
+      },
+    }),
+    preview_change_impact: defineOperation({
+      description:"Review a saved DRAFT or SENT change order by exact code, showing current and hypothetical approved project contract, cost and profit from the shared budget engine. Never approves or edits anything.",
+      inputSchema:z.object({project:z.string(),change_code:z.string()}).strict(),
+      execute:async({project,change_code})=>{
+        if(!project.trim())return {found:false,message:"Choose a project."};
+        const matches=await findProject(ctx,project);
+        if(matches.length!==1)return {found:false,ambiguous:matches.length>1,candidates:matches.map(r=>({name:r.name,code:r.project_code}))};
+        return {found:true,...await previewSavedChange(ctx.supabase,matches[0]!.id,change_code),path:`/os/projects/${matches[0]!.id}?view=changes`};
+      },
+    }),
+    find_subcontractor_candidates: defineOperation({
+      description:"Find active saved subcontractors matching a trade or name and review recorded compliance expiration dates for a proposed work date. Catalog records do not confirm availability, qualifications or assignment.",
+      inputSchema:z.object({trade:z.string(),needed_date:z.string()}).strict(),
+      execute:async({trade,needed_date})=>findTradeCandidates(ctx.supabase,trade,needed_date),
+    }),
+    project_field_reports: defineOperation({
+      description:"Read saved daily field reports and open linked employee handoff tasks for a named project. Observed progress is not the official project percentage; report attribution is recorded, not independently verified.",
+      inputSchema:z.object({project:z.string()}).strict(),
+      execute:async({project})=>{
+        if(!project.trim())return {found:false,message:"Choose a project."};
+        const matches=await findProject(ctx,project);
+        if(matches.length!==1)return {found:false,ambiguous:matches.length>1,candidates:matches.map(r=>({name:r.name,code:r.project_code}))};
+        return {found:true,...await loadFieldReports(ctx.supabase,matches[0]!.id),path:`/os/projects/${matches[0]!.id}?view=activity`};
+      },
+    }),
+    construction_brief: defineOperation({
+      description:"Daily construction briefing: named project or empty string for live portfolio. Uses saved target dates, tasks, milestones, material allocations and change orders. Never infers critical-path delays or delivery.",
+      inputSchema:z.object({project:z.string()}).strict(),
+      execute:async({project})=>{
+        if(!project.trim())return loadConstructionPortfolio(ctx.supabase);
+        const matches=await findProject(ctx,project);
+        if(matches.length!==1)return {found:false,ambiguous:matches.length>1,candidates:matches.map(r=>({name:r.name,code:r.project_code,path:`/os/projects/${r.id}`}))};
+        const brief=await loadConstructionBrief(ctx.supabase,matches[0]!.id);
+        return brief?{found:true,...brief,path:`/os/projects/${brief.project.id}`}:{found:false,message:"Project unavailable."};
+      },
+    }),
+    financial_period_report: defineOperation({
+      description:"Compare dated financial activity for an explicit inclusive Pacific calendar range (1–366 days, no future dates) with its immediately preceding equal-length range. Separately show current saved receivables and lifetime project forecasts, trends, expense categories and project comparisons. Not a historical statement or net cash flow. Requires active finance permission.",
+      inputSchema:z.object({start_date:z.string(),end_date:z.string()}).strict(),
+      execute:async({start_date,end_date})=>loadFinancialPeriod(ctx.supabase,{start:start_date,end:end_date},new Date(),ctx.userId),
+    }),
+    financial_exception_review: defineOperation({
+      description:"Review all visible financial records for actual unpaid invoice aging, payment allocation discrepancies, recorded project cost overruns, missing receipt references and possible duplicate expenses. Requires finance management permission; advisory only, no edits.",
+      inputSchema:z.object({}).strict(),
+      execute:async()=>loadFinancialReview(ctx.supabase,new Date(),ctx.userId),
+    }),
+    find_communication_records: defineOperation({
+      description:"Discover saved contact, lead, opportunity or project IDs from a name or code before reviewing communication history. Returns all matching counts and bounded candidates; never auto-selects ambiguous identities.",
+      inputSchema:z.object({record_type:z.enum(["all","contact","lead","opportunity","project"]),term:z.string()}).strict(),
+      execute:async({record_type,term})=>findCommunicationRecords(ctx.supabase,record_type,term,ctx.userId),
+    }),
+    prepare_correspondence: defineOperation({
+      description:"Prepare an editable customer email starting point and saved evidence for one exact contact, lead, opportunity or project. Choose proposal follow-up, project update, payment reminder or general response. Does not save, send, confirm payment or attach documents. Evidence is for employee review, not automatic customer disclosure.",
+      inputSchema:z.object({record_type:z.enum(["contact","lead","opportunity","project"]),record_id:z.string(),purpose:z.enum(["proposal_follow_up","project_update","payment_reminder","general_response"])}).strict(),
+      execute:async({record_type,record_id,purpose})=>prepareCorrespondence(ctx.supabase,record_type,record_id,purpose,ctx.userId),
+    }),
+    my_communication_brief: defineOperation({
+      description:"Review only the authenticated employee's recorded mentions, unread notifications and open assigned tasks. Distinguishes communication tags, unread alerts and work obligations. No other employee ID accepted and no acknowledgment or task completion performed.",
+      inputSchema:z.object({}).strict(),
+      execute:async()=>loadEmployeeCommunicationBrief(ctx.supabase,new Date(),ctx.userId),
+    }),
+    communication_history: defineOperation({
+      description:"Review saved communication history for an exact contact, lead, opportunity or project ID. Contact history expands explicit links; project/lead/opportunity history stays on that record. Distinguishes drafts and recorded notes from logged correspondence; not a connected mailbox.",
+      inputSchema:z.object({record_type:z.enum(["contact","lead","opportunity","project"]),record_id:z.string()}).strict(),
+      execute:async({record_type,record_id})=>loadCommunicationHistory(ctx.supabase,record_type,record_id,ctx.userId),
+    }),
+    my_work_summary: defineOperation({
+      description:"Review only your assigned open or in-progress tasks, prioritizing overdue work. Uses the authenticated employee ID; no arbitrary assignee lookup or task mutation.",
+      inputSchema:z.object({}).strict(),
+      execute:async()=>loadMyWork(ctx),
+    }),
     business_snapshot: defineOperation({
       description:
         "Company-wide snapshot for today: open pipeline, proposals awaiting response, active projects, money invoiced versus collected, overdue invoices, and overdue tasks. Use for 'what needs my attention' and general 'how are we doing' questions.",
@@ -257,8 +354,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
         const ledger = reconcileInvoices(invoices,payments);
         const today=new Date().toISOString().slice(0,10);
-        const overdue=ledger.issued.filter(i=>i.balance>0 && (i.status==="OVERDUE" || (i.due_date && i.due_date<today)))
-          .sort((a,b)=>(a.due_date??"9999").localeCompare(b.due_date??"9999") || b.balance-a.balance || a.id.localeCompare(b.id));
+        const overdue=overdueInvoices(ledger.issued,today);
         const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
         const leadRows = asRows(leads);
 
@@ -386,7 +482,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
 
     project_overview: defineOperation({
       description:
-        "Look up one project, or list active projects, with stage, progress, dates and value. Use when a question names a job. If the name matches more than one project, candidates are returned instead of a guess.",
+        "Look up one project with stage, progress, dates, value and construction exceptions. For the active portfolio, use construction_brief. Use when a question names a job. If the name matches more than one project, candidates are returned instead of a guess.",
       inputSchema: z.object({ project: z.string() }).strict(),
       execute: async ({ project }) => {
         if (!project.trim()) return { found: false, message: "No project name was given." };
@@ -410,25 +506,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         }
         const row = matches[0];
         if (!row) return { found: false, message: "That project could not be loaded." };
-        const [tasks, requirements, changeOrders] = await Promise.all([
-          ctx.supabase
-            .from("tasks")
-            .select("id, title, status, due_at, priority")
-            .eq("related_type", "project")
-            .eq("related_id", row.id)
-            .limit(25),
-          ctx.supabase
-            .from("project_material_requirements")
-            .select("id, material_name, unit, quantity_required")
-            .eq("project_id", row.id)
-            .limit(25),
-          ctx.supabase
-            .from("change_orders")
-            .select("id, code, amount, status, description")
-            .eq("project_id", row.id)
-            .limit(15),
-        ]);
-        const taskRows = asRows(tasks.data);
+        const brief=await loadConstructionBrief(ctx.supabase,row.id);
+        if(!brief)return {found:false,message:"Project unavailable."};
         return {
           found: true,
           project: {
@@ -446,20 +525,10 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             target_completion: String(row.target_completion ?? "").slice(0, 10) || null,
             path: `/os/projects/${row.id}`,
           },
-          open_tasks: taskRows
-            .filter((task) => task.status === OPEN_TASK)
-            .slice(0, 10)
-            .map((task) => ({
-              title: short(task.title, 90),
-              due: String(task.due_at ?? "").slice(0, 10) || null,
-              overdue: isPast(task.due_at),
-            })),
-          materials_listed: asRows(requirements.data).length,
-          change_orders: asRows(changeOrders.data).map((order) => ({
-            code: order.code,
-            amount: num(order.amount),
-            status: order.status,
-          })),
+          open_tasks: brief.tasks.attention.slice(0,10).map(t=>({title:short(t.title,90),due:t.due_at,overdue:isPast(t.due_at)})),
+          open_task_count:brief.tasks.open,materials_listed:brief.materials.active,
+          material_allocation_gaps:brief.materials.needsAllocation,construction_flags:brief.flags,
+          pending_change_orders:brief.changes.pending,approved_change_orders:brief.changes.approved,note:brief.note,
         };
       },
     }),
@@ -494,9 +563,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           readCompleteRows((from, to) => ctx.supabase.from("payments")
             .select("id, invoice_id, amount", { count: "exact" })
             .is("invoice_id", null).eq("project_id", row.id).order("id").range(from, to)),
-          readCompleteRows((from, to) => ctx.supabase.from("expenses")
-            .select("id, vendor, category, amount, expense_date", { count: "exact" })
-            .eq("project_id", row.id).order("id").range(from, to)),
+          loadEffectiveExpenseCosts(ctx.supabase,row.id),
           readCompleteRows((from, to) => ctx.supabase.from("change_orders")
             .select("id, project_id, code, amount, status, cost_impact", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
@@ -540,6 +607,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           })),
           costs_recorded: costs,
           cost_lines: expenses.length,
+          expense_count: new Set(expenses.map(e=>e.expense_id)).size,
           approved_change_orders: current.approvedContractChange,
           reporting_scope: "Employee-visible records; totals use all returned pages. Forecast margin, not realized profit. Reads are not a transactional snapshot.",
         };
@@ -547,40 +615,14 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
     }),
 
     material_needs: defineOperation({
-      description:
-        "Materials a project still needs, with quantities and units, straight from the project's material plan. Use for 'what materials are still needed' questions.",
-      inputSchema: z.object({ project: z.string() }).strict(),
-      execute: async ({ project }) => {
-        const matches = await findProject(ctx, project);
-        if (matches.length === 0) return { found: false, message: `No project matches "${short(project, 60)}".` };
-        if (matches.length > 1) {
-          return {
-            found: false,
-            ambiguous: true,
-            candidates: matches.map((row) => ({ name: row.name, code: row.project_code })),
-            message: "More than one project matches — ask which one is meant.",
-          };
-        }
-        const row = matches[0];
-        if (!row) return { found: false, message: "That project could not be loaded." };
-        const { data } = await ctx.supabase
-          .from("project_material_requirements")
-          .select("id, material_name, unit, quantity_required, notes")
-          .eq("project_id", row.id)
-          .order("material_name")
-          .limit(60);
-        const rows = asRows(data);
-        return {
-          found: true,
-          project: { id: row.id, name: row.name, path: `/os/projects/${row.id}` },
-          line_count: rows.length,
-          materials: rows.map((line) => ({
-            material: short(line.material_name, 90),
-            quantity: num(line.quantity_required),
-            unit: line.unit,
-            note: short(line.notes, 90) || null,
-          })),
-        };
+      description:"Current allocation gaps from the active project material ledger, grouped by responsibility. Allocation is not delivery or physical inventory.",
+      inputSchema:z.object({project:z.string()}).strict(),
+      execute:async({project})=>{
+        if(!project.trim())return {found:false,message:"Choose a project."};
+        const matches=await findProject(ctx,project);
+        if(matches.length!==1)return {found:false,ambiguous:matches.length>1,candidates:matches.map(r=>({name:r.name,code:r.project_code}))};
+        const row=matches[0]!;
+        return {found:true,project:{id:row.id,name:row.name,path:`/os/projects/${row.id}?view=materials`},...await loadAllocationBrief(ctx.supabase,row.id),note:"An empty material plan does not prove readiness. Remaining quantities are allocation gaps, not confirmed purchase orders or deliveries."};
       },
     }),
 
@@ -659,56 +701,9 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
     }),
 
     follow_up_gaps: defineOperation({
-      description:
-        "Leads and opportunities whose promised follow-up is overdue or was never scheduled. Use for 'who has not been followed up with' questions.",
-      inputSchema: z.object({}).strict(),
-      execute: async () => {
-        const [leads, opportunities] = await Promise.all([
-          ctx.supabase
-            .from("leads")
-            .select("id, lead_code, first_name, last_name, city, status, priority, next_action, next_action_at, last_contact_at, created_at")
-            .not("status", "in", "('.CONVERTED,.LOST,.UNQUALIFIED')")
-            .limit(300),
-          ctx.supabase
-            .from("opportunities")
-            .select("id, opportunity_code, name, stage, estimated_value, next_action, next_action_at, last_activity_at, city")
-            .not("stage", "in", "('.WON,.LOST')")
-            .limit(300),
-        ]);
-        const leadRows = asRows(leads.data);
-        const oppRows = asRows(opportunities.data);
-        const overdue = <T extends Row>(rows: T[]) =>
-          rows.filter((row) => (row.next_action_at ? isPast(row.next_action_at) : true));
-        return {
-          leads_overdue: overdue(leadRows).length,
-          opportunities_overdue: overdue(oppRows).length,
-          leads: overdue(leadRows)
-            .sort((a, b) => num(daysSince(b.created_at)) - num(daysSince(a.created_at)))
-            .slice(0, 12)
-            .map((row) => ({
-              name: `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim(),
-              code: row.lead_code,
-              city: row.city,
-              status: row.status,
-              priority: row.priority,
-              next_action: short(row.next_action, 90) || "none recorded",
-              follow_up_due: String(row.next_action_at ?? "").slice(0, 10) || "never scheduled",
-              days_since_contact: daysSince(row.last_contact_at),
-              path: `/os/leads/${row.id}`,
-            })),
-          opportunities: overdue(oppRows)
-            .slice(0, 12)
-            .map((row) => ({
-              name: row.name,
-              stage: row.stage,
-              value: num(row.estimated_value),
-              next_action: short(row.next_action, 90) || "none recorded",
-              follow_up_due: String(row.next_action_at ?? "").slice(0, 10) || "never scheduled",
-              days_since_activity: daysSince(row.last_activity_at),
-              path: `/os/opportunities/${row.id}`,
-            })),
-        };
-      },
+      description:"Review recorded overdue and unscheduled follow-ups on open leads, opportunities and FOLLOW_UP tasks, separately counted. Does not infer customer response or delivery.",
+      inputSchema:z.object({}).strict(),
+      execute:async()=>loadFollowUpReview(ctx.supabase,new Date(),ctx.userId),
     }),
 
     team_workload: defineOperation({
@@ -768,17 +763,19 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({ version_id: z.string() }).strict(),
       execute: async ({ version_id }) => {
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { found: false, message: "That is not a valid version id." };
-        const { data: version } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
+        const { data: version, error: versionError } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
+        if (versionError) throw new Error("Unable to retrieve the estimate version.");
         if (!version) return { found: false, message: "That version was not found or you cannot see it." };
         const scopes=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_scopes")
           .select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at",{count:"exact"})
           .eq("version_id",version_id).order("sort_order").order("id").range(from,to));
-        const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        const { data: canCost, error: costPermissionError } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
+        if (costPermissionError) throw new Error("Unable to verify estimating permissions.");
         const { loadProposal } = await import("../proposals/documents.server");
         let proposal: Awaited<ReturnType<typeof loadProposal>>["proposal"] | null = null;
         try { proposal = (await loadProposal(ctx.supabase, version_id)).proposal; } catch { proposal = null; }
         const lines=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_cost_lines")
-          .select("id,scope_id,unit_cost,line_type,estimate_scopes!inner(version_id)",{count:"exact"})
+          .select("id,scope_id,description,unit_code,unit_cost,line_type,allowance_amount,responsibility,basis,basis_source_ref,rate_snapshot,estimate_scopes!inner(version_id)",{count:"exact"})
           .eq("estimate_scopes.version_id",version_id).order("id").range(from,to));
         const questions=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_open_questions")
           .select("id,question,status,answer,blocks_pricing",{count:"exact"}).eq("version_id",version_id).order("id").range(from,to));
@@ -791,6 +788,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           bidStudio: studioProgress({status:version.status,scopeCount:scopes.length,lineCount:lines.length,sellingPrice:version.selling_price}),
           proposalPath: `/os/proposal/${version.id}`,
           pricingQuestions: questions.filter(q=>q.status==="OPEN" && q.blocks_pricing).length,
+          ...(canCost === true ? { readiness: inspectBidReadiness(scopes, lines, questions, new Date().toISOString().slice(0,10)) } : {}),
+          proposalPricingAvailable: proposal !== null,
           found: true,
           openQuestions: questions.filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
           answeredQuestions: questions.filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
@@ -800,6 +799,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           version: version.version_number,
           basePrice: proposal?.baseContractPrice ?? null,
           ...(canCost ? { sellingPrice: Number(version.selling_price) } : {}),
+          ...(canCost === true ? { costLines: lines.map(l=>({id:l.id,scopeId:l.scope_id,type:l.line_type,unit:l.unit_code,description:l.description})) } : {}),
           scopes: scopes.map((x) => ({
             id: x.id,
             name: x.name,
@@ -838,7 +838,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "change_draft_scope");
+        const denied = await claimApproval(ctx, toolCallId, "change_draft_scope", args);
         if (denied) return { changed: false, created: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id)) return { changed: false, message: "That is not a valid version id." };
@@ -906,10 +906,13 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({ version_id: z.string(), scope_id: z.string(), question: z.string(), blocks_pricing: z.boolean() }).strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "add_open_question");
+        const denied = await claimApproval(ctx, toolCallId, "add_open_question", args);
         if (denied) return { added: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id)) return { added: false, message: "That is not a valid version id." };
+        const version = await ctx.supabase.from("estimate_versions").select("status").eq("id", args.version_id).maybeSingle();
+        if (version.error) throw version.error;
+        if (!version.data || !["DRAFT","IN_REVIEW"].includes(version.data.status)) return {added:false, message:"Select an editable estimate version."};
         const question = short(args.question, 500);
         if (!question) return { added: false, message: "The question is empty." };
         const { data, error } = await ctx.supabase.from("estimate_open_questions").insert({
@@ -955,15 +958,11 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (!/^[0-9a-f-]{36}$/i.test(a.version_id)) return { ok: false, message: "That is not a valid version id." };
         const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
         if (!canCost) return { ok: false, message: "Your role cannot see internal cost." };
-        const { data: v } = await ctx.supabase.from("estimate_versions").select("selling_price").eq("id", a.version_id).maybeSingle();
-        if (!v) return { ok: false, message: "That version was not found." };
-        const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("*").eq("version_id", a.version_id);
-        const { data: apps } = await ctx.supabase.from("estimate_factor_applications").select("*").eq("version_id", a.version_id);
-        const ids = (scopes ?? []).map((x) => x.id);
-        const { data: lines } = ids.length ? await ctx.supabase.from("estimate_cost_lines").select("*").in("scope_id", ids) : { data: [] };
-        const { buildEstimateInput } = await import("../estimating/input");
+        if ([a.material_pct,a.labor_pct,a.subcontract_pct,a.quantity_pct].some(n=>!Number.isFinite(n)||n < -100||n>1000) || !Number.isFinite(a.markup_percent) || (a.markup_percent!==-1 && (a.markup_percent<0||a.markup_percent>1000))) return {ok:false,message:"Use percent changes between -100 and 1000; markup must be -1 or 0 to 1000."};
+        const loaded = await loadReviewInput(ctx.supabase,a.version_id);
+        if (!loaded) return {ok:false,message:"That version was not found."};
         const { runScenario } = await import("../estimating/scenarios");
-        const input = buildEstimateInput((scopes ?? []) as never, (lines ?? []) as never, (apps ?? []) as never, Number(v.selling_price) || 0);
+        const input=loaded.input;
         const r = runScenario(input, {
           ratePct: { MATERIAL: a.material_pct, LABOR: a.labor_pct, SUBCONTRACT: a.subcontract_pct },
           quantityPct: a.quantity_pct,
@@ -972,6 +971,12 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const pick = (x: typeof r.base) => ({ projectedCost: x.projectedCost, sellingPrice: x.sellingPrice, profit: x.projectedProfit, marginPercent: x.marginPercent });
         return { ok: true, saved: pick(r.base), whatIf: pick(r.scenario), costChange: r.costDelta, priceChange: r.priceDelta, profitChange: r.profitDelta, note: "Nothing was saved. This is a what-if." };
       },
+    }),
+
+    preview_selected_rate: defineOperation({
+      description:"Preview one current material, hourly labor or subcontract rate on an existing cost line in an editable version. Return exact selected rate, scope and line revisions and whole-estimate before/after profitability. Never writes; the estimator must review and apply in Bid Studio.",
+      inputSchema:z.object({version_id:z.string(),scope_id:z.string(),line_id:z.string(),kind:z.enum(["MATERIAL","LABOR","SUBCONTRACT"]),rate_id:z.string()}).strict(),
+      execute:async selection=>{ const {reviewState: _reviewState,...preview}=await previewSelectedRate(ctx.supabase,selection); return preview; },
     }),
 
     find_trade_rates: defineOperation({
@@ -1032,7 +1037,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "add_cost_line");
+        const denied = await claimApproval(ctx, toolCallId, "add_cost_line", args);
         if (denied) return { added: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id) || !uuid.test(args.scope_id)) return { added: false, message: "Choose a valid version and scope." };
@@ -1103,7 +1108,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({ version_id: z.string(), label: z.string() }).strict(),
       needsApproval: true,
       execute: async ({ version_id, label }, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "generate_proposal_pdf");
+        const denied = await claimApproval(ctx, toolCallId, "generate_proposal_pdf", {version_id,label});
         if (denied) return { changed: false, created: false, message: denied };
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { created: false, message: "That is not a valid version id." };
         const { generateProposalDocument } = await import("@/lib/proposals/documents.server");
@@ -1132,9 +1137,10 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
     }),
     create_task: defineOperation({
       description:
-        "Prepare a follow-up task for a teammate. Always shown for confirmation first; nothing is saved until the person approves it.",
+        portalHandoffs ? "Prepare a task for approval. Use assign_to for a handoff to one active teammate." : "Prepare a self-assigned follow-up task for the current employee. Always shown for confirmation first; nothing is saved until the person approves it.",
       inputSchema: z
         .object({
+          ...(portalHandoffs ? {assign_to: z.string().optional()} : {}),
           title: z.string(),
           description: z.string(),
           task_type: z.string(),
@@ -1147,10 +1153,18 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "create_task");
+        const denied = await claimApproval(ctx, toolCallId, "create_task", args);
         if (denied) return { changed: false, created: false, message: denied };
         const title = short(args.title, 200);
         if (!title) return { created: false, message: "A task needs a title before it can be saved." };
+        let assignee = ctx.userId;
+        const who = short(args.assign_to, 80);
+        if (who) {
+          const {data, error} = await ctx.supabase.from("profiles").select("id").eq("is_active",true).ilike("full_name", who).limit(2);
+          if (error) throw error;
+          if (data.length !== 1 || !data[0]) return {created:false, message:"Choose one active teammate by full name."};
+          assignee = data[0].id;
+        }
         const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(args.priority).toUpperCase())
           ? String(args.priority).toUpperCase()
           : "MEDIUM";
@@ -1175,7 +1189,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             priority: priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
             due_at: dueAt,
             status: OPEN_TASK,
-            assigned_to: ctx.userId,
+            assigned_to: assignee,
             created_by: ctx.userId,
             related_type: relatedType,
             related_id: relatedId,
@@ -1191,7 +1205,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           requested_by: ctx.userId,
           prompt: short(args.description || args.title, 500),
           action_type: "create_task",
-          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
+          payload: { task_id: data.id, assigned_to: assignee, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
           status: "EXECUTED",
           result: `Task ${data.id} created`,
         });
@@ -1238,7 +1252,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "create_customer");
+        const denied = await claimApproval(ctx, toolCallId, "create_customer", args);
         if (denied) return { created: false, message: denied };
         const first = short(args.first_name, 80);
         const last = short(args.last_name, 80);
@@ -1317,7 +1331,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "create_opportunity");
+        const denied = await claimApproval(ctx, toolCallId, "create_opportunity", args);
         if (denied) return { created: false, message: denied };
         const name = short(args.name, 160);
         if (!name) return { created: false, message: "An opportunity needs a name." };
@@ -1354,7 +1368,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({ opportunity_id: z.string(), project_id: z.string(), name: z.string() }).strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "start_bid");
+        const denied = await claimApproval(ctx, toolCallId, "start_bid", args);
         if (denied) return { created: false, message: denied };
         const opp = UUID.test(args.opportunity_id) ? args.opportunity_id : null;
         const proj = UUID.test(args.project_id) ? args.project_id : null;
@@ -1386,7 +1400,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "log_communication");
+        const denied = await claimApproval(ctx, toolCallId, "log_communication", args);
         if (denied) return { created: false, message: denied };
         const type = String(args.related_type).toLowerCase();
         if (!["lead", "opportunity", "project"].includes(type) || !UUID.test(args.related_id))
@@ -1413,7 +1427,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
       inputSchema: z.object({ record_type: z.string(), record_id: z.string(), status: z.string() }).strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "update_record_status");
+        const denied = await claimApproval(ctx, toolCallId, "update_record_status", args);
         if (denied) return { changed: false, message: denied };
         const type = String(args.record_type).toLowerCase();
         const status = String(args.status).toUpperCase();
@@ -1461,11 +1475,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (args.category) q = q.eq("category", args.category.toLowerCase());
         const { data, error } = await q;
         if (error) return { count: 0, message: short(error.message, 160) };
-        const words = args.query.toLowerCase().split(/\s+/).filter(Boolean);
-        const hits = (data ?? []).filter((m) => {
-          const hay = [m.filename, m.alt_text ?? "", ...(m.tags ?? [])].join(" ").toLowerCase();
-          return words.every((w) => hay.includes(w));
-        });
+        const parsed = parseMediaQuery(args.query);
+        const hits = (data ?? []).filter((m) => matchesParsedQuery({ ...m, tags: m.tags ?? [] }, parsed));
         return {
           count: hits.length,
           assets: hits.slice(0, 20).map((m) => ({
@@ -1491,7 +1502,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         .strict(),
       needsApproval: true,
       execute: async (args, { toolCallId }) => {
-        const denied = await claimApproval(ctx, toolCallId, "update_media");
+        const denied = await claimApproval(ctx, toolCallId, "update_media", args);
         if (denied) return { changed: false, message: denied };
         const ids = args.media_ids.filter((id) => UUID.test(id)).slice(0, 50);
         if (!ids.length) return { changed: false, message: "Choose the assets first (use find_media)." };
@@ -1535,7 +1546,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
   };
 }
 
-export const TOOL_LABELS: Record<string, string> = {
+export const TOOL_LABELS: Record<string,string> = {
   business_snapshot: "Company snapshot",
   sales_pipeline: "Sales pipeline",
   project_overview: "Project status",
@@ -1563,6 +1574,19 @@ export const TOOL_LABELS: Record<string, string> = {
   update_record_status: "Update status",
   find_media: "Find media",
   update_media: "Update media",
+  preview_selected_rate: "Preview selected catalog rate",
+  construction_brief: "Construction briefing",
+  project_field_reports: "Read field reports and handoffs",
+  preview_project_target: "Preview project target",
+  preview_change_impact: "Preview change-order impact",
+  find_subcontractor_candidates: "Find subcontractor candidates",
+  financial_exception_review: "Financial exception review",
+  financial_period_report: "Financial period report",
+  communication_history: "Communication history",
+  my_communication_brief: "My communication briefing",
+  prepare_correspondence: "Prepare correspondence",
+  find_communication_records: "Find communication records",
+  my_work_summary: "My assigned work",
 };
 
 /** Tools that save or change something; they always need an on-screen approval. */

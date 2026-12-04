@@ -1,3 +1,4 @@
+import { recognizedRoles } from "./employee-packs";
 import { readAssistantContext } from "../assistant/context.server";
 import type { ConnectionStore } from "./connections.server";
 import { MAX_DELEGATION_MS, readDelegationClaims, sealDelegation, unsealDelegation, type SealedDelegation } from "./delegation-crypto.server";
@@ -12,6 +13,7 @@ export type DelegationDependencies = {
   connections: ConnectionStore;
   delegations: DelegationStore;
   encryptionKey: string;
+  teamMode?: boolean;
   /** Server-side authoritative check: session belongs to user and has not been
    * revoked; check auth.sessions and account state via narrowly scoped backend.
    * Never implement this as a constant true or JWT claim alone. */
@@ -28,7 +30,7 @@ export async function authorizeShortDelegation(deps: DelegationDependencies, hum
   if (!token) return false;
   const ctx = await readAssistantContext(humanRequest);
   const claims = readDelegationClaims(token);
-  if (!claims || claims.employeeId !== ctx.userId || !ctx.isAdmin ||
+  if (!claims || claims.employeeId !== ctx.userId || !(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.roles.includes("owner_admin")) ||
       !(await deps.isSessionActive(ctx.userId, claims.sessionId))) return false;
   const connection = await deps.connections.findByConnectionId(connectionId);
   const now = Date.now();
@@ -50,7 +52,7 @@ export function createDelegatedEmployeeContext(deps: DelegationDependencies) {
         claims.expiresAt <= Date.now() || !(await deps.isSessionActive(employeeId, record.sessionId))) return null;
     try {
       const ctx = await readAssistantContext(new Request("https://dpg.internal/delegation", { headers: { authorization: `Bearer ${token}` } }));
-      return ctx.userId === employeeId && ctx.isAdmin && ctx.roles.includes("owner_admin") ? ctx : null;
+      return ctx.userId === employeeId && (deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.isAdmin && ctx.roles.includes("owner_admin")) ? ctx : null;
     } catch { return null; }
   };
 }

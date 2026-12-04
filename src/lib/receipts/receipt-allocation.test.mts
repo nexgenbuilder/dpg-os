@@ -1,0 +1,10 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {allocateReceipt,distributeCents} from "./receipt-allocation.ts";
+const p="12345678-1234-1234-1234-123456789abc";
+const receipt={items:[{lineTotal:"100.00"},{lineTotal:"50.00"},{lineTotal:"-10.00"}],tax:"12.00",discount:"3.00",otherCharges:"1.00",total:"150.00"};
+const assignments=[{line:0,project_id:p},{line:1,project_id:null},{line:2,project_id:p}];
+test("signed return lines, shared charges and project totals reconcile",()=>{const r=allocateReceipt(receipt,assignments);assert.equal(r.totalCents,15000);assert.deepEqual(r.lines.map(l=>l.totalCents),[10667,5333,-1000]);assert.equal(r.projects.reduce((s,l)=>s+l.totalCents,0),15000);});
+test("largest remainder ties and negative charges preserve every cent",()=>{assert.deepEqual(distributeCents(2,[1,1,1]),[1,1,0]);assert.deepEqual(distributeCents(-2,[1,1,1]),[-1,-1,0]);assert.deepEqual(distributeCents(1,[0,5]),[0,1]);});
+test("large integer multiplication remains exact",()=>{const amount=99999999999;const result=distributeCents(amount,[99999999999,99999999998,1]);assert.equal(result.reduce((s,n)=>s+n,0),amount);});
+test("rejects missing, duplicate and invalid assignments or inconsistent receipt",()=>{assert.throws(()=>allocateReceipt(receipt,assignments.slice(1)));assert.throws(()=>allocateReceipt(receipt,[assignments[0]!,assignments[0]!,assignments[2]!]));assert.throws(()=>allocateReceipt(receipt,[{line:0,project_id:"unknown"},...assignments.slice(1)]));assert.throws(()=>allocateReceipt({...receipt,total:"149.99"},assignments));assert.throws(()=>distributeCents(1,[0,0]));});

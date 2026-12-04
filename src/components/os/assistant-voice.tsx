@@ -8,6 +8,11 @@ import { Switch } from "@/components/ui/switch";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { supabase } from "@/integrations/supabase/client";
 import { confirmationsNeeded, isPlainYes, matchHandsFreeCommand, matchVoiceDecision } from "@/lib/assistant/voice-confirm";
+import {
+  extractWorkspaceRecordFromToolOutput,
+  isWorkspaceKind,
+  type WorkspaceRecordRef,
+} from "@/lib/assistant/workspace";
 
 type Caption = { role: "user" | "assistant"; text: string };
 type Proposal = {
@@ -28,7 +33,17 @@ function describe(args: Record<string, unknown>) {
 }
 
 /** Two-way spoken conversation; the transcript is saved into this thread when the call ends. */
-export function AssistantVoice({ threadId }: { threadId: string }) {
+export function AssistantVoice({
+  threadId,
+  openWorkspace,
+  onOpenWorkspace,
+  onCloseWorkspace,
+}: {
+  threadId: string;
+  openWorkspace?: WorkspaceRecordRef | null;
+  onOpenWorkspace?: ((ref: WorkspaceRecordRef) => void) | undefined;
+  onCloseWorkspace?: (() => void) | undefined;
+}) {
   const queryClient = useQueryClient();
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [thinking, setThinking] = useState(false);
@@ -45,6 +60,7 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
 
   const decide = useCallback(
     async (id: string, approved: boolean, phrases?: string[]) => {
+      const targetTool = proposalsRef.current.find((p) => p.id === id)?.tool ?? "";
       setProposals((prev) => prev.map((p) => (p.id === id ? { ...p, state: "working" } : p)));
       const { data } = await supabase.auth.getSession();
       const res = await fetch("/api/assistant-action", {
@@ -54,15 +70,19 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
       })
         .then((r) => r.json())
         .catch(() => ({ ok: false, message: "Could not reach the server." }));
-      const r = res as { ok?: boolean; message?: string; result?: { message?: string } };
+      const r = res as { ok?: boolean; message?: string; result?: Record<string, unknown> & { message?: string } };
       const message = r.message ?? r.result?.message ?? (approved ? "Done." : "Cancelled.");
       const how = phrases ? " by voice" : "";
       setProposals((prev) =>
         prev.map((p) => (p.id === id ? { ...p, state: r.ok ? "done" : "failed", message: approved && r.ok ? `Approved${how} and saved.` : message } : p)),
       );
+      if (approved && r.ok && r.result) {
+        const rec = extractWorkspaceRecordFromToolOutput(targetTool, r.result);
+        if (rec) onOpenWorkspace?.(rec);
+      }
       void queryClient.invalidateQueries();
     },
-    [queryClient],
+    [queryClient, onOpenWorkspace],
   );
 
   /** In hands-free mode, a clear spoken "approve"/"cancel" decides the oldest waiting card. */
@@ -135,6 +155,15 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
         const a = (event as { action?: { id: string; tool: string; label: string; args: Record<string, unknown> } }).action;
         if (a?.id) setProposals((prev) => [...prev.filter((p) => p.id !== a.id), { ...a, state: "waiting", phrases: [] }]);
       }
+      if (type === "app.workspace.open") {
+        const rec = (event as { record?: { kind?: unknown; id?: unknown; label?: unknown } }).record;
+        if (rec && isWorkspaceKind(rec.kind) && typeof rec.id === "string" && rec.id) {
+          onOpenWorkspace?.(typeof rec.label === "string" ? { kind: rec.kind, id: rec.id, label: rec.label } : { kind: rec.kind, id: rec.id });
+        }
+      }
+      if (type === "app.workspace.close") {
+        onCloseWorkspace?.();
+      }
       if (type === "app.closed") {
         setThinking(false);
         setTimeout(() => {
@@ -143,16 +172,28 @@ export function AssistantVoice({ threadId }: { threadId: string }) {
         }, 1500);
       }
     },
-    [queryClient, threadId, onSpoken],
+    [queryClient, threadId, onSpoken, onOpenWorkspace, onCloseWorkspace],
   );
+
+  const openWorkspaceRef = useRef<WorkspaceRecordRef | null>(openWorkspace ?? null);
+  openWorkspaceRef.current = openWorkspace ?? null;
 
   const startPayload = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw new Error("signed out");
-    return { token: data.session.access_token, conversationId: threadId };
+    return {
+      token: data.session.access_token,
+      conversationId: threadId,
+      ...(openWorkspaceRef.current ? { openWorkspace: openWorkspaceRef.current } : {}),
+    };
   }, [threadId]);
 
   const voice = useLiveVoice({ onEvent, startPayload });
+  useEffect(() => {
+    if (voice.status === "connected") {
+      voice.send({ type: "app.workspace.context", record: openWorkspace ?? null });
+    }
+  }, [voice.status, voice.send, openWorkspace]);
   const idle = voice.status === "idle" || voice.status === "closed";
   useEffect(() => {
     if (idle) {

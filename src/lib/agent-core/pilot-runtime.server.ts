@@ -1,3 +1,7 @@
+import {isDurableConnection,type OAuthStatusConfig} from "./durable-status.server";
+import {createDurableRuntime} from "./durable-runtime.server";
+import {createCompanyAgentAdmin} from "./company-agent-admin.server";
+import {createConnectionContactRecorder} from "./connection-contact.server";
 import { createPersistentAuditSink, createPersistentConnectionStore, createPersistentDelegationStore, createPersistentRequestBudget, type MetadataDatabase } from "./persistence.server";
 import { createDelegatedEmployeeContext } from "./delegation.server";
 import { listPilotTools, runPilotTool, type AgentSessionDependencies } from "./agent-session.server";
@@ -14,20 +18,26 @@ export function createPilotRuntime(input: {
   employeeLookup: EmployeeLookup;
   isSessionActive: (employeeId: string, sessionId: string) => Promise<boolean>;
   reviewedTools: readonly string[];
+  teamMode?: boolean;
+  taskActionsEnabled?: boolean;
+  companyAdminOwnerId?:string;
+  durableOwnerId?:string;
+  oauthStatus?:OAuthStatusConfig;
   allowedOrigins: readonly string[];
   allowRequest: (request: Request) => Promise<boolean>;
   verifyHumanMutation: (request: Request, employeeId: string, sessionId: string) => Promise<boolean>;
 }) {
   const connections = createPersistentConnectionStore(input.db);
   const delegations = createPersistentDelegationStore(input.db);
-  const delegation = { connections, delegations, encryptionKey: input.encryptionKey, isSessionActive: input.isSessionActive };
+  const delegation = { connections, delegations, encryptionKey: input.encryptionKey, isSessionActive: input.isSessionActive, teamMode:input.teamMode===true };
   const sessions: AgentSessionDependencies = { store: connections, employeeLookup: input.employeeLookup,
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
-    reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools] };
-  return { connections, delegation, sessions,
-    center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
+    recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
+  const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
+  return { connections, delegation, sessions,...(durable ? {durable:durable.operator, durableMcp:durable.mcp} : {}),
+    center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db,input.oauthStatus), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      reviewedTools: input.reviewedTools }),
+      ...(durable ? {durableRuntime:durable} : {}),nativeOAuthEnabled:!!input.oauthStatus,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,...(input.companyAdminOwnerId && input.teamMode ? {companyAdmin:createCompanyAgentAdmin(input.db,input.companyAdminOwnerId,input.oauthStatus)} : {}),teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

@@ -1,3 +1,7 @@
+import {loadEffectiveExpenseCosts,assertExpenseCostCoverage} from "@/lib/effective-expense-costs";
+import {readCompleteRows} from "@/lib/agent-core/complete-rows";
+import { FinancialPeriodReport } from "@/components/os/financial-period-report";
+import { safeReportCsv } from "@/lib/financial-period";
 import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { projectMaterialSummary } from "@/lib/project-materials";
 import { OsTable, OsButton } from "@/components/os/os-form";
@@ -8,6 +12,7 @@ import { useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { loadChangeOrderBudgetRows, loadProjectMaterials } from "@/lib/project-schema";
+import { WeeklyReportsBar } from "@/components/os/weekly-reports-bar";
 import {
   OsBar,
   OsCard,
@@ -21,6 +26,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/reports")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Reports — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: ReportsPage,
 });
@@ -32,9 +38,10 @@ const RANGES = [
   { id: "all", label: "All time" },
 ];
 
-function useReportData() {
+function useReportData(enabled: boolean) {
   return useQuery({
     queryKey: ["os-reports"],
+    enabled,
     queryFn: async () => {
       const [
         leads,
@@ -49,6 +56,7 @@ function useReportData() {
         profiles,
         materials,
         changeOrders,
+        effectiveCosts,
       ] = await Promise.all([
         supabase.from("leads").select("id, source, status, created_at, assigned_to"),
         supabase
@@ -63,13 +71,14 @@ function useReportData() {
           ),
         supabase.from("invoices").select("id, total, status, issue_date"),
         supabase.from("payments").select("id, amount, payment_date"),
-        supabase.from("expenses").select("id, amount, category, expense_date, project_id"),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("id, amount, category, expense_date, project_id, receipt_url",{count:"exact"}).eq("approval_status","approved").order("id").range(from,to)),
         supabase.from("relationships").select("id, company_id, contact_id, tier"),
         supabase.from("companies").select("id, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
         supabase.from("profiles").select("id, full_name"),
         loadProjectMaterials(),
         loadChangeOrderBudgetRows(),
+        loadEffectiveExpenseCosts(supabase),
       ]);
       for (const response of [
         leads,
@@ -77,7 +86,6 @@ function useReportData() {
         projects,
         invoices,
         payments,
-        expenses,
         relationships,
         companies,
         contacts,
@@ -85,7 +93,9 @@ function useReportData() {
       ]) {
         if (response.error) throw response.error;
       }
+      assertExpenseCostCoverage(expenses,effectiveCosts);
       return {
+        effectiveCosts,
         materials: materials.data,
         changeOrders: changeOrders.data,
         schemaReady: materials.schemaReady && changeOrders.schemaReady,
@@ -94,7 +104,7 @@ function useReportData() {
         projects: projects.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
-        expenses: expenses.data ?? [],
+        expenses,
         relationships: relationships.data ?? [],
         companies: companies.data ?? [],
         contacts: contacts.data ?? [],
@@ -112,9 +122,7 @@ function withinRange(date: string | null | undefined, range: string): boolean {
 }
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const body = rows
-    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
+  const body = safeReportCsv(rows);
   const url = URL.createObjectURL(new Blob([body], { type: "text/csv;charset=utf-8;" }));
   const a = document.createElement("a");
   a.href = url;
@@ -151,9 +159,9 @@ function BreakdownList({
 }
 
 function ReportsPage() {
-  const { data, isLoading, error, refetch } = useReportData();
   const [range, setRange] = useState("365");
   const [view, setView] = useState("sales");
+  const { data, isLoading, error, refetch } = useReportData(view !== "financial");
 
   const d = data;
 
@@ -194,7 +202,7 @@ function ReportsPage() {
     const revenueByRep = group(
       won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })),
     );
-    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.expenses);
+    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.effectiveCosts);
     const budgets = new Map(portfolio.rows.map((p) => [p.projectId, p]));
     const byRelationship = group(
       d.projects.map((p) => ({
@@ -228,15 +236,6 @@ function ReportsPage() {
           )
         : 0;
 
-    const contracted = portfolio.contracted;
-    const invoiced = d.invoices
-      .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
-      .reduce((s, i) => s + Number(i.total ?? 0), 0);
-    const collected = d.payments.reduce((s, p) => s + Number(p.amount ?? 0), 0);
-    const outstanding = Math.max(0, invoiced - collected);
-    const recordedCost = expenses.reduce((s, e) => s + Number(e.amount ?? 0), 0);
-    const grossProfit = portfolio.projectedProfit;
-    const missingCostCount = portfolio.missingCostCount;
     const projectMargins = d.projects
       .map((p) => {
         const budget = budgets.get(p.id)!;
@@ -275,13 +274,6 @@ function ReportsPage() {
       conversion,
       avgDeal,
       cycleDays,
-      contracted,
-      invoiced,
-      collected,
-      outstanding,
-      grossProfit,
-      missingCostCount,
-      recordedCost,
       projectMargins,
       schemaReady: d.schemaReady,
     };
@@ -339,18 +331,7 @@ function ReportsPage() {
           p.unknownRates,
         ]),
       ],
-      financial: [
-        ["Metric", "Value"],
-        ["Contracted", report.contracted],
-        ["Invoiced", report.invoiced],
-        ["Collected", report.collected],
-        ["Outstanding", report.outstanding],
-        ["Recorded expenses (selected range)", report.recordedCost],
-        ["Projected gross profit (lifetime)", report.grossProfit ?? "Cost review needed"],
-        [],
-        ["Expense category", "Entries", "Amount"],
-        ...report.expenseByCategory.map(([k, v]) => [k, v.count, v.value]),
-      ],
+
     };
     downloadCsv(`dpg-${view}-report.csv`, sets[view] ?? []);
   }
@@ -361,17 +342,21 @@ function ReportsPage() {
         eyebrow="Intelligence"
         title="REPORTS"
         subtitle="Every figure below is calculated from stored records — no separate numbers to maintain."
-        actions={
+        actions={view !== "financial" ? (
           <button
             onClick={exportCurrent}
             className="rounded-sm border border-accent px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             Export CSV
           </button>
-        }
+        ) : null}
       />
 
-      {!error && report && !report.schemaReady ? (
+      <div className="mb-5">
+        <WeeklyReportsBar />
+      </div>
+
+      {view !== "financial" && !error && report && !report.schemaReady ? (
         <OsCard className="mb-4 border-accent/40">
           <p className="text-sm text-muted-foreground">
             Project materials and change-order budget totals will appear after migrations 0005–0007
@@ -380,7 +365,7 @@ function ReportsPage() {
         </OsCard>
       ) : null}
 
-      <OsFilterBar options={RANGES} active={range} onChange={setRange} />
+      {view !== "financial" ? <OsFilterBar options={RANGES} active={range} onChange={setRange} /> : null}
       <OsFilterBar
         options={[
           { id: "sales", label: "Sales" },
@@ -392,7 +377,7 @@ function ReportsPage() {
         onChange={setView}
       />
 
-      {error ? (
+      {view === "financial" ? <FinancialPeriodReport /> : error ? (
         <OsCard>
           <p role="alert" className="text-destructive">
             Could not load reports: {error.message}
@@ -578,41 +563,7 @@ function ReportsPage() {
             </OsCard>
           </div>
         </div>
-      ) : (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <OsMetric label="Contracted" value={money(report.contracted)} />
-            <OsMetric label="Invoiced" value={money(report.invoiced)} />
-            <OsMetric label="Collected" value={money(report.collected)} accent />
-            <OsMetric label="Outstanding" value={money(report.outstanding)} />
-            <OsMetric label="Expenses in selected range" value={money(report.recordedCost)} />
-            <OsMetric
-              label="Projected gross profit"
-              value={report.grossProfit === null ? "Cost review needed" : money(report.grossProfit)}
-              hint={
-                report.missingCostCount
-                  ? `${report.missingCostCount} change-order costs not recorded`
-                  : "Lifetime project totals, including approved changes"
-              }
-            />
-          </div>
-          <OsCard>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Contracts and projected profit use lifetime project totals. Recorded expenses and this
-              breakdown use the selected date range.
-            </p>
-            <OsSectionTitle>Expenses by category</OsSectionTitle>
-            <BreakdownList
-              rows={report.expenseByCategory.map(([k, v]) => ({
-                label: k,
-                value: v.value,
-                sub: `${v.count} entries`,
-              }))}
-              formatter={money}
-            />
-          </OsCard>
-        </div>
-      )}
+      ) : null}
     </>
   );
 }

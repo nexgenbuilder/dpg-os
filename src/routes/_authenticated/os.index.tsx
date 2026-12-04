@@ -28,8 +28,10 @@ import { OsActionLink } from "@/components/os/os-actions";
 import { OsActionButton } from "@/components/os/os-actions";
 import { RoleWorkspace } from "@/components/os/role-workspaces";
 import { HomeSnapshot } from "@/components/os/home-snapshot";
+import { DailyBriefing } from "@/components/os/daily-briefing";
 
 export const Route = createFileRoute("/_authenticated/os/")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Home — DPG OS" }, { name: "robots", content: "noindex" }],
   }),
@@ -176,23 +178,9 @@ function useCommandCenter() {
 function CommandCenter() {
   const { data: session } = useOsSession();
   const isOwner = session?.roles.includes("owner_admin") ?? false;
+  const firstName = session?.fullName?.split(" ")[0] ?? "there";
 
   if (!session) return <OsEmpty message="Loading your workspace…" />;
-  return (
-    <>
-      <HomeSnapshot />
-      {isOwner ? <OwnerCommandCenter /> : <RoleWorkspace role={session.primaryRole} />}
-    </>
-  );
-}
-
-function OwnerCommandCenter() {
-  const { data: session } = useOsSession();
-  const { data, isLoading, error, refetch } = useCommandCenter();
-  const firstName = session?.fullName?.split(" ")[0] ?? "there";
-  const linkClass =
-    "inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline";
-
   return (
     <>
       <section
@@ -221,6 +209,20 @@ function OwnerCommandCenter() {
           </OsActionLink>
         </div>
       </section>
+      <DailyBriefing />
+      <HomeSnapshot />
+      {isOwner ? <OwnerCommandCenter /> : <RoleWorkspace role={session.primaryRole} />}
+    </>
+  );
+}
+
+function OwnerCommandCenter() {
+  const { data, isLoading, error, refetch } = useCommandCenter();
+  const linkClass =
+    "inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline";
+
+  return (
+    <>
       {error ? (
         <OsCard>
           <p role="alert" className="text-sm text-destructive">

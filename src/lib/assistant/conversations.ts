@@ -127,16 +127,23 @@ export function useDeleteAssistantThread() {
  * Talks to the streaming endpoint with the signed-in person's own token, read
  * fresh on every send so a refreshed session never breaks the conversation.
  */
-export function createAssistantTransport(conversationId: string) {
+export function createAssistantTransport(
+  conversationId: string,
+  getOpenWorkspace?: () => WorkspaceRecordRef | null,
+) {
   return new DefaultChatTransport<UIMessage>({
     api: "/api/chat",
     headers: async () => {
       const { data } = await supabase.auth.getSession();
       return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
     },
-    body: async () => ({ conversationId }),
+    body: async () => {
+      const openWorkspace = getOpenWorkspace ? getOpenWorkspace() : null;
+      return openWorkspace ? { conversationId, openWorkspace } : { conversationId };
+    },
   });
 }
 
 import { latestMessageVersions } from "./message-versions";
 export { latestMessageVersions };
+import type { WorkspaceRecordRef } from "./workspace";

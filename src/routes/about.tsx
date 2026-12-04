@@ -9,6 +9,7 @@ import { metrics, principles } from "@/lib/site-content";
 import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/about")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "About DPG Outdoor Living | Three Decades of Building Differently" },

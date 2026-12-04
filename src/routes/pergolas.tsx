@@ -6,6 +6,7 @@ import { servicePages } from "@/lib/service-pages";
 const page = servicePages.find((item) => item.slug === "/pergolas")!;
 
 export const Route = createFileRoute("/pergolas")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Pergolas & Outdoor Structures | DPG Outdoor Living" },

@@ -12,6 +12,7 @@ import { StartBidButton } from "@/components/os/start-bid-button";
 import { OsButton, OsDialog, OsInput } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/proposals")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Proposal Studio · DPG OS" }, { name: "description", content: "Track DPG estimates, saved AI bids, proposals and awarded work." }, { property: "og:title", content: "Proposal Studio · DPG OS" }, { property: "og:description", content: "Track DPG estimates, saved AI bids, proposals and awarded work." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),

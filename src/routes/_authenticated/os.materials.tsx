@@ -28,6 +28,7 @@ import {
 } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/materials")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Materials — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: MaterialsPage,
 });

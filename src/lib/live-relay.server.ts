@@ -3,12 +3,14 @@ import { stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
 import process from "node:process";
 
 import { readAssistantContext, loadConversation, bidConversationNote, type AssistantContext } from "./assistant/context.server";
-import { buildBusinessTools, buildVoiceProposalTools, WRITE_TOOLS } from "./assistant/tools.server";
+import { buildPortalTools, buildVoiceProposalTools, WRITE_TOOLS } from "./assistant/tools.server";
 import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./assistant/prompt.server";
+import { isWorkspaceKind, type WorkspaceRecordRef } from "./assistant/workspace";
 import {
   ASSISTANT_CHAT_MODEL,
   LIVE_VOICE_MODEL,
   LOVABLE_GATEWAY_URL,
+  lovableApiKey,
 } from "./assistant/gateway.server";
 
 export type LiveConfig = {
@@ -64,7 +66,7 @@ type ProviderEvent = {
 export function getLiveConfig(): LiveConfig {
   const config: LiveConfig = {
     ...liveSettings,
-    key: process.env["LOVABLE_API_KEY"] ?? "",
+    key: lovableApiKey(),
   };
   if ([config.baseURL, config.key, config.liveModel, config.backendModel].some((value) => !value)) {
     throw new Error("Missing Live relay configuration");
@@ -289,13 +291,31 @@ export function bindLiveConnection(
   let conversationId: string | undefined;
   let contextKind: string | null = null;
   let savedBidNote = "";
+  let openWorkspace: WorkspaceRecordRef | null = null;
 
   function backendFor() {
-    const all = caller ? buildBusinessTools(caller) : {};
+    const scopedCaller: AssistantContext | undefined = caller
+      ? {
+          ...caller,
+          openWorkspace,
+          onWorkspaceEvent: (event) => {
+            if (event.type === "open") {
+              openWorkspace = event.label
+                ? { kind: event.kind, id: event.id, label: event.label }
+                : { kind: event.kind, id: event.id };
+              emit({ type: "app.workspace.open", record: openWorkspace });
+            } else {
+              openWorkspace = null;
+              emit({ type: "app.workspace.close" });
+            }
+          },
+        }
+      : undefined;
+    const all = scopedCaller ? buildPortalTools(scopedCaller) : {};
     // Voice is read-only: anything that saves needs an on-screen approval.
-    const readOnly = Object.fromEntries(Object.entries(all).filter(([name]) => !(WRITE_TOOLS as readonly string[]).includes(name))) as ToolSet;
+    const readOnly = Object.fromEntries(Object.entries(all).filter(([name]) => name !== "send_team_message" && !(WRITE_TOOLS as readonly string[]).includes(name))) as ToolSet;
     // Write tools only propose: an approval card appears on screen, nothing runs from speech.
-    const proposals = caller ? buildVoiceProposalTools(caller, conversationId, (action) => emit({ type: "app.action.proposed", action })) : {};
+    const proposals = scopedCaller ? buildVoiceProposalTools(scopedCaller, conversationId, (action) => emit({ type: "app.action.proposed", action })) : {};
     const tools = { ...readOnly, ...proposals } as ToolSet;
     const system = `${ASSISTANT_SYSTEM_PROMPT}
 
@@ -304,8 +324,9 @@ SPOKEN MODE
 - Round money to the nearest dollar and say it naturally.
 - Transcripts may be incomplete or corrected; use the latest correction. Do not repeat completed tool calls.
 - To create a customer, opportunity, bid, task or note, change a status or draft estimate, or make a proposal PDF, call the tool: it only shows an approval card on screen. Tell them to tap Approve; never say it is done.
+- To pull up, switch or close a bid, proposal, invoice, change order or work order on screen, call open_record or close_workspace directly (no approval needed). To read totals or details of the open record, call describe_open_record.
 
-${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null })}
+${contextNote({ fullName: caller?.fullName ?? "", roles: caller?.roles ?? [], recordKind: contextKind, recordLabel: contextKind ? "a record opened from this page" : null, openWorkspace })}
 ${savedBidNote}
 Today is ${new Date().toISOString().slice(0, 10)}.`;
     return { tools, system };
@@ -671,6 +692,12 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
         if (starting || event.type !== "app.start" || typeof event.sdp !== "string" || !event.sdp.trim()) {
           throw new Error("Voice startup message required");
         }
+        if (event.openWorkspace && typeof event.openWorkspace === "object") {
+          const ws = event.openWorkspace as { kind?: unknown; id?: unknown; label?: unknown };
+          if (isWorkspaceKind(ws.kind) && typeof ws.id === "string" && ws.id) {
+            openWorkspace = typeof ws.label === "string" ? { kind: ws.kind, id: ws.id, label: ws.label } : { kind: ws.kind, id: ws.id };
+          }
+        }
         starting = true;
         execution.waitUntil(
           startSession(
@@ -691,6 +718,15 @@ Today is ${new Date().toISOString().slice(0, 10)}.`;
       if (event.type === "app.ready") {
         browserReady = true;
         requestGreeting();
+        return;
+      }
+      if (event.type === "app.workspace.context") {
+        const ws = event.record as { kind?: unknown; id?: unknown; label?: unknown } | null | undefined;
+        if (ws && isWorkspaceKind(ws.kind) && typeof ws.id === "string" && ws.id) {
+          openWorkspace = typeof ws.label === "string" ? { kind: ws.kind, id: ws.id, label: ws.label } : { kind: ws.kind, id: ws.id };
+        } else {
+          openWorkspace = null;
+        }
         return;
       }
       if (event.type !== "gateway.heartbeat") {

@@ -1,3 +1,4 @@
+import { ConstructionPortfolioCard } from "@/components/os/construction-portfolio-card";
 import { calcProjectBudget } from "@/lib/estimating/calc";
 import { OsActions, OsActionLink, OsActionButton } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
@@ -22,6 +23,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/projects/")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Projects — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: ProjectsPage,
 });
@@ -114,6 +116,8 @@ function ProjectsPage() {
           value={money(projects.reduce((s, p) => s + p.outstanding, 0))}
         />
       </div>
+
+      <ConstructionPortfolioCard />
 
       <OsFilterBar
         options={[

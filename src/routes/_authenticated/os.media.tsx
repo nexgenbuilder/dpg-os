@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BeforeAfterComparisonsPanel } from "@/components/os/before-after-slider";
 import {
   CheckSquare,
   Grid2X2,
@@ -21,12 +22,12 @@ import { OsButton, OsInput } from "@/components/os/os-form";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, OsSectionTitle, OsTabs, shortDate } from "@/components/os/os-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { findMediaReferences, type MediaReference } from "@/lib/media-references";
-import { uploadLibraryMedia, ALLOWED_MEDIA, type UploadSettings } from "@/lib/media/library-upload";
+import { uploadLibraryMedia, snapshotFiles, ALLOWED_MEDIA, DuplicateMediaError, type UploadSettings } from "@/lib/media/library-upload";
 import { analyzeMediaAsset } from "@/lib/media/media.functions";
+import { matchesParsedQuery, parseMediaQuery } from "@/lib/media/media-query";
 import {
   UPLOAD_CATEGORIES,
   VISIBILITIES,
-  matchesMediaSearch,
   normalizeTags,
   visibilityChangeBlocker,
   visibilityLabel,
@@ -36,6 +37,7 @@ import { useOsSession } from "@/lib/os-session";
 import { siteMediaDefinitions } from "@/lib/site-media-definitions";
 
 export const Route = createFileRoute("/_authenticated/os/media")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Media Studio — DPG OS" },
@@ -58,6 +60,7 @@ export type MediaRow = {
   storage_path: string | null;
   storage_bucket: string;
   media_kind: string;
+  poster_url?: string | null;
   is_archived: boolean;
   created_at: string;
   visibility: string;
@@ -76,7 +79,13 @@ type Suggestion = {
   error: string | null;
 };
 type PendingFile = { id: string; file: File; description: string };
-type UploadItem = { id: string; name: string; status: "uploading" | "complete" | "failed" | "analyzing"; error?: string };
+type UploadItem = {
+  id: string;
+  name: string;
+  status: "uploading" | "complete" | "failed" | "analyzing" | "duplicate";
+  error?: string;
+  retry?: { file: PendingFile; settings: UploadSettings; ai: boolean };
+};
 
 function useMediaData() {
   return useQuery({
@@ -87,7 +96,7 @@ function useMediaData() {
           supabase
             .from("media")
             .select(
-              "id, filename, url, alt_text, mime_type, size_bytes, storage_path, storage_bucket, media_kind, is_archived, created_at, visibility, category, tags, uploaded_by",
+              "id, filename, url, alt_text, mime_type, size_bytes, storage_path, storage_bucket, media_kind, poster_url, is_archived, created_at, visibility, category, tags, uploaded_by",
             )
             .order("created_at", { ascending: false })
             .limit(1000),
@@ -198,30 +207,39 @@ function MediaStudio() {
     ).length;
   const suggestionFor = (id: string) => data?.suggestions.find((s) => s.media_id === id);
 
-  const queueFiles = (files: File[]) => {
+  const queueFiles = async (files: File[]) => {
     const ok = files.filter((f) => ALLOWED_MEDIA.includes(f.type));
     if (ok.length < files.length) setStatus("Some files were skipped: use JPG, PNG, WebP, AVIF, MP4 or WebM.");
     if (!ok.length) return;
+    // Phones (iCloud/Google Photos pickers) revoke access to picked files after a moment,
+    // so copy each file into memory right away instead of reading it at upload time.
+    setStatus(`Preparing ${ok.length} file${ok.length === 1 ? "" : "s"}…`);
+    const { copies, unreadable } = await snapshotFiles(ok);
+    setStatus(unreadable.length ? `Couldn't open ${unreadable.join(", ")}. Re-select ${unreadable.length === 1 ? "it" : "them"} from the phone's Files or Photos.` : "");
+    if (!copies.length) return;
     setPending((p) => [
       ...p,
-      ...ok.map((file) => ({ id: crypto.randomUUID(), file, description: file.name.replace(/\.[^.]+$/, "") })),
+      ...copies.map((file) => ({ id: crypto.randomUUID(), file, description: file.name.replace(/\.[^.]+$/, "") })),
     ]);
   };
 
-  const runUploads = async (files: PendingFile[], settings: UploadSettings, ai: boolean) => {
+  const runUploads = async (files: PendingFile[], settings: UploadSettings, ai: boolean, allowDuplicate = false) => {
     setPending([]);
-    setUploads((u) => [...files.map((f) => ({ id: f.id, name: f.file.name, status: "uploading" as const })), ...u]);
+    const ids = new Set(files.map((f) => f.id));
+    setUploads((u) => [...files.map((f) => ({ id: f.id, name: f.file.name, status: "uploading" as const })), ...u.filter((x) => !ids.has(x.id))]);
     const mark = (id: string, patch: Partial<UploadItem>) =>
       setUploads((u) => u.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     const toAnalyze: { rowId: string; mediaId: string }[] = [];
     for (const f of files) {
       try {
-        const res = await uploadLibraryMedia(f.file, f.description, settings, session?.userId);
+        const res = await uploadLibraryMedia(f.file, f.description, settings, session?.userId, { allowDuplicate });
         if (res.linkErrors.length) mark(f.id, { status: "complete", error: `Saved, but ${res.linkErrors.join("; ")}` });
         else mark(f.id, { status: "complete" });
         if (ai && res.kind === "image") toAnalyze.push({ rowId: f.id, mediaId: res.id });
       } catch (e) {
-        mark(f.id, { status: "failed", error: e instanceof Error ? e.message : "Upload failed" });
+        const retry = { file: f, settings, ai };
+        if (e instanceof DuplicateMediaError) mark(f.id, { status: "duplicate", error: `${e.message} Skipped so the library stays clean.`, retry });
+        else mark(f.id, { status: "failed", error: `${e instanceof Error ? e.message : "Upload failed"} (tried 3 times)`, retry });
       }
     }
     refresh();
@@ -282,6 +300,7 @@ function MediaStudio() {
   });
 
   const media = data?.media ?? [];
+  const parsedSearch = useMemo(() => parseMediaQuery(search), [search]);
   const visible = useMemo(
     () =>
       media.filter((item) => {
@@ -292,10 +311,10 @@ function MediaStudio() {
         if (categoryFilter && item.category !== categoryFilter) return false;
         if (projectFilter && !data?.projectLinks.some((l) => l.media_id === item.id && l.project_id === projectFilter)) return false;
         if (proposalFilter && !data?.proposalLinks.some((l) => l.media_id === item.id && l.estimate_version_id === proposalFilter)) return false;
-        return matchesMediaSearch({ ...item, description: suggestionFor(item.id)?.description ?? null }, search);
+        return matchesParsedQuery({ ...item, tags: item.tags ?? [], description: suggestionFor(item.id)?.description ?? null }, parsedSearch);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [media, tab, kind, categoryFilter, projectFilter, proposalFilter, search, data],
+    [media, tab, kind, categoryFilter, projectFilter, proposalFilter, parsedSearch, data],
   );
   const reviewCount = data?.suggestions.filter((s) => s.status === "pending").length ?? 0;
   const selected = media.find((m) => m.id === selectedId) ?? null;
@@ -380,7 +399,14 @@ function MediaStudio() {
                   label={item.status === "analyzing" ? "AI tagging…" : item.status}
                   tone={item.status === "complete" ? "good" : item.status === "failed" ? "warn" : "muted"}
                 />
-                {item.error ? <p className="col-span-2 text-xs text-destructive">{item.error}</p> : null}
+                {item.error ? <p className={`col-span-2 text-xs ${item.status === "duplicate" ? "text-muted-foreground" : "text-destructive"}`}>{item.error}</p> : null}
+                {item.retry && (item.status === "failed" || item.status === "duplicate") ? (
+                  <div className="col-span-2">
+                    <OsButton variant="ghost" onClick={() => runUploads([item.retry!.file], item.retry!.settings, item.retry!.ai, item.status === "duplicate")}>
+                      {item.status === "duplicate" ? "Upload anyway" : "Try again"}
+                    </OsButton>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -399,9 +425,17 @@ function MediaStudio() {
                   aria-label="Search assets"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search names, descriptions and tags — e.g. travertine pool"
+                  placeholder="Ask in plain words — e.g. before photos of the pool last month"
                   className={`${field} w-full pl-9`}
                 />
+                {parsedSearch.chips.length ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    Showing:
+                    {parsedSearch.chips.map((c) => (
+                      <span key={c} className="rounded-full border border-accent/40 px-2 py-0.5 text-foreground">{c}</span>
+                    ))}
+                  </p>
+                ) : null}
               </div>
               <div className="flex gap-2">
                 <OsButton variant={layout === "grid" ? "primary" : "ghost"} aria-label="Grid view" onClick={() => setLayout("grid")}>
@@ -501,6 +535,9 @@ function MediaStudio() {
               ))}
             </OsCard>
           )}
+          <div className="mt-6">
+            <BeforeAfterComparisonsPanel />
+          </div>
         </>
       ) : null}
 
@@ -835,14 +872,14 @@ function AssetDrawer({
           <section className="rounded-lg border border-accent/30 p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-sm font-medium"><Sparkles className="size-4 text-accent" /> AI suggestions</p>
-              {item.media_kind === "image" ? (
+              {item.media_kind === "image" || (item.media_kind === "video" && item.poster_url) ? (
                 <OsButton variant="ghost" disabled={run.isPending || suggestion?.status === "processing"} onClick={analyze}>
                   {suggestion ? "Re-run" : "Analyze"}
                 </OsButton>
               ) : null}
             </div>
             {!suggestion ? (
-              <p className="mt-2 text-xs text-muted-foreground">{item.media_kind === "image" ? "Not analyzed yet." : "Videos are tagged by hand for now."}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{item.media_kind === "image" ? "Not analyzed yet." : item.poster_url ? "Not analyzed yet. Ask DPG reads the video's cover frame." : "This video has no cover frame, so tag it by hand."}</p>
             ) : suggestion.status === "processing" ? (
               <p className="mt-2 text-xs text-muted-foreground">Analyzing…</p>
             ) : suggestion.status === "failed" ? (
@@ -873,6 +910,8 @@ function AssetDrawer({
           <OsButton disabled={run.isPending} onClick={save}>Save details</OsButton>
 
           <MediaProjectLinks mediaId={item.id} />
+
+          <MediaEditHistory mediaId={item.id} version={`${item.filename}|${item.alt_text}|${item.tags.join()}|${item.visibility}|${item.category}|${item.is_archived}`} />
 
           <section>
             <p className="text-xs font-medium uppercase text-muted-foreground">Proposals</p>
@@ -1066,4 +1105,52 @@ function formatSize(bytes: number | null) {
   if (!bytes) return "—";
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const HISTORY_FIELD_LABELS: Record<string, string> = {
+  filename: "Filename", description: "Description", alt_text: "Description / alt text",
+  tags: "Tags", visibility: "Visibility", category: "Category", archived: "Archived",
+};
+
+function historyValue(field: string, v: string | null) {
+  if (v == null || v === "") return "—";
+  if (field === "visibility") return visibilityLabel(v as Visibility);
+  if (field === "archived") return v === "true" ? "Yes" : "No";
+  return v;
+}
+
+function MediaEditHistory({ mediaId, version }: { mediaId: string; version: string }) {
+  const q = useQuery({
+    queryKey: ["media-edit-history", mediaId, version],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("media_edit_history")
+        .select("id, field, previous_value, new_value, changed_by, created_at")
+        .eq("media_id", mediaId).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const ids = [...new Set((data ?? []).map((r) => r.changed_by).filter(Boolean))] as string[];
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+        (people ?? []).forEach((p) => names.set(p.id, p.full_name || "Teammate"));
+      }
+      return (data ?? []).map((r) => ({ ...r, who: r.changed_by ? names.get(r.changed_by) ?? "Teammate" : "System" }));
+    },
+  });
+  return (
+    <section>
+      <p className="text-xs font-medium uppercase text-muted-foreground">Edit history</p>
+      {q.isLoading ? <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+        : !q.data?.length ? <p className="mt-2 text-xs text-muted-foreground">No edits since history started.</p>
+        : (
+          <ul className="mt-2 space-y-2">
+            {q.data.map((r) => (
+              <li key={r.id} className="rounded-lg border border-[var(--os-border)] p-2 text-xs">
+                <p className="text-muted-foreground">{r.who} · {shortDate(r.created_at)} · {HISTORY_FIELD_LABELS[r.field] ?? r.field}</p>
+                <p className="mt-1 break-words"><span className="text-muted-foreground line-through">{historyValue(r.field, r.previous_value)}</span> → <span className="text-foreground">{historyValue(r.field, r.new_value)}</span></p>
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
+  );
 }

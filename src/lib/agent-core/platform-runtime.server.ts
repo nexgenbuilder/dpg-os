@@ -1,3 +1,8 @@
+import {OAUTH_RESOURCE_PATH} from "./oauth-transport-contract";
+import {parseOAuthClients} from "./oauth-client-config";
+import {createNativeOAuthRuntime} from "./native-oauth-runtime.server";
+import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified} from "./pilot-gates.server";
+import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier } from "./platform-session.server";
 import { createPilotRuntime } from "./pilot-runtime.server";
@@ -38,8 +43,13 @@ export function readPlatformSettings() {
         .map((x) => x.trim()),
     ),
   ];
-  if (reviewed.some((n) => !EXECUTIVE_TOOLS.some((tool) => tool.name === n)))
-    throw new Error("Unreviewed executive tool.");
+  const teamMode=process.env["DPG_AGENT_PILOT_MODE"]==="employee-pilot";
+  if(teamMode&&process.env["DPG_AGENT_EMPLOYEE_ENROLLMENT"]!=="authorization-verified")throw new Error("Employee enrollment not verified.");
+  const expandedOwner=process.env["DPG_AGENT_OWNER_CATALOG"]==="authorization-verified";
+  if(reviewed.some(n=>{
+    if(!teamMode&&!expandedOwner)return !EXECUTIVE_TOOLS.some(t=>t.name===n);
+    return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk==="approval";
+  }))throw new Error("Unreviewed or non-read external operation.");
   const dbUrl = required("DPG_AGENT_METADATA_DATABASE_URL");
   const parsed = new URL(dbUrl);
   if (
@@ -50,12 +60,13 @@ export function readPlatformSettings() {
     parsed.pathname !== "/postgres"
   )
     throw new Error("Invalid pilot database.");
-  return { ownerId, origin, key, reviewed, dbUrl };
+  return { ownerId, origin, key, reviewed, dbUrl,teamMode };
 }
 // Worker sockets belong to the request that opened them. Only the rate counter
 // is shared across requests. Handlers finish reading before the dispatcher closes the pool.
 export async function getPlatformPilotRuntime() {
-  const { ownerId, origin, key, reviewed, dbUrl } = readPlatformSettings();
+  const { ownerId, origin, key, reviewed, dbUrl,teamMode } = readPlatformSettings();
+  const clients=teamMode&&nativeOAuthVerified()&&reviewed.includes("my_work_summary")?parseOAuthClients(required("DPG_AGENT_OAUTH_CLIENTS")):null;
   const { db, close } = openMetadataDatabase(dbUrl);
   const allowRequest = async (request: Request) => {
     if (new URL(request.url).origin !== origin) return false;
@@ -75,16 +86,22 @@ export async function getPlatformPilotRuntime() {
     if (roles[0]?.safe !== true) throw new Error("Unsafe database login.");
     return true;
   };
-  const verifier = createPlatformSessionVerifier(db, ownerId);
+  const verifier = createPlatformSessionVerifier(db, ownerId,teamMode);
   return {
     ...createPilotRuntime({
       db,
       encryptionKey: key,
       reviewedTools: reviewed,
+      teamMode,
+      taskActionsEnabled:externalTaskRequestsVerified(),
+      ...(teamMode&&durableAuthorizationVerified() ? {durableOwnerId:ownerId} : {}),
+      ...(clients ? {oauthStatus:{clients,resource:origin+OAUTH_RESOURCE_PATH}} : {}),
+      ...(teamMode&&process.env["DPG_AGENT_COMPANY_ADMIN"]==="authorization-verified" ? {companyAdminOwnerId:ownerId} : {}),
       allowedOrigins: [origin],
       allowRequest,
       ...verifier,
     }),
+    ...(clients ? {oauth:createNativeOAuthRuntime({db,ownerId,teamMode,origin,clients,reviewedTools:reviewed,allowedOrigins:[origin],allowRequest})} : {}),
     close,
   };
 }

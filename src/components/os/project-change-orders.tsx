@@ -1,3 +1,4 @@
+import { ChangeImpactReview } from "./change-impact-review";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +15,7 @@ import { OsButton, OsDialog, OsInput, OsSelect, OsTable, OsTextarea } from "./os
 import { OsCard, OsEmpty, OsField, OsMetric, OsPill, labelize, shortDate } from "./os-ui";
 
 type Action =
+  | { kind: "impact"; row: ChangeOrder }
   | { kind: "new"; adjusts?: ChangeOrder }
   | { kind: "edit" | "view" | "approve" | "cost"; row: ChangeOrder }
   | { kind: "status"; row: ChangeOrder; status: "DRAFT" | "SENT" | "DECLINED" | "VOID" };
@@ -201,6 +203,7 @@ export function ProjectChangeOrders({
                       Edit draft
                     </OsActionButton>
                   ) : null}
+                  {editable && ["DRAFT", "SENT"].includes(row.status) ? <OsActionButton action="open" onClick={()=>choose({kind:"impact",row})}>Preview impact</OsActionButton> : null}
                   {editable && ["DRAFT", "SENT"].includes(row.status) ? (
                     <OsActionButton action="save" onClick={() => choose({ kind: "approve", row })}>
                       Review approval
@@ -252,6 +255,7 @@ export function ProjectChangeOrders({
           onClose={() => setAction(null)}
         />
       ) : null}
+      {action?.kind === "impact" ? <ChangeImpactReview projectId={project.id} code={action.row.code} onClose={()=>setAction(null)}/> : null}
       {action?.kind === "approve" ? (
         <ChangeOrderApproval id={action.row.id} onClose={() => setAction(null)} onSaved={saved} />
       ) : null}

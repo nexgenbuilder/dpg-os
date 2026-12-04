@@ -18,6 +18,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/blog/$id")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Edit post — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: PostEditor,
 });
