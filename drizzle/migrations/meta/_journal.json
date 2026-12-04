@@ -323,6 +323,13 @@
       "when": 1796342400045,
       "tag": "0045_receipt_cost_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796342400046,
+      "tag": "0046_receipt_review_drafts",
+      "breakpoints": true
     }
   ]
 }
