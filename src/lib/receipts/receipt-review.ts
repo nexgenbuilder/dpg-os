@@ -6,6 +6,7 @@ export const receiptSchema=z.object({vendor:text.nullable(),date:z.string().rege
 export type ReceiptDraft=z.infer<typeof receiptSchema>;
 export type ReceiptItem=z.infer<typeof receiptItemSchema>;
 export const emptyReceiptItem=():ReceiptItem=>({description:"",sku:null,quantity:null,unit:null,unitPrice:null,lineTotal:null});
+export const blankReceiptDraft=():ReceiptDraft=>({vendor:null,date:null,receiptNumber:null,currency:null,items:[emptyReceiptItem()],subtotal:null,tax:null,discount:null,otherCharges:null,total:null,warnings:[]});
 export function parseReceiptResponse(raw:string):ReceiptDraft{
  if(raw.length>180000)throw Error("Receipt response exceeded review limits.");
  const cleaned=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");

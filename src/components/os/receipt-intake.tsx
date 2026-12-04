@@ -1,3 +1,4 @@
+import {ReceiptBatchUpload} from "./receipt-batch-upload";
 import {fingerprintReceipt,sameReceiptSource,receiptOriginalPath,RECEIPT_DOCUMENT_TYPES,type ReceiptMime,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
 import type {Json,Database} from "@/integrations/supabase/types";
 import {useEffect,useState} from "react";
@@ -8,11 +9,11 @@ import {supabase} from "@/integrations/supabase/client";
 import {useCanWrite} from "@/lib/os-permissions";
 import {useOsSession} from "@/lib/os-session";
 import {extractReceiptFn} from "@/lib/receipts/receipt-intake.functions";
-import {emptyReceiptItem,receiptSchema,reviewReceipt,type ReceiptDraft,type ReceiptItem} from "@/lib/receipts/receipt-review";
+import {emptyReceiptItem,blankReceiptDraft,receiptSchema,reviewReceipt,type ReceiptDraft,type ReceiptItem} from "@/lib/receipts/receipt-review";
 import {loadExpenseProjects} from "@/lib/expense-attribution";
 import {OsCard,OsSectionTitle,OsField,money} from "./os-ui";
 import {OsButton,OsInput,OsSelect} from "./os-form";
-const blank=():ReceiptDraft=>({vendor:null,date:null,receiptNumber:null,currency:null,items:[emptyReceiptItem()],subtotal:null,tax:null,discount:null,otherCharges:null,total:null,warnings:[]});
+const blank=blankReceiptDraft;
 function encode(file:File):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("Unable to read image."));reader.onload=()=>{const data=String(reader.result).split(",")[1];if(!data)reject(Error("Image is empty."));else resolve(data);};reader.readAsDataURL(file);});}
 export function ReceiptIntake(){
  const {data:session}=useOsSession(),permission=useCanWrite("finance");
@@ -27,6 +28,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  const [id,setId]=useState(()=>crypto.randomUUID()),[sourceUrl,setSourceUrl]=useState<string|null>(null);
  const [confirmed,setConfirmed]=useState(false),[duplicateAck,setDuplicateAck]=useState(false),[savedId,setSavedId]=useState<string|null>(null);
  const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[retained,setRetained]=useState(false),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
+ const [batchBusy,setBatchBusy]=useState(false);
  const review=reviewReceipt(draft);
  const pdfRelease=useQuery({queryKey:["receipt-pdf-release",userId],retry:false,queryFn:async()=>{const r=await supabase.from("receipt_pdf_release").select("enabled").eq("singleton",true).single();if(r.error)throw r.error;return r.data.enabled;}});
  const queue=useQuery({queryKey:["receipt-draft-queue",userId],retry:false,queryFn:async()=>{
@@ -109,14 +111,17 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
   setDraft(draft);setProject(row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);
   setNotice(original?"Draft reopened with its verified original.":"Draft reopened. Reattach the matching original file before posting.");
  }});
- const busy=scan.isPending||posting.isPending||attach.isPending||saveDraft.isPending||archive.isPending||restore.isPending;
- const resume=(row:QueueRow)=>{
+ const editorBusy=scan.isPending||posting.isPending||attach.isPending||saveDraft.isPending||archive.isPending||restore.isPending;
+ const busy=editorBusy||batchBusy;
+ const resumeId=(draftId:string)=>{
   if((source||draft.vendor)&&!savedId&&!window.confirm("Open another saved draft? Unsaved edits in the current review will be discarded."))return;
-  restore.mutate(row.id);
+  restore.mutate(draftId);
  };
+ const resume=(row:QueueRow)=>resumeId(row.id);
  return <OsCard className="mb-5 space-y-4">
  <OsSectionTitle>Itemized receipt intake</OsSectionTitle>
  <p className="text-sm text-muted-foreground">Scan a receipt photo or enter every purchase line manually. AI output is editable and must be checked against the original. Confirm all lines and choose a project or company expense. Posting retains the original privately and creates one expense.</p>
+ <ReceiptBatchUpload userId={userId} pdfEnabled={pdfRelease.data===true} disabled={editorBusy} onBusy={setBatchBusy} onResume={resumeId}/>
  <section className="rounded border p-3 space-y-2"><div className="flex items-center justify-between gap-2"><h3 className="font-medium">Your saved receipt review queue</h3><OsButton variant="ghost" disabled={busy||queue.isFetching} onClick={()=>void queue.refetch()}>Refresh</OsButton></div>
  {queue.error?<p role="alert">Saved drafts unavailable. Verify receipt migrations 0046–0048. Manual intake is still available.</p>:queue.isLoading?<p>Loading drafts…</p>:!queue.data?.length?<p className="text-sm text-muted-foreground">No outstanding saved drafts.</p>:<div className="space-y-2">{queue.data.slice(0,50).map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 border-b pb-2"><div className="mr-auto text-sm"><p className="font-medium">{(row.review as {vendor?:string|null})?.vendor||"Untitled receipt"}</p><p className="text-xs text-muted-foreground">Revision {row.revision} · {row.original_retained?"Original retained":"Original needs attachment"} · {new Date(row.updated_at).toLocaleString()}</p></div><OsButton variant="ghost" disabled={busy} onClick={()=>resume(row)}>Resume</OsButton><OsButton variant="ghost" disabled={busy||row.id===id} onClick={()=>{if(window.confirm("Archive this saved draft? It will no longer appear in your review queue."))archive.mutate(row);}}>Archive</OsButton></div>)}</div>}
  {queue.data&&queue.data.length>50&&<p className="text-xs">Showing latest 50 outstanding drafts. Archive completed or unwanted drafts to reveal older ones.</p>}
