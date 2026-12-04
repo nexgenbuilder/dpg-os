@@ -14,5 +14,12 @@ describe("durable connection status",()=>{
   expect(connectionState({...c,status:"revoked"},true,now,true)).toBe("Disconnected");
   expect(connectionState({...c,status:"suspended"},true,now,true)).toBe("Suspended");
  });
+ it("distinguishes OAuth gate and registration from manual connections",()=>{
+  const oauth={...c,durable:{...c.durable!,transport:"oauth" as const,oauthRegistrationActive:true}};
+  expect(connectionState(oauth,true,now,true,false)).toBe("Authorization paused");
+  expect(connectionState(oauth,true,now,true,true)).toBe("Connected");
+  expect(connectionState({...oauth,durable:{...oauth.durable,oauthRegistrationActive:false}},true,now,true,true)).toBe("Client registration unavailable");
+  expect(connectionState(c,true,now,true,false)).toBe("Connected");
+ });
  it("keeps finite pilot behavior",()=>{expect(connectionState({...c,durable:undefined},true,now,true)).toBe("Credential expired");});
 });

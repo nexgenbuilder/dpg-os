@@ -39,6 +39,7 @@ export type AgentCenterDependencies = {
   /** Deliberately not injected by production runtime until the issuer is accepted. */
   durableConsent?:ReturnType<typeof createDurableConsentStore>;
   durableRuntime?:ReturnType<typeof createDurableRuntime>;
+  nativeOAuthEnabled?:boolean;
   isDurableConnection?:(connectionId:string,employeeId:string)=>Promise<boolean>;
   allowRequest(request:Request):Promise<boolean>;
   /** Must independently verify recent human authorization, not an agent token. */
@@ -80,7 +81,7 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         const snapshot=await deps.reader(ctx.userId);
         const taskRequests=actionEnabled?await readOwnTaskRequests(effectiveContext):[];
         const companyAgents=companyAdmin?await companyAdmin.overview(companyActor):null;
-        return jsonResponse(200,{...snapshot,...(companyAgents?{companyAgents}:{}),tools:availableTools,durableRuntimeEnabled:!!deps.durableRuntime,durableSetupEnabled,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
+        return jsonResponse(200,{...snapshot,...(companyAgents?{companyAgents}:{}),tools:availableTools,durableRuntimeEnabled:!!deps.durableRuntime,nativeOAuthEnabled:deps.nativeOAuthEnabled===true,durableSetupEnabled,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
       }
       if(!(await deps.verifyHumanMutation(request,ctx.userId,claims.sessionId))) return error(403,"HUMAN_CONFIRMATION_REQUIRED");
       if(request.headers.get("content-type")?.split(";")[0]?.trim()!=="application/json") return error(415,"JSON_REQUIRED");

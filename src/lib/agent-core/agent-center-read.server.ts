@@ -1,11 +1,11 @@
-import {readDurableStatuses} from "./durable-status.server";
+import {readDurableStatuses,type OAuthStatusConfig} from "./durable-status.server";
 import type { MetadataSql } from "./persistence.server";
 import type { AgentCenterConnection, AgentCenterActivity } from "./agent-center-contract";
 
 type ConnectionRow = { id: string; label: string; provider: AgentCenterConnection["provider"]; scopes: string[]; status: AgentCenterConnection["status"]; expires_ms: string|number; delegation_ms: string|number|null; first_seen_ms:string|number|null; last_seen_ms:string|number|null; credential_ms:string|number|null };
 type EventRow = { execution_id: string; connection_id: string; operation: string; phase: AgentCenterActivity["phase"]; created_at: string|Date };
 /** Only returns the authenticated owner's records. No digests or ciphertext. */
-export function createAgentCenterReader(db: MetadataSql) {
+export function createAgentCenterReader(db: MetadataSql,oauth?:OAuthStatusConfig) {
   return async (employeeId: string) => {
     const [rows, events] = await Promise.all([
       db.query<ConnectionRow>(`select c.id,c.label,c.provider,c.scopes,c.status,
@@ -22,7 +22,7 @@ export function createAgentCenterReader(db: MetadataSql) {
       db.query<EventRow>(`select execution_id,connection_id,operation,phase,created_at
         from dpg_agent_private.execution_events where employee_id=$1 order by created_at desc,id desc limit 100`,[employeeId]),
     ]);
-    const durable=await readDurableStatuses(db,rows.map(r=>r.id));
+    const durable=await readDurableStatuses(db,rows.map(r=>r.id),false,oauth);
     const connections: AgentCenterConnection[] = rows.map(r=>({id:r.id,label:r.label,provider:r.provider,scopes:r.scopes,status:r.status,durable:durable.get(r.id),
       expiresAt:Number(r.expires_ms),delegationExpiresAt:r.delegation_ms===null?null:Number(r.delegation_ms),firstSeenAt:r.first_seen_ms===null?null:Number(r.first_seen_ms),lastSeenAt:r.last_seen_ms===null?null:Number(r.last_seen_ms),credentialExpiresAt:r.credential_ms===null?null:Number(r.credential_ms)}));
     const activity: AgentCenterActivity[] = events.map(r=>({executionId:r.execution_id,connectionId:r.connection_id,

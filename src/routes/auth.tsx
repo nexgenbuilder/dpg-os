@@ -1,9 +1,11 @@
+import {parseOAuthSearch} from "@/lib/agent-core/oauth-browser-navigation";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
+  validateSearch:parseOAuthSearch,
   head: () => ({
     meta: [
       { title: "DPG OS — Team Sign In" },
@@ -18,27 +20,19 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const DEMO_ACCOUNTS = [
-  { email: "dave@dpgos.com", role: "Owner / Admin" },
-  { email: "ricardo@dpgos.com", role: "Sales Representative" },
-  { email: "monica@dpgos.com", role: "Business Development" },
-  { email: "carlos@dpgos.com", role: "Project Manager" },
-  { email: "janet@dpgos.com", role: "Accounting / Office" },
-  { email: "tyler@dpgos.com", role: "Field Employee" },
-];
-
 function AuthPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("dave@dpgos.com");
+  const {oauth_request}=Route.useSearch();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/os", replace: true });
+      if(data.user){if(oauth_request)void navigate({to:"/os/agents",search:{oauth_request},replace:true});else void navigate({to:"/os",replace:true});}
     });
-  }, [navigate]);
+  }, [navigate,oauth_request]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,14 +40,15 @@ function AuthPage() {
     setError(null);
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
-      password: password.trim(),
+      password,
     });
     setBusy(false);
     if (signInError) {
       setError("That email and password combination didn't work.");
       return;
     }
-    navigate({ to: "/os", replace: true });
+    setPassword("");
+    if(oauth_request)void navigate({to:"/os/agents",search:{oauth_request},replace:true});else void navigate({to:"/os",replace:true});
   }
 
   return (
@@ -74,7 +69,7 @@ function AuthPage() {
           className="rounded-sm border border-[var(--os-border)] bg-[var(--os-card)] p-6"
         >
           <h1 className="display text-xl text-foreground">Sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Team access only.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{oauth_request?"Sign in to review an external assistant authorization request.":"Team access only."}</p>
 
           <label className="mt-6 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Email
@@ -113,31 +108,6 @@ function AuthPage() {
           </button>
         </form>
 
-        <div className="mt-6 rounded-sm border border-[var(--os-border)] bg-[var(--os-panel)] p-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Demo accounts
-          </p>
-          <ul className="mt-3 space-y-1.5">
-            {DEMO_ACCOUNTS.map((a) => (
-              <li key={a.email} className="flex justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail(a.email);
-                    setPassword("DPGdemo2026!");
-                  }}
-                  className="truncate text-foreground underline-offset-4 hover:underline"
-                >
-                  {a.email}
-                </button>
-                <span className="shrink-0 text-muted-foreground">{a.role}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Shared demo password: <span className="text-foreground">DPGdemo2026!</span>
-          </p>
-        </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import {OAUTH_RESOURCE_PATH} from "./oauth-transport-contract";
 import {parseOAuthClients} from "./oauth-client-config";
 import {createNativeOAuthRuntime} from "./native-oauth-runtime.server";
 import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified} from "./pilot-gates.server";
@@ -94,6 +95,7 @@ export async function getPlatformPilotRuntime() {
       teamMode,
       taskActionsEnabled:externalTaskRequestsVerified(),
       durableOwnerId:teamMode&&durableAuthorizationVerified()?ownerId:undefined,
+      oauthStatus:clients?{clients,resource:origin+OAUTH_RESOURCE_PATH}:undefined,
       companyAdminOwnerId:teamMode&&process.env.DPG_AGENT_COMPANY_ADMIN==="authorization-verified"?ownerId:undefined,
       allowedOrigins: [origin],
       allowRequest,
