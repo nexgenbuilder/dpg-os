@@ -16,14 +16,14 @@ export function WorkforcePeriodClose({userId,start,end,today,snapshot,canClose,e
  const links=useQuery({queryKey:["workforce-expense-links",userId,closed?.id],enabled:!!closed,queryFn:()=>readCompleteRows((from,to)=>supabase.from("workforce_period_expense_links").select("*",{count:"exact"}).eq("period_id",closed!.id).order("id").range(from,to))});
  const expenses=useQuery({queryKey:["workforce-expense-evidence",userId,closed?.id,today],enabled:!!closed,queryFn:()=>readCompleteRows((from,to)=>supabase.from("expenses").select("id,vendor,category,amount,expense_date,project_id",{count:"exact"}).gte("expense_date",start).lte("expense_date",today).order("expense_date",{ascending:false}).order("id").range(from,to))});
  const close=useMutation({mutationFn:async()=>{
-  if(!canClose||!review||!note.trim()||!closes.data||closes.data.length||closes.isFetching)throw Error("Review an ended, unclosed period before closing.");
+  if(snapshot===null||!canClose||!review||!note.trim()||!closes.data||closes.data.length||closes.isFetching)throw Error("Review an ended, unclosed period before closing.");
   const r=await supabase.from("workforce_period_closes").insert({period_start:start,period_end:end,reviewed_days:snapshot,review_note:note.trim()}).select("id").single();
   if(r.error)throw r.error;
  },onSuccess:()=>{setReview(false);setNote("");void qc.invalidateQueries({queryKey:["workforce-closes"]});refresh();}});
  const selected=expenses.data?.find(e=>e.id===expenseId);
  const link=useMutation({mutationFn:async()=>{
   if(!closed||!selected||!attest||!linkNote.trim()||!links.data||links.isFetching||expenses.isFetching)throw Error("Review the expense and its payment evidence first.");
-  const r=await supabase.from("workforce_period_expense_links").insert({period_id:closed.id,expense_id:selected.id,reviewed_expense:expenseEvidence(selected) as unknown as Json,note:linkNote.trim()}).select("id").single();
+  const r=await supabase.from("workforce_period_expense_links").insert({period_id:closed.id,expense_id:selected.id,reviewed_expense:expenseEvidence(selected) as unknown as NonNullable<Json>,note:linkNote.trim()}).select("id").single();
   if(r.error)throw r.error;
  },onSuccess:()=>{setExpenseId("");setLinkNote("");setAttest(false);void qc.invalidateQueries({queryKey:["workforce-expense-links"]});}});
  if(closes.error)return <p role="alert">Period close status unavailable. No closing or linking allowed.</p>;

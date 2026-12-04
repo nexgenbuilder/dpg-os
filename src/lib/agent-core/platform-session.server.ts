@@ -3,7 +3,7 @@ import type { MetadataSql } from "./persistence.server";
 import { readDelegationClaims } from "./delegation-crypto.server";
 import { readAssistantContext } from "../assistant/context.server";
 
-/** The private metadata role has column-limited lookup grants from migration 0024. No service-role client. Session age is
+/** The private metadata role has column-limited lookup grants from migration 0036. No service-role client. Session age is
  * conservatively capped at 15 minutes; project timeout settings must be reviewed. */
 export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: string,teamMode=false) {
   const employeeLookup = async (employeeId: string) => {
@@ -56,7 +56,7 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
     try {
       const context = await readAssistantContext(request);
       const verified=await employeeLookup(employeeId);
-      if(context.userId!==employeeId||!verified||!(teamMode?recognizedRoles(context.roles).some(r=>verified.roles.includes(r)):context.isAdmin))return false;
+      if(context.userId!==employeeId||!verified||!(teamMode?recognizedRoles(context.roles).some(r=>verified.roles.includes(r)):context.roles.includes("owner_admin")))return false;
       const payload = token.split(".")[1];
       if (!payload) return false;
       const decoded: unknown = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));

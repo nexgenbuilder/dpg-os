@@ -17,7 +17,7 @@ import { sealDelegation, unsealDelegation } from "./delegation-crypto.server";
 import { createPersistentConnectionStore, createPersistentAuditSink, createPersistentRequestBudget, createPersistentDelegationStore, purgeExpiredDelegations, type MetadataSql, type MetadataDatabase } from "./persistence.server";
 import { provisionPilotConnection, authenticatePilotConnection, rotatePilotCredential, revokePilotConnection } from "./connections.server";
 
-const schema = readFileSync(new URL("../../../drizzle/migrations/0023_agent_private.sql", import.meta.url), "utf8");
+const schema = readFileSync(new URL("../../../drizzle/migrations/0035_agent_private.sql", import.meta.url), "utf8");
 const owner = { userId: randomUUID(), roles: ["owner_admin"], active: true };
 const lookup = async () => owner;
 let pg: PGlite;
@@ -26,12 +26,12 @@ beforeEach(async () => {
   pg = new PGlite();
   await pg.exec("create role anon; create role authenticated;");
   await pg.exec(schema);
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0033_agent_connection_contacts.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0034_agent_company_admin.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0035_agent_durable_consent.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0036_agent_renewable_credentials.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0038_agent_oauth_codes.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0039_agent_oauth_pending.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0045_agent_connection_contacts.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0046_agent_company_admin.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0047_agent_durable_consent.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0048_agent_renewable_credentials.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0050_agent_oauth_codes.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0051_agent_oauth_pending.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -157,12 +157,12 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
   await pg.query("insert into public.user_roles values ($1,'owner_admin')", [owner.userId]);
   await pg.exec(
     readFileSync(
-      new URL("../../../drizzle/migrations/0024_agent_session_grants.sql", import.meta.url),
+      new URL("../../../drizzle/migrations/0036_agent_session_grants.sql", import.meta.url),
       "utf8",
     ),
   );
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0025_agent_owner_visibility.sql",import.meta.url),"utf8"));
-  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0031_agent_employee_enrollment.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0037_agent_owner_visibility.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0043_agent_employee_enrollment.sql",import.meta.url),"utf8"));
   const other=randomUUID();
   await pg.query("insert into auth.users(id) values ($1)",[other]);
   await pg.query("insert into auth.sessions values ($1,$2,null,now())",[randomUUID(),other]);
@@ -473,7 +473,7 @@ it("reads only employee-owned tasks using durable credentials without a browser 
   alter table public.profiles enable row level security;
   alter table public.user_roles enable row level security;
   alter table public.tasks enable row level security;`);
- for(const name of ["0024_agent_session_grants","0025_agent_owner_visibility","0031_agent_employee_enrollment","0037_agent_durable_work_bridge"]){
+ for(const name of ["0036_agent_session_grants","0037_agent_owner_visibility","0043_agent_employee_enrollment","0049_agent_durable_work_bridge"]){
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/"+name+".sql",import.meta.url),"utf8"));
  }
  const employee=randomUUID(),other=randomUUID();

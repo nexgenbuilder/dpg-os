@@ -28,7 +28,7 @@ beforeEach(async()=>{
  INSERT INTO public.contacts VALUES('${contact}','Test','Customer');
  INSERT INTO public.projects VALUES('${project}','Patio','${contact}');
  `);
- await pg.exec(readFileSync(new URL("../../drizzle/migrations/0030_communication_draft_reviews.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../drizzle/migrations/0042_communication_draft_reviews.sql",import.meta.url),"utf8"));
  await asUser(author);
 },30000);
 afterEach(async()=>{await pg?.close();});

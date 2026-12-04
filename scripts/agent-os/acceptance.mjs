@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 function run(command,args){
- const r=spawnSync(command,args,{stdio:"inherit",env:{...process.env,CI:"true",DPG_RECEIPT_AI_ENABLED:"no",DPG_RECEIPT_BATCH_AI_ENABLED:"no",DPG_RECEIPT_PDF_ENABLED:"no",DPG_RECEIPT_POSTING_ENABLED:"no"}});
+ const r=spawnSync(command,args,{stdio:"inherit",env:{...process.env,CI:"true",DPG_PAID_AI_ENABLED:"no",DPG_TIMESHEET_AI_ENABLED:"no",DPG_AGREEMENT_AI_ENABLED:"no",DPG_RECEIPT_AI_ENABLED:"no",DPG_RECEIPT_BATCH_AI_ENABLED:"no",DPG_RECEIPT_PDF_ENABLED:"no",DPG_RECEIPT_POSTING_ENABLED:"no"}});
  return r.status??1;
 }
 function list(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?list(join(dir,e.name)):[join(dir,e.name)]);}

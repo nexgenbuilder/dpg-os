@@ -6,6 +6,7 @@ import { SiteShell } from "@/components/site-shell";
 import { PHONE_DISPLAY, PHONE_HREF } from "@/lib/site-content";
 
 export const Route = createFileRoute("/contact")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Start Your Project | Contact DPG Outdoor Living" },

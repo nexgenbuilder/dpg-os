@@ -62,7 +62,7 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       // JWT metadata is not trusted until Supabase authenticates the token.
       let ctx;
       try { ctx=await readAssistantContext(request); } catch { return error(401,"UNAUTHORIZED"); }
-      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.isAdmin)||
+      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.roles.includes("owner_admin"))||
           !(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       const employee=await deps.employeeLookup(ctx.userId);
       if(!employee?.active||employee.userId!==ctx.userId||!(deps.teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");

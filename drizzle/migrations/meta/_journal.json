@@ -165,205 +165,296 @@
     },
     {
       "idx": 23,
-      "tag": "0023_agent_private",
       "version": "7",
-      "when": 1796342400023,
+      "when": 1793105735029,
+      "tag": "0023_team_messaging",
       "breakpoints": true
     },
     {
       "idx": 24,
-      "tag": "0024_agent_session_grants",
       "version": "7",
-      "when": 1796342400024,
+      "when": 1793117791412,
+      "tag": "0024_media_content_hash",
       "breakpoints": true
     },
     {
       "idx": 25,
       "version": "7",
-      "when": 1796342400025,
-      "tag": "0025_agent_owner_visibility",
+      "when": 1793120529791,
+      "tag": "0025_media_edit_history",
       "breakpoints": true
     },
     {
       "idx": 26,
-      "tag": "0026_profile_activation_guard",
+      "version": "7",
+      "when": 1793120551259,
+      "tag": "0026_media_edit_history_filename",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796140458757,
+      "tag": "0027_add_admin_role_and_onboarding_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796140481745,
+      "tag": "0028_admin_role_permissions_and_rpc",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796142471021,
+      "tag": "0029_create_document_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796142607880,
+      "tag": "0030_create_client_share_and_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796142698958,
+      "tag": "0031_create_operations_expenses_payroll_blockers_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796148356581,
+      "tag": "0032_media_comparisons_and_record_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796148736977,
+      "tag": "0033_fix_media_comparison_project_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796148851294,
+      "tag": "0034_fix_media_comparison_links_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "tag": "0035_agent_private",
+      "version": "7",
+      "when": 1796342400023,
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "tag": "0036_agent_session_grants",
+      "version": "7",
+      "when": 1796342400024,
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796342400025,
+      "tag": "0037_agent_owner_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "tag": "0038_profile_activation_guard",
       "version": "7",
       "when": 1796342400026,
       "breakpoints": true
     },
     {
-      "idx": 27,
-      "tag": "0027_reviewed_catalog_rate",
+      "idx": 39,
+      "tag": "0039_reviewed_catalog_rate",
       "version": "7",
       "when": 1796342400027,
       "breakpoints": true
     },
     {
-      "idx": 28,
-      "tag": "0028_bind_approval_arguments",
+      "idx": 40,
+      "tag": "0040_bind_approval_arguments",
       "version": "7",
       "when": 1796342400028,
       "breakpoints": true
     },
     {
-      "idx": 29,
-      "tag": "0029_receipt_intake",
+      "idx": 41,
+      "tag": "0041_receipt_intake",
       "version": "7",
       "when": 1796342400029,
       "breakpoints": true
     },
     {
-      "idx": 30,
-      "tag": "0030_communication_draft_reviews",
+      "idx": 42,
+      "tag": "0042_communication_draft_reviews",
       "version": "7",
       "when": 1796342400030,
       "breakpoints": true
     },
     {
-      "idx": 31,
-      "tag": "0031_agent_employee_enrollment",
+      "idx": 43,
+      "tag": "0043_agent_employee_enrollment",
       "version": "7",
       "when": 1796342400031,
       "breakpoints": true
     },
     {
-      "idx": 32,
-      "tag": "0032_external_task_requests",
+      "idx": 44,
+      "tag": "0044_external_task_requests",
       "version": "7",
       "when": 1796342400032,
       "breakpoints": true
     },
     {
-      "idx": 33,
-      "tag": "0033_agent_connection_contacts",
+      "idx": 45,
+      "tag": "0045_agent_connection_contacts",
       "version": "7",
       "when": 1796342400033,
       "breakpoints": true
     },
     {
-      "idx": 34,
-      "tag": "0034_agent_company_admin",
+      "idx": 46,
+      "tag": "0046_agent_company_admin",
       "version": "7",
       "when": 1796342400034,
       "breakpoints": true
     },
     {
-      "idx": 35,
-      "tag": "0035_agent_durable_consent",
+      "idx": 47,
+      "tag": "0047_agent_durable_consent",
       "version": "7",
       "when": 1796342400035,
       "breakpoints": true
     },
     {
-      "idx": 36,
-      "tag": "0036_agent_renewable_credentials",
+      "idx": 48,
+      "tag": "0048_agent_renewable_credentials",
       "version": "7",
       "when": 1796342400036,
       "breakpoints": true
     },
     {
-      "idx": 37,
-      "tag": "0037_agent_durable_work_bridge",
+      "idx": 49,
+      "tag": "0049_agent_durable_work_bridge",
       "version": "7",
       "when": 1796342400037,
       "breakpoints": true
     },
     {
-      "idx": 38,
-      "tag": "0038_agent_oauth_codes",
+      "idx": 50,
+      "tag": "0050_agent_oauth_codes",
       "version": "7",
       "when": 1796342400038,
       "breakpoints": true
     },
     {
-      "idx": 39,
-      "tag": "0039_agent_oauth_pending",
+      "idx": 51,
+      "tag": "0051_agent_oauth_pending",
       "version": "7",
       "when": 1796342400039,
       "breakpoints": true
     },
     {
-      "idx": 40,
+      "idx": 52,
       "version": "7",
       "when": 1796342400040,
-      "tag": "0040_workforce_timekeeping",
+      "tag": "0052_workforce_timekeeping",
       "breakpoints": true
     },
     {
-      "idx": 41,
+      "idx": 53,
       "version": "7",
       "when": 1796342400041,
-      "tag": "0041_workforce_week",
+      "tag": "0053_workforce_week",
       "breakpoints": true
     },
     {
-      "idx": 42,
+      "idx": 54,
       "version": "7",
       "when": 1796342400042,
-      "tag": "0042_workforce_revisions",
+      "tag": "0054_workforce_revisions",
       "breakpoints": true
     },
     {
-      "idx": 43,
+      "idx": 55,
       "version": "7",
       "when": 1796342400043,
-      "tag": "0043_workforce_period_close",
+      "tag": "0055_workforce_period_close",
       "breakpoints": true
     },
     {
-      "idx": 44,
+      "idx": 56,
       "version": "7",
       "when": 1796342400044,
-      "tag": "0044_receipt_allocation_plans",
+      "tag": "0056_receipt_allocation_plans",
       "breakpoints": true
     },
     {
-      "idx": 45,
+      "idx": 57,
       "version": "7",
       "when": 1796342400045,
-      "tag": "0045_receipt_cost_publications",
+      "tag": "0057_receipt_cost_publications",
       "breakpoints": true
     },
     {
-      "idx": 46,
+      "idx": 58,
       "version": "7",
       "when": 1796342400046,
-      "tag": "0046_receipt_review_drafts",
+      "tag": "0058_receipt_review_drafts",
       "breakpoints": true
     },
     {
-      "idx": 47,
+      "idx": 59,
       "version": "7",
       "when": 1796342400047,
-      "tag": "0047_receipt_pdf_support",
+      "tag": "0059_receipt_pdf_support",
       "breakpoints": true
     },
     {
-      "idx": 48,
+      "idx": 60,
       "version": "7",
       "when": 1796342400048,
-      "tag": "0048_receipt_draft_originals",
+      "tag": "0060_receipt_draft_originals",
       "breakpoints": true
     },
     {
-      "idx": 49,
+      "idx": 61,
       "version": "7",
       "when": 1796342400049,
-      "tag": "0049_receipt_batch_recognition",
+      "tag": "0061_receipt_batch_recognition",
       "breakpoints": true
     },
     {
-      "idx": 50,
+      "idx": 62,
       "version": "7",
       "when": 1796342400050,
-      "tag": "0050_company_receipt_command",
+      "tag": "0062_company_receipt_command",
       "breakpoints": true
     },
     {
-      "idx": 51,
+      "idx": 63,
       "version": "7",
       "when": 1796342400051,
-      "tag": "0051_receipt_intake_allocations",
+      "tag": "0063_receipt_intake_allocations",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796342400052,
+      "tag": "0064_unified_expense_approval",
       "breakpoints": true
     }
   ]

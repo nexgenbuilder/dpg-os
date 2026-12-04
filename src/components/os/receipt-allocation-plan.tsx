@@ -32,9 +32,9 @@ export function ReceiptAllocationPlan({expenseId,userId,receipt}:Props){
  const stale=!!expected&&!!expense.data&&(expected.revision!==(latest?.revision??0)||expected.project!==expense.data.project_id);
  const save=useMutation({mutationFn:async()=>{
   if(!expected||stale||!preview||!confirmed||!note.trim()||!assignments||!projects.data||assignments.some(a=>a.project_id!==null&&!projects.data!.some(p=>p.id===a.project_id)))throw Error("Review current allocation selections first.");
-  const r=await supabase.from("expense_receipt_allocation_plans").insert({expense_id:expenseId,revision:expected.revision+1,expected_project_id:expected.project,assignments:assignments as unknown as Json,note:note.trim()}).select("id").single();if(r.error)throw r.error;
+  const r=await supabase.from("expense_receipt_allocation_plans").insert({expense_id:expenseId,revision:expected.revision+1,expected_project_id:expected.project,assignments:assignments as unknown as NonNullable<Json>,note:note.trim()}).select("id").single();if(r.error)throw r.error;
  },onSuccess:()=>{setSelection(null);setExpected(null);setNote("");setConfirmed(false);void qc.invalidateQueries({queryKey:["receipt-allocation-plans",userId,expenseId]});}});
- if(projects.error||plans.error||expense.error||publications.error||release.error)return <p role="alert">Allocation planning unavailable. Verify migration 0044 and access.</p>;
+ if(projects.error||plans.error||expense.error||publications.error||release.error)return <p role="alert">Allocation planning unavailable. Verify migration 0056 and access.</p>;
  if(!projects.data||!plans.data||!expense.data||!publications.data||release.data===undefined)return <p>Loading allocation plans…</p>;
  const start=()=>{setExpected({revision:latest?.revision??0,project:expense.data!.project_id});setSelection(latest?receipt.items.map((_,i)=>{const a=(latest.assignments as unknown as LineAssignment[]).find(a=>a.line===i);return a?a.project_id??"company":"";}):receipt.items.map(()=>""));setConfirmed(false);setNote("");save.reset();};
  const saved=latest?allocateReceipt(receipt,latest.assignments as unknown as LineAssignment[]):null;

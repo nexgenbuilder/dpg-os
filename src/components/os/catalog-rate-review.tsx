@@ -25,7 +25,7 @@ export function CatalogRateReview({versionId,scopeId,lineId,kind,onClose,onAppli
       const {error:failure}=await supabase.rpc("apply_reviewed_catalog_rate",{
         _version_id:preview.selection.version_id,_scope_id:preview.selection.scope_id,_line_id:preview.selection.line_id,
         _version_revision:preview.versionRevision,_scope_revision:preview.scopeRevision,_line_revision:preview.lineRevision,
-        _quote:preview.quote as unknown as Json,_review_state:preview.reviewState as unknown as Json,
+        _quote:preview.quote as unknown as NonNullable<Json>,_review_state:preview.reviewState as unknown as NonNullable<Json>,
       });
       if(failure)throw new Error(failure.message);
       onApplied();onClose();

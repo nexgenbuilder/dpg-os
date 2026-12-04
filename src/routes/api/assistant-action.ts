@@ -5,6 +5,7 @@ import { AssistantAuthError, readAssistantContext } from "@/lib/assistant/contex
 import { decideVoiceAction } from "@/lib/assistant/tools.server";
 
 export const Route = createFileRoute("/api/assistant-action")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       POST: async ({ request }) => {

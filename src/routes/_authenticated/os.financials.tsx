@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { OsFinancialRecordButton } from "@/components/os/os-financial-record";
+import { ExpensesPanel } from "@/components/os/expenses-panel";
 import { OsActionLink } from "@/components/os/os-actions";
 import { OsTable } from "@/components/os/os-form";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +32,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/financials")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { view?: string } => {
     const view = search["view"];
     return typeof view === "string" &&
@@ -61,7 +63,7 @@ function FinancialsPage() {
         loadChangeOrderBudgetRows(),
         readCompleteRows((from, to) => supabase.from("invoices").select("*", { count: "exact" }).order("issue_date", { ascending: false }).order("id").range(from, to)),
         readCompleteRows((from, to) => supabase.from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false }).order("id").range(from, to)),
-        readCompleteRows((from,to)=>supabase.from("expenses").select("*",{count:"exact"}).order("expense_date",{ascending:false}).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("*",{count:"exact"}).eq("approval_status","approved").order("expense_date",{ascending:false}).order("id").range(from,to)),
         supabase.from("contacts").select("id, first_name, last_name"),
         loadEffectiveExpenseCosts(supabase),
       ]);
@@ -125,6 +127,10 @@ function FinancialsPage() {
         title="Financials"
         subtitle="Operational money movement — contracts, invoices, payments, costs and margin. Not a general ledger."
       />
+
+      <div className="mb-6">
+        <ExpensesPanel />
+      </div>
 
       {!data?.schemaReady ? (
         <OsCard className="mb-5 border-accent/40">

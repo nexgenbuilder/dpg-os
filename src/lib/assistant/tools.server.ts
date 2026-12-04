@@ -1,3 +1,4 @@
+import {portalTools} from "./portal-tools.server";
 import {hasEmployeeOperation} from "../agent-core/employee-packs";
 import {assertEmployeeOperation} from "../agent-core/employee-pack-auth.server";
 import { tool, type ToolSet } from "ai";
@@ -12,7 +13,7 @@ export type { WriteToolName } from "../agent-core/operations.server";
 
 /** AI SDK adapter for existing Ask DPG chat and voice. No inference is performed by the registry. */
 export function buildBusinessTools(ctx: AssistantContext): ToolSet {
-  const operations = buildBusinessOperations(ctx);
+  const operations = buildBusinessOperations(ctx, true);
   const out: ToolSet = {};
   for (const [name, operation] of Object.entries(operations)) {
     if(!hasEmployeeOperation(ctx.roles,name))continue;
@@ -27,6 +28,10 @@ export function buildBusinessTools(ctx: AssistantContext): ToolSet {
     }) as never;
   }
   return out;
+}
+
+export function buildPortalTools(ctx: AssistantContext): ToolSet {
+  return {...buildBusinessTools(ctx), ...portalTools(ctx)};
 }
 
 export type ProposedAction = { id: string; tool: WriteToolName; label: string; args: Record<string, unknown> };

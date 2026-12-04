@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { loadChangeOrderBudgetRows, loadProjectMaterials } from "@/lib/project-schema";
+import { WeeklyReportsBar } from "@/components/os/weekly-reports-bar";
 import {
   OsBar,
   OsCard,
@@ -25,6 +26,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/reports")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Reports — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: ReportsPage,
 });
@@ -69,7 +71,7 @@ function useReportData(enabled: boolean) {
           ),
         supabase.from("invoices").select("id, total, status, issue_date"),
         supabase.from("payments").select("id, amount, payment_date"),
-        readCompleteRows((from,to)=>supabase.from("expenses").select("id, amount, category, expense_date, project_id, receipt_url",{count:"exact"}).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("id, amount, category, expense_date, project_id, receipt_url",{count:"exact"}).eq("approval_status","approved").order("id").range(from,to)),
         supabase.from("relationships").select("id, company_id, contact_id, tier"),
         supabase.from("companies").select("id, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
@@ -349,6 +351,10 @@ function ReportsPage() {
           </button>
         ) : null}
       />
+
+      <div className="mb-5">
+        <WeeklyReportsBar />
+      </div>
 
       {view !== "financial" && !error && report && !report.schemaReady ? (
         <OsCard className="mb-4 border-accent/40">

@@ -58,7 +58,7 @@ export async function queueReceiptOriginal(db:SupabaseClient<Database>,userId:st
   if(match.error)throw Error("Unable to check duplicate drafts.");
   if(match.data)return {status:"existing_draft",draftId:match.data.id};
   // Use insert only, never upsert a previously reviewed draft.
-  const inserted=await db.from("expense_receipt_drafts").insert({id:input.id,source_sha256:source.sha256,source_mime:source.mime,source_size:source.size,review:blankReceiptDraft() as unknown as Json,project_id:null,attribution_chosen:false,category:""}).select("id").single();
+  const inserted=await db.from("expense_receipt_drafts").insert({id:input.id,source_sha256:source.sha256,source_mime:source.mime,source_size:source.size,review:blankReceiptDraft() as unknown as NonNullable<Json>,project_id:null,attribution_chosen:false,category:""}).select("id").single();
   // Whether the response succeeded or was lost, check the exact reserved ID.
   own=await getOwn();
   if(own.error||!own.data)throw Error(inserted.error?"Draft could not be reserved. Retry or check the saved queue.":"Draft reservation could not be verified.");

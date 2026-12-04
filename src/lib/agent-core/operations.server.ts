@@ -1,3 +1,4 @@
+import { matchesParsedQuery, parseMediaQuery } from "../media/media-query";
 import {loadEffectiveExpenseCosts} from "../effective-expense-costs";
 import {loadMyWork} from "./my-work";
 import { loadCommunicationHistory, loadFollowUpReview, findCommunicationRecords } from "../communication-intelligence-data";
@@ -218,7 +219,7 @@ async function customerMatches(ctx: BusinessOperationContext, name: string, emai
  * One-time, 15-minute approval claim for write tools. Returns a refusal
  * message, or null when the action may run (and is now marked used).
  */
-async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, tool: string, args: unknown): Promise<string | null> {
+export async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, tool: string, args: unknown): Promise<string | null> {
   const { data: row } = await ctx.supabase
     .from("ai_action_requests")
     .select("tool, user_id, expires_at, used_at, args")
@@ -243,7 +244,7 @@ async function claimApproval(ctx: BusinessOperationContext, toolCallId: string, 
  * Every query runs through the caller's own session, so row-level security
  * decides what the assistant can see — never a wider admin path.
  */
-export function buildBusinessOperations(ctx: BusinessOperationContext) {
+export function buildBusinessOperations(ctx: BusinessOperationContext, portalHandoffs = false) {
   return {
     preview_project_target: defineOperation({
       description:"Preview a proposed target completion date for one project, checking open tasks and milestones beyond that date. Does not save or reschedule anything.",
@@ -909,6 +910,9 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (denied) return { added: false, message: denied };
         const uuid = /^[0-9a-f-]{36}$/i;
         if (!uuid.test(args.version_id)) return { added: false, message: "That is not a valid version id." };
+        const version = await ctx.supabase.from("estimate_versions").select("status").eq("id", args.version_id).maybeSingle();
+        if (version.error) throw version.error;
+        if (!version.data || !["DRAFT","IN_REVIEW"].includes(version.data.status)) return {added:false, message:"Select an editable estimate version."};
         const question = short(args.question, 500);
         if (!question) return { added: false, message: "The question is empty." };
         const { data, error } = await ctx.supabase.from("estimate_open_questions").insert({
@@ -1133,9 +1137,10 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
     }),
     create_task: defineOperation({
       description:
-        "Prepare a self-assigned follow-up task for the current employee. Always shown for confirmation first; nothing is saved until the person approves it.",
+        portalHandoffs ? "Prepare a task for approval. Use assign_to for a handoff to one active teammate." : "Prepare a self-assigned follow-up task for the current employee. Always shown for confirmation first; nothing is saved until the person approves it.",
       inputSchema: z
         .object({
+          ...(portalHandoffs ? {assign_to: z.string().optional()} : {}),
           title: z.string(),
           description: z.string(),
           task_type: z.string(),
@@ -1152,6 +1157,14 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (denied) return { changed: false, created: false, message: denied };
         const title = short(args.title, 200);
         if (!title) return { created: false, message: "A task needs a title before it can be saved." };
+        let assignee = ctx.userId;
+        const who = short(args.assign_to, 80);
+        if (who) {
+          const {data, error} = await ctx.supabase.from("profiles").select("id").eq("is_active",true).ilike("full_name", who).limit(2);
+          if (error) throw error;
+          if (data.length !== 1 || !data[0]) return {created:false, message:"Choose one active teammate by full name."};
+          assignee = data[0].id;
+        }
         const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(args.priority).toUpperCase())
           ? String(args.priority).toUpperCase()
           : "MEDIUM";
@@ -1176,7 +1189,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             priority: priority as "LOW" | "MEDIUM" | "HIGH" | "URGENT",
             due_at: dueAt,
             status: OPEN_TASK,
-            assigned_to: ctx.userId,
+            assigned_to: assignee,
             created_by: ctx.userId,
             related_type: relatedType,
             related_id: relatedId,
@@ -1192,7 +1205,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           requested_by: ctx.userId,
           prompt: short(args.description || args.title, 500),
           action_type: "create_task",
-          payload: { task_id: data.id, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
+          payload: { task_id: data.id, assigned_to: assignee, title, priority, due_at: dueAt, related_type: relatedType, related_id: relatedId },
           status: "EXECUTED",
           result: `Task ${data.id} created`,
         });
@@ -1462,11 +1475,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (args.category) q = q.eq("category", args.category.toLowerCase());
         const { data, error } = await q;
         if (error) return { count: 0, message: short(error.message, 160) };
-        const words = args.query.toLowerCase().split(/\s+/).filter(Boolean);
-        const hits = (data ?? []).filter((m) => {
-          const hay = [m.filename, m.alt_text ?? "", ...(m.tags ?? [])].join(" ").toLowerCase();
-          return words.every((w) => hay.includes(w));
-        });
+        const parsed = parseMediaQuery(args.query);
+        const hits = (data ?? []).filter((m) => matchesParsedQuery({ ...m, tags: m.tags ?? [] }, parsed));
         return {
           count: hits.length,
           assets: hits.slice(0, 20).map((m) => ({

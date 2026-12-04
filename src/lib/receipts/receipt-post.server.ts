@@ -27,7 +27,7 @@ export async function postReviewedReceipt(db:SupabaseClient<Database>,userId:str
  if(duplicate.error)throw Error("Unable to check receipt records. Verify the receipt migration.");
  if(duplicate.data&&duplicate.data.expense_id!==input.id)throw Error("This original receipt is already posted.");
  const path=await retainOriginal(db,userId,input.id,bytes,source);
- const saved=input.split?await db.rpc("post_reviewed_split_expense",{_id:input.id,_path:path,_sha256:sha,_review:review as unknown as Json,_category:category,_duplicate_ack:input.duplicateAcknowledged,_assignments:input.split.assignments as unknown as Json,_draft_revision:input.split.draftRevision}):await db.rpc("post_reviewed_expense",{_id:input.id,_path:path,_sha256:sha,_review:review as unknown as Json,_project_id:input.projectId,_category:category,_duplicate_ack:input.duplicateAcknowledged});
+ const saved=input.split?await db.rpc("post_reviewed_split_expense",{_id:input.id,_path:path,_sha256:sha,_review:review as unknown as NonNullable<Json>,_category:category,_duplicate_ack:input.duplicateAcknowledged,_assignments:input.split.assignments as unknown as NonNullable<Json>,_draft_revision:input.split.draftRevision}):await db.rpc("post_reviewed_expense",{_id:input.id,_path:path,_sha256:sha,_review:review as unknown as NonNullable<Json>,_project_id:input.projectId,_category:category,_duplicate_ack:input.duplicateAcknowledged});
  if(saved.error||saved.data!==input.id)throw Error(saved.error?.code==="23505"?"Receipt number or original image already exists, or this draft ID was used. Review existing expenses.":saved.error?.message??"Unable to confirm posting. Retry the unchanged draft.");
  return {expenseId:saved.data};
 }

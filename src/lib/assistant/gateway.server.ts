@@ -19,6 +19,7 @@ export function gatewayAPIBase(baseURL: string = LOVABLE_GATEWAY_URL) {
 }
 
 export function lovableApiKey(): string {
+  if (process.env["DPG_PAID_AI_ENABLED"] !== "yes") throw new Error("Paid AI is disabled.");
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) {
     throw new Error("DPG Intelligence is not connected yet: the AI key is missing on the server.");

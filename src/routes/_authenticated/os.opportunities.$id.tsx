@@ -1,6 +1,7 @@
 import { OsActionButton, OsActionLink } from "@/components/os/os-actions";
 import { OsEditRecordButton } from "@/components/os/os-record-editor";
 import { StartBidButton } from "@/components/os/start-bid-button";
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -22,6 +23,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/opportunities/$id")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Opportunity — DPG OS" }, { name: "description", content: "Review DPG opportunities and start a linked AI bid." }, { property: "og:title", content: "Opportunity — DPG OS" }, { property: "og:description", content: "Review DPG opportunities and start a linked AI bid." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
@@ -187,6 +189,7 @@ function OpportunityDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <OsEditRecordButton table="opportunities" id={o.id} />
             <StartBidButton input={{ opportunityId: o.id }} />
+            <TeamChatButton type="opportunity" id={o.id} label={`${o.name} (${o.opportunity_code})`} />
             <select
               value={o.stage}
               onChange={(e) => setStage.mutate(e.target.value)}

@@ -13,18 +13,10 @@ import {
   OsCard,
   OsEmpty,
   OsMetric,
-  OsPageHeader,
   OsPill,
   OsSectionTitle,
   shortDate,
 } from "@/components/os/os-ui";
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 const OPEN_STAGES = [
   "QUALIFIED",
@@ -122,33 +114,26 @@ function Recommendations({ items }: { items: string[] }) {
 export function RoleWorkspace({ role }: { role: string }) {
   const { data: session } = useOsSession();
   const { data, isLoading, error, refetch } = useMyWork(session?.userId);
-  const firstName = session?.fullName?.split(" ")[0] ?? "there";
   const uid = session?.userId;
 
   if (error) {
     return (
-      <>
-        <OsPageHeader eyebrow="My day" title={`${greeting()}, ${firstName}.`} />
-        <OsCard>
-          <p role="alert" className="text-sm text-destructive">
-            We couldn't load your workspace: {error.message}
-          </p>
-          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
-            Try again
-          </OsActionButton>
-        </OsCard>
-      </>
+      <OsCard>
+        <p role="alert" className="text-sm text-destructive">
+          We couldn't load your workspace: {error.message}
+        </p>
+        <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+          Try again
+        </OsActionButton>
+      </OsCard>
     );
   }
 
   if (isLoading || !data) {
     return (
-      <>
-        <OsPageHeader eyebrow="My Day" title={`${greeting()}, ${firstName}.`} />
-        <OsCard>
-          <p className="text-sm text-muted-foreground">Loading your day…</p>
-        </OsCard>
-      </>
+      <OsCard>
+        <p className="text-sm text-muted-foreground">Loading your day…</p>
+      </OsCard>
     );
   }
 
@@ -166,15 +151,6 @@ export function RoleWorkspace({ role }: { role: string }) {
 
     return (
       <>
-        <OsPageHeader
-          eyebrow={role === "field" ? "Field workspace" : "Project management workspace"}
-          title={`${greeting()}, ${firstName}.`}
-          subtitle={
-            role === "field"
-              ? "Available job information and your assigned tasks."
-              : "Your projects, tasks, materials, and decisions for today."
-          }
-        />
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <OsMetric label="Active projects" value={String(active.length)} accent />
           <OsMetric label="Needs attention" value={String(attention.length)} />
@@ -259,10 +235,10 @@ export function RoleWorkspace({ role }: { role: string }) {
     );
   }
 
-  if (role === "estimator") return <EstimatorWorkspace firstName={firstName} myTasks={myTasks} />;
+  if (role === "estimator") return <EstimatorWorkspace myTasks={myTasks} />;
 
   if (role === "accounting") {
-    return <AccountingWorkspace firstName={firstName} myTasks={myTasks} />;
+    return <AccountingWorkspace myTasks={myTasks} />;
   }
 
   // Sales representative / business development
@@ -282,11 +258,6 @@ export function RoleWorkspace({ role }: { role: string }) {
 
   return (
     <>
-      <OsPageHeader
-        eyebrow="Sales workspace"
-        title={`${greeting()}, ${firstName}.`}
-        subtitle="Your pipeline, your leads and today's priorities."
-      />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <OsMetric label="My pipeline" value={money(pipelineValue)} accent />
         <OsMetric label="Open deals" value={String(myOpps.length)} />
@@ -408,10 +379,8 @@ export function RoleWorkspace({ role }: { role: string }) {
 }
 
 function AccountingWorkspace({
-  firstName,
   myTasks,
 }: {
-  firstName: string;
   myTasks: { id: string; title: string; due_at: string | null; task_type: string }[];
 }) {
   const { data, isLoading, error, refetch } = useQuery({
@@ -423,7 +392,7 @@ function AccountingWorkspace({
           .from("payments")
           .select("id, payment_code, amount, payment_date, method")
           .order("payment_date", { ascending: false }),
-        readCompleteRows((from,to)=>supabase.from("expenses").select("id,vendor,category,amount,expense_date,project_id",{count:"exact"}).order("expense_date",{ascending:false}).order("id").range(from,to)),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("id,vendor,category,amount,expense_date,project_id",{count:"exact"}).eq("approval_status","approved").order("expense_date",{ascending:false}).order("id").range(from,to)),
         supabase.from("projects").select("id, name, contract_value, estimated_cost, status"),
       ]);
       for (const result of [invoices, payments, projects]) {
@@ -450,17 +419,14 @@ function AccountingWorkspace({
 
   if (error) {
     return (
-      <>
-        <OsPageHeader eyebrow="Accounting workspace" title={`${greeting()}, ${firstName}.`} />
-        <OsCard>
-          <p role="alert" className="text-sm text-destructive">
-            We couldn't load accounting records: {error.message}
-          </p>
-          <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
-            Try again
-          </OsActionButton>
-        </OsCard>
-      </>
+      <OsCard>
+        <p role="alert" className="text-sm text-destructive">
+          We couldn't load accounting records: {error.message}
+        </p>
+        <OsActionButton action="open" className="mt-4" onClick={() => void refetch()}>
+          Try again
+        </OsActionButton>
+      </OsCard>
     );
   }
 
@@ -468,11 +434,6 @@ function AccountingWorkspace({
 
   return (
     <>
-      <OsPageHeader
-        eyebrow="Accounting workspace"
-        title={`${greeting()}, ${firstName}.`}
-        subtitle="Receivables, payments and project costs."
-      />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <OsMetric label="Outstanding" value={money(Math.max(0, invoiced - collected))} accent />
         <OsMetric label="Collected" value={money(collected)} />
@@ -536,10 +497,8 @@ function AccountingWorkspace({
 }
 
 function EstimatorWorkspace({
-  firstName,
   myTasks,
 }: {
-  firstName: string;
   myTasks: { id: string; title: string; due_at: string | null; task_type: string }[];
 }) {
   const { data, isLoading, error, refetch } = useQuery({
@@ -594,18 +553,6 @@ function EstimatorWorkspace({
   });
   return (
     <>
-      <OsPageHeader
-        title={`${greeting()}, ${firstName}.`}
-        subtitle="Build estimates, review pricing, and prepare proposals."
-        actions={
-          <Link
-            to="/os/estimating"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground"
-          >
-            Open estimates <ArrowRight className="h-4 w-4" />
-          </Link>
-        }
-      />
       <div className="grid items-start gap-5 lg:grid-cols-3">
         <OsCard className="lg:col-span-2">
           <OsSectionTitle>Estimates in progress</OsSectionTitle>

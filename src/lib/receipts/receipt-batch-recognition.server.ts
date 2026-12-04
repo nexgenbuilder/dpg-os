@@ -37,7 +37,7 @@ export async function recognizeSavedReceipt(db:SupabaseClient<Database>,userId:s
  if(current.error||!current.data||current.data.status!=="draft"||current.data.revision!==d.revision||!isBlankReceiptReview(current.data.review))return {status:"not_saved",attemptId};
  const extracted=await extractReceipt(db,userId,{mime:source.mime,base64});
  // Never overwrite a concurrently reviewed or archived draft; don't post.
- const saved=await db.from("expense_receipt_drafts").update({review:extracted as unknown as Json,revision:d.revision+1}).eq("id",d.id).eq("owner_id",userId).eq("revision",d.revision).eq("archived",false).select("id").maybeSingle();
+ const saved=await db.from("expense_receipt_drafts").update({review:extracted as unknown as NonNullable<Json>,revision:d.revision+1}).eq("id",d.id).eq("owner_id",userId).eq("revision",d.revision).eq("archived",false).select("id").maybeSingle();
  if(saved.error||!saved.data)return {status:"not_saved",attemptId};
  return {status:reviewReceipt(extracted).valid&&extracted.warnings.length===0?"ready":"needs_review",attemptId};
 }

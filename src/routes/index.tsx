@@ -26,6 +26,7 @@ import { ManagedVideo } from "@/components/managed-video";
 import { HomeProof } from "@/components/home-proof";
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "DPG Outdoor Living | Bay Area Design & Build" },

@@ -31,3 +31,19 @@ describe("version scope comparisons", () => {
     expect(pairs[2]!.a).toBeUndefined();
   });
 });
+
+import { summarizeScopeDiff } from "./version-comparison";
+describe("summarizeScopeDiff", () => {
+  const s = (name: string, quantity: number, commercialClass = "BASE") => ({ name, quantity, unit: "SF", commercialClass });
+  it("reports added, removed and changed scopes only", () => {
+    const diff = summarizeScopeDiff([s("Patio", 400), s("Wall", 30), s("Firepit", 1)], [s("Patio", 450), s("Firepit", 1), s("Pergola", 1, "OPTIONAL")]);
+    expect(diff).toEqual([
+      { kind: "changed", name: "Patio", before: "400 SF · BASE", after: "450 SF · BASE" },
+      { kind: "removed", name: "Wall", before: "30 SF · BASE" },
+      { kind: "added", name: "Pergola", after: "1 SF · OPTIONAL" },
+    ]);
+  });
+  it("returns nothing when versions match", () => {
+    expect(summarizeScopeDiff([s("Patio", 400)], [s("Patio", 400)])).toEqual([]);
+  });
+});

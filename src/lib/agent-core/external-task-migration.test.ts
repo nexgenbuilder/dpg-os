@@ -30,7 +30,7 @@ beforeEach(async()=>{
  INSERT INTO dpg_agent_private.connections(id,employee_id) VALUES('${connection}','${employee}');
  INSERT INTO dpg_agent_private.credentials(id,connection_id) VALUES('${id(5)}','${connection}');
  `);
- await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0032_external_task_requests.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0044_external_task_requests.sql",import.meta.url),"utf8"));
  await asUser(employee);
 },30000);
 afterEach(async()=>{await pg?.close();});

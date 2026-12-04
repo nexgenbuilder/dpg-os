@@ -37,6 +37,11 @@ import {
 } from "@/components/ui/collapsible";
 import { createAssistantTransport } from "@/lib/assistant/conversations";
 import { toolLabel } from "@/lib/assistant/labels";
+import {
+  extractWorkspaceRecordFromToolOutput,
+  isWorkspaceCloseOutput,
+  type WorkspaceRecordRef,
+} from "@/lib/assistant/workspace";
 import { useDictation } from "@/hooks/use-dictation";
 
 import { AssistantVoice } from "./assistant-voice";
@@ -46,13 +51,24 @@ export function AssistantChat({
   initialMessages,
   contextLabel,
   autoSend,
+  openWorkspace,
+  onOpenWorkspace,
+  onCloseWorkspace,
 }: {
   threadId: string;
   initialMessages: UIMessage[];
   contextLabel?: string | null;
   autoSend?: string | null;
+  openWorkspace?: WorkspaceRecordRef | null;
+  onOpenWorkspace?: (ref: WorkspaceRecordRef) => void;
+  onCloseWorkspace?: () => void;
 }) {
-  const transport = useMemo(() => createAssistantTransport(threadId), [threadId]);
+  const openWorkspaceRef = useRef<WorkspaceRecordRef | null>(openWorkspace ?? null);
+  openWorkspaceRef.current = openWorkspace ?? null;
+  const transport = useMemo(
+    () => createAssistantTransport(threadId, () => openWorkspaceRef.current),
+    [threadId],
+  );
   const queryClient = useQueryClient();
   const chat = useChat<UIMessage>({
     id: threadId,
@@ -67,6 +83,18 @@ export function AssistantChat({
       // An approved action changed records: refresh what's on screen (e.g. the estimate beside a bid chat).
       const acted = message.parts.some((p) => p.type.startsWith("tool-") && (p as { state?: string }).state === "output-available" && /"(changed|created)":true/.test(JSON.stringify((p as { output?: unknown }).output ?? {})));
       if (acted) void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "assistant" });
+      for (const p of message.parts) {
+        if (!p.type.startsWith("tool-")) continue;
+        const part = p as { type: string; state?: string; output?: unknown };
+        if (part.state !== "output-available") continue;
+        const toolName = part.type.replace(/^tool-/, "");
+        if (isWorkspaceCloseOutput(toolName, part.output)) {
+          onCloseWorkspace?.();
+          continue;
+        }
+        const rec = extractWorkspaceRecordFromToolOutput(toolName, part.output);
+        if (rec) onOpenWorkspace?.(rec);
+      }
     },
   });
   const [input, setInput] = useState("");
@@ -155,7 +183,12 @@ export function AssistantChat({
         </p>
       ) : null}
 
-      <AssistantVoice threadId={threadId} />
+      <AssistantVoice
+        threadId={threadId}
+        openWorkspace={openWorkspace ?? null}
+        onOpenWorkspace={onOpenWorkspace}
+        onCloseWorkspace={onCloseWorkspace}
+      />
 
       <PromptInput
         className="mx-auto w-full max-w-3xl border-t border-[var(--os-border)] px-3 pt-3 pb-3 sm:px-5"

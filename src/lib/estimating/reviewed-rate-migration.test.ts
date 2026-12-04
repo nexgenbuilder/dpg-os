@@ -49,8 +49,8 @@ beforeEach(async()=>{
     insert into public.vendors values('${vendor}',true);
     insert into public.vendor_material_rates values('${rate}','${material}','${vendor}','SQFT',30,'2020-01-01',null,true);
   `);
-  await pg.exec(migration("0026_profile_activation_guard"));
-  await pg.exec(migration("0027_reviewed_catalog_rate"));
+  await pg.exec(migration("0038_profile_activation_guard"));
+  await pg.exec(migration("0039_reviewed_catalog_rate"));
   await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});

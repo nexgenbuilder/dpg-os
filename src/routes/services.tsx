@@ -9,6 +9,7 @@ import { processSteps, services } from "@/lib/site-content";
 import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/services")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Outdoor Living Services | DPG Outdoor Living" },

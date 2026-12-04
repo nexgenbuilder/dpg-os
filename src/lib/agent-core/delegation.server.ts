@@ -30,7 +30,7 @@ export async function authorizeShortDelegation(deps: DelegationDependencies, hum
   if (!token) return false;
   const ctx = await readAssistantContext(humanRequest);
   const claims = readDelegationClaims(token);
-  if (!claims || claims.employeeId !== ctx.userId || !(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.isAdmin) ||
+  if (!claims || claims.employeeId !== ctx.userId || !(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.roles.includes("owner_admin")) ||
       !(await deps.isSessionActive(ctx.userId, claims.sessionId))) return false;
   const connection = await deps.connections.findByConnectionId(connectionId);
   const now = Date.now();

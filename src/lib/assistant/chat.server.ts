@@ -21,7 +21,7 @@ import {
   readAssistantContext,
   type AssistantContext,
 } from "./context.server.ts";
-import { buildBusinessTools, WRITE_TOOLS } from "./tools.server.ts";
+import { buildPortalTools, WRITE_TOOLS } from "./tools.server.ts";
 import { ASSISTANT_SYSTEM_PROMPT, contextNote } from "./prompt.server.ts";
 import { newBoundApprovals } from "./approvals";
 
@@ -125,6 +125,14 @@ export async function handleChat(request: Request): Promise<Response> {
       .object({
         conversationId: z.string().uuid(),
         messages: z.array(z.unknown()).min(1),
+        openWorkspace: z
+          .object({
+            kind: z.enum(["estimate", "proposal", "invoice", "change_order", "work_order"]),
+            id: z.string().min(1),
+            label: z.string().optional(),
+          })
+          .nullable()
+          .optional(),
       })
       .safeParse(body);
     if (!parsed.success) {
@@ -132,6 +140,11 @@ export async function handleChat(request: Request): Promise<Response> {
     }
 
     const { conversationId } = parsed.data;
+    if (parsed.data.openWorkspace) {
+      ctx.openWorkspace = parsed.data.openWorkspace.label
+        ? { kind: parsed.data.openWorkspace.kind, id: parsed.data.openWorkspace.id, label: parsed.data.openWorkspace.label }
+        : { kind: parsed.data.openWorkspace.kind, id: parsed.data.openWorkspace.id };
+    }
     const conversation = await loadConversation(ctx.supabase, conversationId);
     const bidNote = await bidConversationNote(ctx, conversation);
     const messages = (parsed.data.messages as UIMessage[]).slice(-MAX_TURNS);
@@ -140,7 +153,7 @@ export async function handleChat(request: Request): Promise<Response> {
     // interrupted answer never loses the question.
     await persist(ctx, conversationId, messages.filter((message) => message.role === "user"));
 
-    const tools = buildBusinessTools(ctx);
+    const tools = buildPortalTools(ctx);
     const modelMessages = await convertToModelMessages(messages, {
       tools,
       ignoreIncompleteToolCalls: true,
@@ -170,6 +183,7 @@ export async function handleChat(request: Request): Promise<Response> {
         roles: ctx.roles,
         recordKind: conversation.context_type,
         recordLabel: conversation.context_id ? "a record opened from this page" : null,
+        openWorkspace: ctx.openWorkspace ?? null,
       })}\n\n${bidNote}`,
       messages: modelMessages,
       tools,
@@ -199,7 +213,7 @@ export async function handleChat(request: Request): Promise<Response> {
           console.error("assistant message save failed", error),
         );
         // Start the 15-minute clock for every new approval card.
-        const pending = newBoundApprovals(allMessages,messages).filter(p=>(WRITE_TOOLS as readonly string[]).includes(p.tool));
+        const pending = newBoundApprovals(allMessages,messages).filter(p=>(p.tool==="send_team_message" || (WRITE_TOOLS as readonly string[]).includes(p.tool)));
         if (pending.length) {
           const { error } = await ctx!.supabase.from("ai_action_requests").upsert(
             pending.map((p) => ({ tool_call_id: p.toolCallId, tool: p.tool, user_id: ctx!.userId, conversation_id: conversationId, args:p.args as never })),

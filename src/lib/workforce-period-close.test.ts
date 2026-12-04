@@ -16,7 +16,7 @@ beforeEach(async()=>{
  grant select on public.profiles,public.projects to authenticated;
  grant select,insert,update,delete on public.expenses to authenticated;
  insert into public.profiles values('${actor}',true),('${other}',true);`);
- for(const f of ["0040_workforce_timekeeping","0041_workforce_week","0042_workforce_revisions","0043_workforce_period_close"])await pg.exec(readFileSync(new URL("../../drizzle/migrations/"+f+".sql",import.meta.url),"utf8"));
+ for(const f of ["0052_workforce_timekeeping","0053_workforce_week","0054_workforce_revisions","0055_workforce_period_close"])await pg.exec(readFileSync(new URL("../../drizzle/migrations/"+f+".sql",import.meta.url),"utf8"));
  await user(actor);
 },30000);
 afterEach(async()=>{await pg?.close();});

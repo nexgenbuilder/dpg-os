@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
   try {
-    const origin = "http://127.0.0.1:3010";
+    const origin = "http://127.0.0.1:" + Number(process.env.DPG_SMOKE_PORT || 3010);
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
     const user = {
       id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -48,8 +48,8 @@ const assert = require("node:assert/strict");
       const p = u.pathname;
       let data = [];
       if (p === "/auth/v1/user") data = user;
-      if (p.endsWith("/profiles"))
-        data = { email: user.email, full_name: "Synthetic owner", is_active: true };
+      if (p.endsWith("/profiles") && u.searchParams.has("id"))
+        data = { email: user.email, full_name: "Synthetic owner", tour_completed_at: "2026-01-01", is_active: true };
       if (p.endsWith("/user_roles")) data = [{ role }];
       if (p.endsWith("/can_write")) data = role === "owner_admin";
       if (p.endsWith("/read_company_receipt_command"))
@@ -92,6 +92,13 @@ const assert = require("node:assert/strict");
         console.log("PASS", width, view);
       }
     }
+    for (const [route, heading] of [["work-orders", "Work Orders & Material Lists"], ["payroll", "Crew Timesheets & Payroll"], ["library", "Document Library"], ["messages", "Messages"]]) {
+      await page.goto(origin + "/os/" + route);
+      await expect(page.getByRole("heading", {name: heading, exact: true}).first()).toBeVisible();
+    }
+    await page.getByRole("button", {name: "New conversation"}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    console.log("PASS recovered mobile work orders, payroll, document library and new conversation");
     role = "field";
     await page.goto(origin + "/os/financials?view=receipt-command");
     await expect(page.getByText(/Company receipt oversight is restricted/)).toBeVisible();
@@ -134,7 +141,7 @@ const assert = require("node:assert/strict");
         json: u.pathname.endsWith("user_roles")
           ? [{ role }]
           : u.pathname.endsWith("profiles")
-            ? { full_name: "Synthetic employee", is_active: true }
+            ? { full_name: "Synthetic employee", tour_completed_at: "2026-01-01", is_active: true }
             : [],
       });
     });

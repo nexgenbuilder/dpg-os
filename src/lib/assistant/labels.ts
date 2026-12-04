@@ -13,8 +13,10 @@ export const TOOL_LABELS: Record<string, string> = {
   follow_up_gaps: "Follow-up gaps",
   team_workload: "Team workload",
   create_task: "Create a task",
+  send_team_message: "Send a team message",
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
+  compare_versions: "Compare versions",
   change_draft_scope: "Change draft estimate",
   generate_proposal_pdf: "Generate proposal PDF",
   find_or_check_customer: "Check existing customers",
@@ -25,6 +27,9 @@ export const TOOL_LABELS: Record<string, string> = {
   update_record_status: "Update status",
   find_media: "Find media",
   update_media: "Update media",
+  open_record: "Open in workspace",
+  close_workspace: "Close workspace",
+  describe_open_record: "Read open record",
 };
 
 export function toolLabel(name: string | undefined): string {
