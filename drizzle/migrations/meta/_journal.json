@@ -260,6 +260,13 @@
       "version": "7",
       "when": 1796342400036,
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "tag": "0037_agent_durable_work_bridge",
+      "version": "7",
+      "when": 1796342400037,
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {createDurableWorkBridge,createDurableEmployeeLookup} from "./durable-work-bridge.server";
 import {createRenewableCredentialStore} from "./renewable-credentials.server";
 import {createDurableConsentStore} from "./durable-consent-store.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
@@ -451,4 +452,56 @@ describe("renewable credential persistence",()=>{
   await pg.exec("reset role; set role authenticated;");
   await expect(pg.query("select * from dpg_agent_private.renewable_credentials")).rejects.toThrow();
  });
+});
+
+it("reads only employee-owned tasks using durable credentials without a browser session or metadata task grant",async()=>{
+ await pg.exec(`reset role;
+  create schema auth;
+  create table auth.users(id uuid,deleted_at timestamptz,is_anonymous boolean,banned_until timestamptz);
+  create table auth.sessions(id uuid,user_id uuid,not_after timestamptz,created_at timestamptz);
+  create table public.profiles(id uuid primary key,is_active boolean not null);
+  create table public.user_roles(user_id uuid,role text);
+  create table public.tasks(id uuid primary key,title text,assigned_to uuid,status text,priority text,due_at timestamptz,related_type text,related_id uuid,related_label text);
+  alter table auth.users enable row level security;
+  alter table auth.sessions enable row level security;
+  alter table public.profiles enable row level security;
+  alter table public.user_roles enable row level security;
+  alter table public.tasks enable row level security;`);
+ for(const name of ["0024_agent_session_grants","0025_agent_owner_visibility","0031_agent_employee_enrollment","0037_agent_durable_work_bridge"]){
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/"+name+".sql",import.meta.url),"utf8"));
+ }
+ const employee=randomUUID(),other=randomUUID();
+ await pg.query("insert into auth.users(id) values($1),($2)",[employee,other]);
+ await pg.query("insert into public.profiles values($1,true),($2,true)",[employee,other]);
+ await pg.query("insert into public.user_roles values($1,'field'),($2,'field')",[employee,other]);
+ await pg.query("insert into dpg_agent_private.enrolled_employees(employee_id,enabled) values($1,true),($2,true)",[employee,other]);
+ await pg.query("insert into public.tasks(id,title,assigned_to,status,priority) values($1,'My assignment',$2,'OPEN','HIGH'),($3,'Other employee assignment',$4,'OPEN','HIGH'),($5,'Completed',$2,'COMPLETED','HIGH')",[randomUUID(),employee,randomUUID(),other,randomUUID()]);
+ await pg.exec("set role dpg_agent_metadata");
+ const actor={userId:employee,roles:["field"],active:true};
+ const store=createPersistentConnectionStore(db);
+ const issued=await provisionPilotConnection(store,actor,{provider:"other",label:"Durable field",scopes:["work.read"],expiresAt:Date.now()+3600000},Date.now(),true);
+ const id=issued.connection.id;
+ const consent=createDurableConsentStore(db);
+ expect(await consent.grant({employeeId:employee,connectionId:id,securityRevision:1,approvedScopes:["work.read"],allowedScopes:["work.read"]})).toBe(true);
+ const lookup=createDurableEmployeeLookup(owner.userId,true,["my_work_summary"]);
+ const keys=createRenewableCredentialStore(db,lookup);
+ const first=(await keys.provision(employee,id,1))!;
+ const read=createDurableWorkBridge(db,keys,["my_work_summary"]);
+ expect(await read(first.refreshToken,{})).toBeNull();
+ expect(await read(first.accessToken,{employeeId:other})).toBeNull();
+ expect(await createDurableWorkBridge(db,keys,[])(first.accessToken,{})).toBeNull();
+ expect(await read(first.accessToken,{})).toMatchObject({status:"completed",result:{open:1,attention:[{title:"My assignment"}]}});
+ const audit=await db.query("select employee_id,operation,phase from dpg_agent_private.execution_events where connection_id=$1 order by id",[id]);
+ expect(audit).toEqual([{employee_id:employee,operation:"my_work_summary",phase:"started"},{employee_id:employee,operation:"my_work_summary",phase:"completed"}]);
+ await expect(db.query("select * from public.tasks",[])).rejects.toThrow();
+ await expect(db.query("update public.tasks set title='Not allowed' returning id",[])).rejects.toThrow();
+ const second=(await keys.refresh(first.refreshToken))!;
+ expect(await read(first.accessToken,{})).toBeNull();
+ expect(await read(second.accessToken,{})).toMatchObject({result:{open:1}});
+ await pg.exec("reset role");
+ await pg.query("update dpg_agent_private.enrolled_employees set enabled=false where employee_id=$1",[employee]);
+ await pg.exec("set role dpg_agent_metadata");
+ expect(await read(second.accessToken,{})).toBeNull();
+ await pg.exec("reset role; set role authenticated");
+ await expect(pg.query("select dpg_agent_private.read_durable_my_work($1,$2,$3)",[randomUUID(),"0".repeat(64),randomUUID()])).rejects.toThrow();
 });
