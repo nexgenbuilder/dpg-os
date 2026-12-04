@@ -1,4 +1,4 @@
-import {fingerprintReceipt,sameReceiptSource,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
+import {fingerprintReceipt,sameReceiptSource,RECEIPT_DOCUMENT_TYPES,type ReceiptMime,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
 import type {Json,Database} from "@/integrations/supabase/types";
 import {useEffect,useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
@@ -28,17 +28,19 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  const [confirmed,setConfirmed]=useState(false),[duplicateAck,setDuplicateAck]=useState(false),[savedId,setSavedId]=useState<string|null>(null);
  const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
  const review=reviewReceipt(draft);
+ const pdfRelease=useQuery({queryKey:["receipt-pdf-release",userId],retry:false,queryFn:async()=>{const r=await supabase.from("receipt_pdf_release").select("enabled").eq("singleton",true).single();if(r.error)throw r.error;return r.data.enabled;}});
  const queue=useQuery({queryKey:["receipt-draft-queue",userId],retry:false,queryFn:async()=>{
   const r=await supabase.from("expense_receipt_draft_queue").select("*").eq("owner_id",userId).eq("status","draft").order("updated_at",{ascending:false}).order("id").limit(51);
   if(r.error)throw r.error;return r.data;
  }});
  const attach=useMutation({mutationFn:async(next:File)=>{
+  if(next.type==="application/pdf"&&pdfRelease.data!==true)throw Error("PDF receipt processing is not enabled.");
   const fingerprint=await fingerprintReceipt(next);
   if(source&&!sameReceiptSource(source,fingerprint))throw Error("This image does not match the saved original. Choose the original file or start a new receipt.");
   return {next,fingerprint};
  },onSuccess:({next,fingerprint})=>{setFile(next);setSource(fingerprint);setNotice("");}});
  const saveDraft=useMutation({mutationFn:async()=>{
-  if(!source||savedId)throw Error("Attach an original image first.");
+  if(!source||savedId)throw Error("Attach an original file first.");
   const parsed=receiptSchema.safeParse(draft);
   if(!parsed.success)throw Error("Correct invalid field formats before saving. Unknown amounts may be left blank.");
   if(category.length>100||project&&project!=="company"&&!projects.data?.some(p=>p.id===project))throw Error("Review category and project.");
@@ -55,17 +57,17 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  useEffect(()=>{if(!file){setSourceUrl(null);return;}const url=URL.createObjectURL(file);setSourceUrl(url);return()=>URL.revokeObjectURL(url);},[file]);
  useEffect(()=>{setConfirmed(false);setDuplicateAck(false);},[draft,project,category,file]);
  const posting=useMutation({mutationFn:async()=>{
-   if(!confirmed||!review.valid||!source||!file||file.size>4*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)||!category.trim()||!project||!projects.data||project!=="company"&&!projects.data.some(p=>p.id===project))throw Error("Review the original, amounts, category and project before posting.");
+   if(!confirmed||!review.valid||!source||!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true||!category.trim()||!project||!projects.data||project!=="company"&&!projects.data.some(p=>p.id===project))throw Error("Review the original, amounts, category and project before posting.");
    if(!sameReceiptSource(source,await fingerprintReceipt(file)))throw Error("Original image mismatch.");
    const {data}=await supabase.auth.getSession();if(data.session?.user.id!==userId)throw Error("Sign in again.");
-   return post({data:{id,mime:file.type as "image/jpeg"|"image/png"|"image/webp",base64:await encode(file),review:draft,projectId:project==="company"?null:project,category:category.trim(),duplicateAcknowledged:duplicateAck},headers:{Authorization:"Bearer "+data.session.access_token}});
+   return post({data:{id,mime:file.type as ReceiptMime,base64:await encode(file),review:draft,projectId:project==="company"?null:project,category:category.trim(),duplicateAcknowledged:duplicateAck},headers:{Authorization:"Bearer "+data.session.access_token}});
  },onSuccess:r=>{setSavedId(r.expenseId);void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});for(const key of ["os-financials","os-financial-record","os-project","os-projects","os-reports","os-command-center","os-accounting-workspace"])void qc.invalidateQueries({queryKey:[key]});}});
  const reset=()=>{setSource(null);setRevision(null);setNotice("");attach.reset();saveDraft.reset();setId(crypto.randomUUID());setFile(null);setDraft(blank());setProject("");setCategory("");setSavedId(null);setConfirmed(false);setDuplicateAck(false);posting.reset();scan.reset();};
 
  const scan=useMutation({mutationFn:async()=>{
-   if(!file||file.size>4*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPEG, PNG or WebP image up to 4 MB.");
+   if(!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true)throw Error("Choose a JPEG, PNG, WebP or PDF document up to 4 MB.");
    const {data}=await supabase.auth.getSession();if(data.session?.user.id!==userId)throw Error("Sign in again.");
-   return extract({data:{mime:file.type as "image/jpeg"|"image/png"|"image/webp",base64:await encode(file)},headers:{Authorization:"Bearer "+data.session.access_token}});
+   return extract({data:{mime:file.type as ReceiptMime,base64:await encode(file)},headers:{Authorization:"Bearer "+data.session.access_token}});
  },onSuccess:setDraft});
  const updateItem=(index:number,key:keyof ReceiptItem,value:string)=>setDraft(d=>({...d,items:d.items.map((i,n)=>n===index?{...i,[key]:key==="description"?value:value||null}:i)}));
  const set=(key:"vendor"|"date"|"receiptNumber"|"currency"|"subtotal"|"tax"|"discount"|"otherCharges"|"total",value:string)=>setDraft(d=>({...d,[key]:value||null}));
@@ -75,7 +77,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
   if(!parsed.success){setNotice("Saved review format is invalid; no draft opened.");return;}
   if((source||draft.vendor)&&!savedId&&!window.confirm("Open another saved draft? Unsaved edits in the current review will be discarded."))return;
   reset();setId(row.id);setRevision(row.revision);setSource({sha256:row.source_sha256,mime:row.source_mime as ReceiptSource["mime"],size:row.source_size});
-  setDraft(parsed.data);setProject(row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);setNotice("Draft reopened. Select the matching original image before posting.");
+  setDraft(parsed.data);setProject(row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);setNotice("Draft reopened. Select the matching original file before posting.");
  };
  return <OsCard className="mb-5 space-y-4">
  <OsSectionTitle>Itemized receipt intake</OsSectionTitle>
@@ -84,13 +86,14 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  {queue.error?<p role="alert">Saved drafts unavailable. Verify migration 0046. Manual intake is still available.</p>:queue.isLoading?<p>Loading drafts…</p>:!queue.data?.length?<p className="text-sm text-muted-foreground">No outstanding saved drafts.</p>:<div className="space-y-2">{queue.data.slice(0,50).map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 border-b pb-2"><div className="mr-auto text-sm"><p className="font-medium">{(row.review as {vendor?:string|null})?.vendor||"Untitled receipt"}</p><p className="text-xs text-muted-foreground">Revision {row.revision} · {new Date(row.updated_at).toLocaleString()}</p></div><OsButton variant="ghost" disabled={busy} onClick={()=>resume(row)}>Resume</OsButton><OsButton variant="ghost" disabled={busy||row.id===id} onClick={()=>{if(window.confirm("Archive this saved draft? It will no longer appear in your review queue."))archive.mutate(row);}}>Archive</OsButton></div>)}</div>}
  {queue.data&&queue.data.length>50&&<p className="text-xs">Showing latest 50 outstanding drafts. Archive completed or unwanted drafts to reveal older ones.</p>}
  {archive.error&&<p role="alert">{archive.error.message}</p>}</section>
- <div className="flex flex-wrap items-end gap-3"><OsInput key={id} label={source&&!file?"Reattach matching original":"Receipt image"} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!!savedId} onChange={e=>{const next=e.target.files?.[0];if(next)attach.mutate(next);e.target.value="";}}/><OsButton variant="ghost" disabled={busy} onClick={()=>{if(savedId||!source||window.confirm("Start a new receipt? Unsaved edits will be discarded."))reset();}}>New receipt</OsButton><OsButton disabled={!file||busy||!!savedId} onClick={()=>{if(!revision||window.confirm("Replace current extracted review with a new scan?"))scan.mutate();}}>{scan.isPending?"Reading receipt…":"Extract itemized receipt"}</OsButton></div>
+ <div className="flex flex-wrap items-end gap-3"><OsInput key={id} label={source&&!file?"Reattach matching original":"Receipt image"} type="file" accept={pdfRelease.data===true?"image/jpeg,image/png,image/webp,application/pdf":"image/jpeg,image/png,image/webp"} disabled={busy||!!savedId} onChange={e=>{const next=e.target.files?.[0];if(next)attach.mutate(next);e.target.value="";}}/><OsButton variant="ghost" disabled={busy} onClick={()=>{if(savedId||!source||window.confirm("Start a new receipt? Unsaved edits will be discarded."))reset();}}>New receipt</OsButton><OsButton disabled={!file||busy||!!savedId} onClick={()=>{if(!revision||window.confirm("Replace current extracted review with a new scan?"))scan.mutate();}}>{scan.isPending?"Reading receipt…":"Extract itemized receipt"}</OsButton></div>
  {scan.error&&<p role="alert" className="text-sm text-destructive">{scan.error.message}</p>}
  {draft.warnings.length>0&&<div className="text-sm text-accent">{draft.warnings.map((w,i)=><p key={i}>{w}</p>)}</div>}
+ {pdfRelease.data!==true&&<p className="text-xs text-muted-foreground">PDF support remains disabled pending document processing acceptance.</p>}
  {attach.error&&<p role="alert">{attach.error.message}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
  <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.6fr)]">
  <aside className="self-start rounded border p-3 xl:sticky xl:top-3"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-medium">Original receipt</h3><OsSelect aria-label="Receipt zoom" value={zoom} onChange={e=>setZoom(e.target.value)}><option value="fit">Fit</option><option value="100%">100%</option><option value="150%">150%</option><option value="200%">200%</option></OsSelect></div>
- {sourceUrl?<div className="max-h-[70vh] overflow-auto bg-muted"><img src={sourceUrl} alt="Uploaded original receipt" style={zoom==="fit"?{width:"100%",height:"auto"}:{width:zoom,maxWidth:"none",height:"auto"}}/></div>:<p className="text-sm text-muted-foreground">{source?"Reattach the matching original to review it.":"Attach a receipt image to review alongside extracted fields."}</p>}
+ {sourceUrl&&source?.mime==="application/pdf"?<div className="space-y-2"><p className="text-sm">PDF document · review every page in your device PDF viewer before posting.</p><a className="text-sm underline" href={sourceUrl} download="original-receipt.pdf">Open original PDF in your PDF viewer (save file)</a></div>:sourceUrl?<div className="max-h-[70vh] overflow-auto bg-muted"><img src={sourceUrl} alt="Uploaded original receipt" style={zoom==="fit"?{width:"100%",height:"auto"}:{width:zoom,maxWidth:"none",height:"auto"}}/></div>:<p className="text-sm text-muted-foreground">{source?"Reattach the matching original to review it.":"Attach a receipt document to review alongside extracted fields."}</p>}
  {source&&<p className="mt-2 text-xs text-muted-foreground">{file?"Original attached":"Original not attached"} · {Math.ceil(source.size/1024)} KB</p>}</aside>
  <fieldset disabled={busy||!!savedId} className="min-w-0 space-y-4">
  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -117,10 +120,10 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  {review.issues.map(issue=><p key={issue} className="text-sm text-muted-foreground">{issue}</p>)}
  {!savedId&&<div className="flex flex-wrap items-center gap-2"><OsButton variant="ghost" disabled={!source||busy} onClick={()=>saveDraft.mutate()}>{saveDraft.isPending?"Saving…":revision===null?"Save review draft":"Save draft changes"}</OsButton>{revision!==null&&<span className="text-xs text-muted-foreground">Saved revision {revision}</span>}{saveDraft.error&&<p role="alert">{saveDraft.error.message}</p>}</div>}
  {savedId?<div role="status" className="space-y-2"><p className="font-medium">Expense posted with original receipt and reviewed purchase lines.</p><OsButton onClick={reset}>Start another receipt</OsButton></div>:<div className="space-y-3">
- <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I compared every purchase line and total to the original image, resolved any recognition warnings, and confirmed the category and project attribution.</span></label>
+ <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I compared every purchase line and total to the original file, resolved any recognition warnings, and confirmed the category and project attribution.</span></label>
  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={duplicateAck} disabled={busy} onChange={e=>setDuplicateAck(e.target.checked)}/><span>I reviewed any matching vendor/date/amount expenses and confirmed this is a distinct purchase. Leave unchecked unless that review was performed.</span></label>
  {posting.error&&<p role="alert" className="text-sm text-destructive">{posting.error.message}</p>}
- <OsButton disabled={!confirmed||!review.valid||!file||!project||!category.trim()||!projects.data||busy} onClick={()=>posting.mutate()}>{posting.isPending?"Posting expense…":"Confirm and post expense"}</OsButton>
- <p className="text-xs text-muted-foreground">No expense is saved until posting succeeds. If a request fails, retry the unchanged draft. An original file may already be retained; exact duplicates are blocked. Save review draft to retain entered fields. Unsaved edits are discarded when leaving. Saved drafts do not retain original images or posting approvals; reattach the matching original and confirm again before posting.</p></div>}
+ <OsButton disabled={!confirmed||!review.valid||!file||!project||!category.trim()||!projects.data||busy||source?.mime==="application/pdf"&&pdfRelease.data!==true} onClick={()=>posting.mutate()}>{posting.isPending?"Posting expense…":"Confirm and post expense"}</OsButton>
+ <p className="text-xs text-muted-foreground">No expense is saved until posting succeeds. If a request fails, retry the unchanged draft. An original file may already be retained; exact duplicates are blocked. Save review draft to retain entered fields. Unsaved edits are discarded when leaving. Saved drafts do not retain original files or posting approvals; reattach the matching original and confirm again before posting.</p></div>}
  </OsCard>;
 }

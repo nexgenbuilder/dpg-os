@@ -1,8 +1,10 @@
+import {validateReceiptDocument,requirePdfRelease} from "./receipt-document.server";
+import {receiptExtension,type ReceiptMime} from "./receipt-draft-source";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database,Json} from "@/integrations/supabase/types";
 import {receiptSchema,reviewReceipt,type ReceiptDraft} from "./receipt-review";
 export const receiptBucket="expense-receipts";
-type Input={id:string;mime:"image/jpeg"|"image/png"|"image/webp";base64:string;review:ReceiptDraft;projectId:string|null;category:string;duplicateAcknowledged:boolean};
+type Input={id:string;mime:ReceiptMime;base64:string;review:ReceiptDraft;projectId:string|null;category:string;duplicateAcknowledged:boolean};
 async function digest(bytes:Uint8Array<ArrayBuffer>){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");}
 export async function postReviewedReceipt(db:SupabaseClient<Database>,userId:string,input:Input){
  const [profile,permission]=await Promise.all([db.from("profiles").select("is_active").eq("id",userId).maybeSingle(),db.rpc("can_write",{_module:"finance"})]);
@@ -12,13 +14,14 @@ export async function postReviewedReceipt(db:SupabaseClient<Database>,userId:str
  if(!reviewReceipt(review).valid)throw Error("Resolve receipt review issues before posting.");
  const category=input.category.trim();if(!category||category.length>100)throw Error("Choose a valid expense category.");
  if(input.projectId!==null){const p=await db.from("projects").select("id").eq("id",input.projectId).maybeSingle();if(p.error||!p.data)throw Error("Selected project unavailable.");}
- let decoded:string;try{decoded=atob(input.base64);}catch{throw Error("Invalid original image.");}
- if(decoded.length<12||decoded.length>4*1024*1024)throw Error("Choose an original receipt image up to 4 MB.");
+ let decoded:string;try{decoded=atob(input.base64);}catch{throw Error("Invalid original receipt.");}
+ if(decoded.length<12||decoded.length>4*1024*1024)throw Error("Choose an original receipt document up to 4 MB.");
  const bytes=Uint8Array.from(decoded,c=>c.charCodeAt(0));
  const mime=input.mime;
- if(!(mime==="image/jpeg"&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255||mime==="image/png"&&[137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b)||mime==="image/webp"&&decoded.startsWith("RIFF")&&decoded.slice(8,12)==="WEBP"))throw Error("Invalid original image format.");
+ if(mime==="application/pdf")await requirePdfRelease(db);
+ await validateReceiptDocument(bytes,mime);
  const sha=await digest(bytes);
- const path=userId+"/"+input.id+"/"+sha+"."+(mime==="image/jpeg"?"jpg":mime==="image/png"?"png":"webp");
+ const path=userId+"/"+input.id+"/"+sha+"."+receiptExtension(mime);
  // Check duplicate evidence before storage. Unique DB constraints handle races.
  const duplicate=await db.from("expense_receipts").select("expense_id").eq("sha256",sha).maybeSingle();
  if(duplicate.error)throw Error("Unable to check receipt records. Verify the receipt migration.");

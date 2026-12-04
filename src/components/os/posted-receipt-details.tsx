@@ -32,7 +32,7 @@ export function PostedReceiptDetails({expenseId}:{expenseId:string}){
  <div className="overflow-x-auto"><OsTable head={["Item","SKU","Quantity","Unit","Unit price","Line total"]}>{r.items.map((i,n)=><tr key={n} className="border-b"><td className="p-2">{i.description}</td><td className="p-2">{i.sku??"—"}</td><td className="p-2">{i.quantity??"—"}</td><td className="p-2">{i.unit??"—"}</td><td className="p-2">{i.unitPrice===null?"—":money(Number(i.unitPrice))}</td><td className="p-2">{i.lineTotal===null?"—":money(Number(i.lineTotal))}</td></tr>)}</OsTable></div>
  <div className="grid gap-2 sm:grid-cols-2">{(["subtotal","tax","discount","otherCharges","total"] as const).map(k=><OsField key={k} label={k==="otherCharges"?"Other charges":k} value={r[k]===null?"Not recorded":money(Number(r[k]))}/>)}</div>
  <OsButton variant="ghost" disabled={busy} onClick={()=>void open()}>{busy?"Loading original…":"View private original"}</OsButton>
- {url&&<img src={url} alt="Original saved receipt" className="max-h-[480px] max-w-full object-contain"/>}
+ {url&&(q.data.storage_path.endsWith(".pdf")?<a className="text-sm underline" href={url} download="original-receipt.pdf">Save original PDF for review in your PDF viewer</a>:<img src={url} alt="Original saved receipt" className="max-h-[480px] max-w-full object-contain"/>)}
  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
  {session?.userId&&<ReceiptAllocationPlan expenseId={expenseId} userId={session.userId} receipt={r}/>}
  <p className="text-xs text-muted-foreground">Original and reviewed lines are retained as evidence. The expense amount is counted once; item rows are not additional expenses.</p>

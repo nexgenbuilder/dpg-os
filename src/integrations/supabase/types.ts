@@ -1897,6 +1897,7 @@ export type Database = {
           },
         ]
       }
+      receipt_pdf_release: {Row:{singleton:boolean;enabled:boolean};Insert:never;Update:never;Relationships:[]}
       receipt_allocation_release: {
         Row:{singleton:boolean;enabled:boolean}
         Insert:never

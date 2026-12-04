@@ -32,6 +32,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0044_receipt_allocation_plans.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0045_receipt_cost_publications.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0046_receipt_review_drafts.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0047_receipt_pdf_support.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -136,4 +137,16 @@ it("archives an unposted draft without creating costs",async()=>{
  expect((await pg.query("select status from public.expense_receipt_draft_queue")).rows).toEqual([{status:"archived"}]);
  await original(10,hash(1));await expect(post(10,hash(1))).rejects.toThrow();
  expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+});
+
+it("gates PDF paths independently while retaining one original receipt record",async()=>{
+ const pdfPath=actor+"/"+id(10)+"/"+hash(1)+".pdf";
+ const upload=()=>pg.query("insert into storage.objects values('expense-receipts',$1)",[pdfPath]);
+ const save=()=>pg.query("select public.post_reviewed_expense($1,$2,$3,$4::jsonb,$5,'Materials',false)",[id(10),pdfPath,hash(1),JSON.stringify(draft),project]);
+ await expect(upload()).rejects.toThrow();
+ await expect(pg.exec("update public.receipt_pdf_release set enabled=true")).rejects.toThrow();
+ await pg.exec("reset role;update public.receipt_pdf_release set enabled=true");await asUser(actor);
+ await upload();await save();await save();
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+ expect((await pg.query("select storage_path from public.expense_receipts")).rows).toEqual([{storage_path:pdfPath}]);
 });
