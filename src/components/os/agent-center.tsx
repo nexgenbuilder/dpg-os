@@ -25,8 +25,13 @@ const fmt=(n:number)=>new Date(n).toLocaleString();
 export function AgentCenter(){
   const {data:employee,isLoading:loadingEmployee}=useOsSession();
   const owner=employee?.roles.includes("owner_admin")===true;
+  if(loadingEmployee)return <OsCard>Loading employee permissions…</OsCard>;
+  if(!owner || !employee)return <><OsPageHeader eyebrow="DPG OS" title="Agent Center"/><OsCard>The initial agent pilot is available to authorized owners only. Team onboarding is not enabled yet.</OsCard></>;
+  return <OwnerAgentCenter key={employee.userId} employeeId={employee.userId}/>;
+}
+function OwnerAgentCenter({employeeId}:{employeeId:string}){
   const qc=useQueryClient();
-  const query=useQuery({queryKey:["agent-center",employee?.userId],queryFn:()=>requestCenter<AgentCenterSnapshot>(),enabled:owner,retry:false,refetchOnWindowFocus:false});
+  const query=useQuery({queryKey:["agent-center",employeeId],queryFn:()=>requestCenter<AgentCenterSnapshot>(),retry:false,refetchOnWindowFocus:false});
   const [provider,setProvider]=useState<ProviderId>("muse");
   const [label,setLabel]=useState("Executive agent");
   const [scopes,setScopes]=useState<string[]>(["crm.read","projects.read","finance.read","work.read"]);
@@ -35,7 +40,7 @@ export function AgentCenter(){
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [issued,setIssued]=useState<{connectionId:string;token:string}|null>(null);
-  const available=owner&&!!query.data&&!query.isError;
+  const available=!!query.data&&!query.isError;
   const data=query.data;
   const eligible=data?.tools.filter(t=>t.scopes.every(s=>scopes.includes(s)))??[];
   const live=data?.connections.filter(c=>c.status==="active"&&c.expiresAt>Date.now()&&c.delegationExpiresAt!==null&&c.delegationExpiresAt>Date.now()).length??0;
@@ -47,21 +52,19 @@ export function AgentCenter(){
       if(result.token&&result.connectionId)setIssued({token:result.token,connectionId:result.connectionId});
       setNotice("Request completed. Review the current connection status.");
       setConsent(false);
-      await qc.invalidateQueries({queryKey:["agent-center",employee?.userId]});
+      await qc.invalidateQueries({queryKey:["agent-center",employeeId]});
     }catch(e){setNotice(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}
   }
   function create(e:FormEvent){e.preventDefault();if(consent&&eligible.length)void mutate({action:"create",provider,label,scopes,days,consent:true});}
-  if(loadingEmployee)return <OsCard>Loading employee permissions…</OsCard>;
-  if(!owner)return <><OsPageHeader eyebrow="DPG OS" title="Agent Center"/><OsCard>The initial agent pilot is available to authorized owners only. Team onboarding is not enabled yet.</OsCard></>;
   return <div className="space-y-6">
     <OsPageHeader eyebrow="DPG OS / Intelligence" title="Agent Center" subtitle="Connect personal AI agents to DPG. Manage their permissions, authorization and execution history."/>
-    {!available&&<OsCard className="border-accent/40"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-accent"/><div><h2 className="font-semibold">Connection setup is not available</h2><p className="mt-1 text-sm text-muted-foreground">{query.isLoading?"Checking infrastructure…":"The pilot backend is disabled or unavailable. No credentials can be issued until staging verification is complete."}</p><button className={secondary+" mt-3"} onClick={()=>void query.refetch()} disabled={query.isFetching}>Check availability</button></div></div></OsCard>}
+    {!available&&<OsCard className="border-accent/40"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-accent"/><div><h2 className="font-semibold">{query.isLoading?"Checking connection setup":"Connection setup is not available"}</h2><p className="mt-1 text-sm text-muted-foreground">{query.isLoading?"Checking infrastructure…":(query.error?.message??"The pilot backend is unavailable.")}</p><button className={secondary+" mt-3"} onClick={()=>void query.refetch()} disabled={query.isFetching}>Check availability</button></div></div></OsCard>}
     <div className="grid gap-3 sm:grid-cols-3">
       <OsMetric label="Registered connections" value={available?String(data?.connections.length??0):"—"} icon={<Bot className="h-4 w-4"/>}/>
       <OsMetric label="Current delegation grants" value={available?String(live):"—"} hint="Does not confirm provider connectivity" icon={<Plug className="h-4 w-4"/>}/>
       <OsMetric label="Reviewed pilot tools" value={available?String(data?.tools.length??0):"—"} icon={<ShieldCheck className="h-4 w-4"/>}/>
     </div>
-    <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
+    <div className="grid gap-5 xl:grid-cols-2">
       <OsCard>
         <OsSectionTitle>Connect a personal agent</OsSectionTitle>
         <p className="mb-4 text-sm text-muted-foreground">Select a provider, choose minimum required access and authorize the connection. Provider compatibility must be verified separately.</p>
@@ -76,8 +79,8 @@ export function AgentCenter(){
         </form>
       </OsCard>
       <div className="space-y-5">
-        <OsCard><OsSectionTitle>My connections</OsSectionTitle>{!available?<p className="text-sm text-muted-foreground">Connection records unavailable.</p>:!data?.connections.length?<p className="text-sm text-muted-foreground">No connections registered.</p>:data.connections.map(c=><div key={c.id} className="border-t border-[var(--os-border)] py-4 first:border-t-0"><div className="flex justify-between gap-2"><div><p className="font-semibold">{c.label}</p><p className="text-xs text-muted-foreground">{PROVIDERS.find(p=>p.id===c.provider)?.name??c.provider} · {c.status}</p></div><KeyRound className="h-5 w-5 text-muted-foreground"/></div><p className="mt-2 text-xs text-muted-foreground">Credential expires: {fmt(c.expiresAt)}<br/>Delegation: {c.delegationExpiresAt&&c.delegationExpiresAt>Date.now()?`Until ${fmt(c.delegationExpiresAt)}`:"Not authorized"}</p><p className="mt-2 text-xs">{c.scopes.join(" · ")}</p>{c.status==="active"&&<div className="mt-3 flex flex-wrap gap-2"><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Authorize a read-only session for up to 15 minutes?"))void mutate({action:"authorize",connectionId:c.id,consent:true});}}>Authorize session</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Rotate this credential? The old credential and delegation will stop working."))void mutate({action:"rotate",connectionId:c.id,consent:true});}}>Rotate</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Revoke this connection and its credentials?"))void mutate({action:"revoke",connectionId:c.id,consent:true});}}>Revoke</button></div>}</div>)}</OsCard>
-        {issued&&<OsCard className="border-accent/40"><OsSectionTitle>One-time connection credential</OsSectionTitle><p className="mb-2 text-xs text-muted-foreground">Store securely in the approved agent client. This credential is not a database token and does not authorize a session by itself.</p><code className="block break-all rounded bg-background p-3 text-xs">{issued.token}</code><div className="mt-3 flex gap-2"><button className={secondary} onClick={()=>void navigator.clipboard.writeText(issued.token).then(()=>setNotice("Credential copied.")).catch(()=>setNotice("Unable to copy."))}>Copy</button><button className={secondary} onClick={()=>setIssued(null)}>Dismiss credential</button></div></OsCard>}
+        <OsCard><OsSectionTitle>My connections</OsSectionTitle>{!available?<p className="text-sm text-muted-foreground">Connection records unavailable.</p>:!data?.connections.length?<p className="text-sm text-muted-foreground">No connections registered.</p>:data.connections.map(c=><div key={c.id} className="border-t border-[var(--os-border)] py-4 first:border-t-0"><div className="flex justify-between gap-2"><div><p className="break-all font-semibold">{c.label}</p><p className="text-xs text-muted-foreground">{PROVIDERS.find(p=>p.id===c.provider)?.name??c.provider} · {c.status}</p></div><KeyRound className="h-5 w-5 text-muted-foreground"/></div><p className="mt-2 text-xs text-muted-foreground">Credential expires: {fmt(c.expiresAt)}<br/>Delegation: {c.delegationExpiresAt&&c.delegationExpiresAt>Date.now()?`Until ${fmt(c.delegationExpiresAt)}`:"Not authorized"}</p><p className="mt-2 text-xs">{c.scopes.join(" · ")}</p>{c.status==="active"&&<div className="mt-3 flex flex-wrap gap-2"><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Authorize a read-only session for up to 15 minutes?"))void mutate({action:"authorize",connectionId:c.id,consent:true});}}>Authorize session</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Rotate this credential? The old credential and delegation will stop working."))void mutate({action:"rotate",connectionId:c.id,consent:true});}}>Rotate</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Revoke this connection and its credentials?"))void mutate({action:"revoke",connectionId:c.id,consent:true});}}>Revoke</button></div>}</div>)}</OsCard>
+        {issued&&<OsCard className="border-accent/40"><OsSectionTitle>One-time connection credential</OsSectionTitle><p className="mb-2 text-xs text-muted-foreground">Store securely in the approved agent client. This credential is not a database token and does not authorize a session by itself.</p><code className="block break-all rounded bg-background p-3 text-xs">{issued.token}</code><div className="mt-3 flex gap-2"><button className={secondary} disabled={!navigator.clipboard} onClick={()=>void navigator.clipboard.writeText(issued.token).then(()=>setNotice("Credential copied.")).catch(()=>setNotice("Unable to copy."))}>Copy</button><button className={secondary} onClick={()=>setIssued(null)}>Dismiss credential</button></div></OsCard>}
         <OsCard><OsSectionTitle>Setup guide</OsSectionTitle><div className="space-y-3">{["Create a scoped DPG connection","Authorize a short-lived employee session","Configure a compatible client using its secure connection settings","Test discovery and an approved read operation"].map((s,i)=><div key={s} className="flex items-center gap-2 text-sm"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-accent">{i+1}</span>{s}<ChevronRight className="ml-auto h-4 w-4 text-muted-foreground"/></div>)}</div><p className="mt-4 text-xs text-muted-foreground">Planned MCP path: /api/mcp. Do not attempt to connect until the pilot is activated.</p></OsCard>
       </div>
     </div>

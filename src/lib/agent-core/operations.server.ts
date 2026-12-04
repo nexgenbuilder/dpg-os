@@ -323,12 +323,14 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         "Sales pipeline by stage with counts and values, plus the opportunities that have gone quiet. Use for pipeline, forecast, proposal-follow-up and 'which proposals need attention' questions.",
       inputSchema: z.object({}).strict(),
       execute: async () => {
-        const { data } = await ctx.supabase
+        const data = await readCompleteRows((from, to) => ctx.supabase
           .from("opportunities")
           .select(
             "id, name, opportunity_code, stage, estimated_value, probability, expected_close_date, next_action, next_action_at, last_activity_at, proposal_sent_at, city",
+            { count: "exact" },
           )
-          .limit(500);
+          .order("id")
+          .range(from, to));
         const rows = asRows(data);
         const byStage = new Map<string, { count: number; value: number }>();
         for (const row of rows) {

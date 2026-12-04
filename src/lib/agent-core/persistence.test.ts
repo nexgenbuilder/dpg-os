@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createPilotRuntime } from "./pilot-runtime.server";
+import { createAgentDispatcher } from "./pilot-router.server";
+import { createStagingSessionVerifier } from "./staging-session.server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { randomUUID, randomBytes } from "node:crypto";
@@ -24,7 +27,7 @@ beforeEach(async () => {
     },
   });
   db = { ...adapt(pg), transaction: run => pg.transaction(tx => run(adapt(tx))) };
-});
+}, 30_000);
 afterEach(async () => { await pg?.close(); });
 async function provision() {
   const store = createPersistentConnectionStore(db);
@@ -110,4 +113,146 @@ describe("persistent delegated grants", () => {
     expect(await delegation.find(issued.connection.id,owner.userId)).toBeNull();
     expect(await purgeExpiredDelegations(db)).toBe(1);
   });
+});
+
+it("exercises the synthetic owner, Operator and MCP lifecycle through the dispatcher", async () => {
+  const origin = "https://fixture.invalid";
+  const sessionId = randomUUID();
+  const payload = {
+    sub: owner.userId,
+    session_id: sessionId,
+    aal: "aal2",
+    exp: Math.floor(Date.now() / 1000) + 600,
+  };
+  const human =
+    "header." + Buffer.from(JSON.stringify(payload)).toString("base64url") + ".signature";
+  await pg.exec(`reset role;
+    create schema auth;
+    create table auth.users(id uuid, deleted_at timestamptz, is_anonymous boolean, banned_until timestamptz);
+    create table auth.sessions(id uuid, user_id uuid, not_after timestamptz, created_at timestamptz);
+    create table public.user_roles(user_id uuid, role text);
+    alter table public.user_roles enable row level security;`);
+  await pg.query("insert into auth.users(id) values ($1)", [owner.userId]);
+  await pg.query("insert into auth.sessions values ($1,$2,null,now())", [sessionId, owner.userId]);
+  await pg.query("insert into public.user_roles values ($1,'owner_admin')", [owner.userId]);
+  await pg.exec(
+    readFileSync(
+      new URL("../../../docs/agent-os/staging-session-grants-draft.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  await pg.exec("set role dpg_agent_metadata");
+  vi.stubEnv("SUPABASE_URL", origin);
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture");
+  let failBusinessRead = false;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    if (
+      new URL(request.url).origin !== origin ||
+      request.headers.get("authorization") !== "Bearer " + human ||
+      request.method !== "GET"
+    )
+      throw new Error("Unexpected fixture request");
+    switch (new URL(request.url).pathname) {
+      case "/auth/v1/user":
+        return Response.json({ id: owner.userId, email: "owner@example.invalid" });
+      case "/rest/v1/profiles":
+        return Response.json({ full_name: "Fixture owner" });
+      case "/rest/v1/user_roles":
+        return Response.json([{ role: "owner_admin" }]);
+      case "/rest/v1/opportunities": {
+        if (failBusinessRead)
+          return Response.json({ message: "Fixture read failed" }, { status: 403 });
+        const query = new URL(request.url).searchParams;
+        const offset = Number(query.get("offset"));
+        const length = Math.min(501 - offset, Number(query.get("limit")));
+        const rows = Array.from({ length }, (_, i) => ({
+          id: String(offset + i),
+          stage: "OPEN",
+          estimated_value: 25,
+        }));
+        return Response.json(rows, {
+          headers: { "content-range": offset + "-" + (offset + length - 1) + "/501" },
+        });
+      }
+      default:
+        throw new Error("Unexpected fixture endpoint");
+    }
+  });
+  try {
+    const runtime = createPilotRuntime({
+      db,
+      encryptionKey: randomBytes(32).toString("hex"),
+      allowedOrigins: [origin],
+      reviewedTools: ["sales_pipeline"],
+      allowRequest: async (r) => new URL(r.url).origin === origin,
+      ...createStagingSessionVerifier(db),
+    });
+    const dispatch = createAgentDispatcher(async () => runtime);
+    const request = (path: string, token: string, body?: object) =>
+      dispatch(
+        new Request(origin + path, {
+          method: body ? "POST" : "GET",
+          headers: {
+            origin,
+            authorization: "Bearer " + token,
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2025-11-25",
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }),
+      );
+    const admin = (body?: object) => request("/api/agent/admin", human, body);
+    const create = await admin({
+      action: "create",
+      provider: "other",
+      label: "Synthetic client",
+      days: 1,
+      scopes: ["crm.read"],
+      consent: true,
+    });
+    expect(create.status).toBe(201);
+    expect(create.headers.get("cache-control")).toContain("no-store");
+    const { token, connectionId } = await create.json();
+    const manage = (action: string) => admin({ action, connectionId, consent: true });
+    const list = (credential: string) => request("/api/agent/v1/tools", credential);
+    expect((await list(token)).status).toBe(401);
+    expect((await manage("authorize")).status).toBe(200);
+    expect(await (await list(token)).json()).toMatchObject({ tools: [{ name: "sales_pipeline" }] });
+    const execute = (name: string) => request("/api/agent/v1/execute", token, { name, input: {} });
+    expect(await (await execute("sales_pipeline")).json()).toMatchObject({
+      status: "completed",
+      result: { open_value: 12525, open_opportunities: 501 },
+    });
+    expect((await execute("create_customer")).status).toBe(403);
+    const rpc = await request("/api/mcp", token, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "sales_pipeline", arguments: {} },
+    });
+    expect(await rpc.json()).toMatchObject({ id: 1, result: { isError: false } });
+    failBusinessRead = true;
+    expect(await (await execute("sales_pipeline")).json()).toMatchObject({
+      status: "failed",
+      error: { code: "READ_FAILED" },
+    });
+    const snapshot = await (await admin()).json();
+    expect(snapshot.activity).toHaveLength(6);
+    expect(JSON.stringify(snapshot)).not.toContain(human);
+    expect(JSON.stringify(snapshot)).not.toContain(token);
+    const rotated = await manage("rotate");
+    expect(rotated.status).toBe(200);
+    const next = (await rotated.json()).token;
+    expect((await list(token)).status).toBe(401);
+    expect((await list(next)).status).toBe(401);
+    expect((await manage("authorize")).status).toBe(200);
+    expect((await list(next)).status).toBe(200);
+    expect((await manage("revoke")).status).toBe(200);
+    expect((await list(next)).status).toBe(401);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

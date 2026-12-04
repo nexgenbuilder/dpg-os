@@ -35,6 +35,7 @@ import { Route as PortfolioIndexRouteImport } from './routes/portfolio.index'
 import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedOsIndexRouteImport } from './routes/_authenticated/os.index'
 import { Route as AuthenticatedOsAdminRouteImport } from './routes/_authenticated/os.admin'
+import { Route as AuthenticatedOsAgentsRouteImport } from './routes/_authenticated/os.agents'
 import { Route as AuthenticatedOsAppearanceRouteImport } from './routes/_authenticated/os.appearance'
 import { Route as AuthenticatedOsApprovalsRouteImport } from './routes/_authenticated/os.approvals'
 import { Route as AuthenticatedOsAskRouteImport } from './routes/_authenticated/os.ask'
@@ -208,6 +209,11 @@ const AuthenticatedOsIndexRoute = AuthenticatedOsIndexRouteImport.update({
 const AuthenticatedOsAdminRoute = AuthenticatedOsAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedOsRoute,
+} as any)
+const AuthenticatedOsAgentsRoute = AuthenticatedOsAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => AuthenticatedOsRoute,
 } as any)
 const AuthenticatedOsAppearanceRoute =
@@ -494,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
+  '/os/agents': typeof AuthenticatedOsAgentsRoute
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
@@ -563,6 +570,7 @@ export interface FileRoutesByTo {
   '/journal': typeof JournalIndexRoute
   '/portfolio': typeof PortfolioIndexRoute
   '/os/admin': typeof AuthenticatedOsAdminRoute
+  '/os/agents': typeof AuthenticatedOsAgentsRoute
   '/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/os/ask': typeof AuthenticatedOsAskRouteWithChildren
@@ -628,6 +636,7 @@ export interface FileRoutesById {
   '/journal/': typeof JournalIndexRoute
   '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/os/admin': typeof AuthenticatedOsAdminRoute
+  '/_authenticated/os/agents': typeof AuthenticatedOsAgentsRoute
   '/_authenticated/os/appearance': typeof AuthenticatedOsAppearanceRoute
   '/_authenticated/os/approvals': typeof AuthenticatedOsApprovalsRoute
   '/_authenticated/os/ask': typeof AuthenticatedOsAskRouteWithChildren
@@ -702,6 +711,7 @@ export interface FileRouteTypes {
     | '/journal/'
     | '/portfolio/'
     | '/os/admin'
+    | '/os/agents'
     | '/os/appearance'
     | '/os/approvals'
     | '/os/ask'
@@ -771,6 +781,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/portfolio'
     | '/os/admin'
+    | '/os/agents'
     | '/os/appearance'
     | '/os/approvals'
     | '/os/ask'
@@ -835,6 +846,7 @@ export interface FileRouteTypes {
     | '/journal/'
     | '/portfolio/'
     | '/_authenticated/os/admin'
+    | '/_authenticated/os/agents'
     | '/_authenticated/os/appearance'
     | '/_authenticated/os/approvals'
     | '/_authenticated/os/ask'
@@ -1088,6 +1100,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/os/admin'
       preLoaderRoute: typeof AuthenticatedOsAdminRouteImport
+      parentRoute: typeof AuthenticatedOsRoute
+    }
+    '/_authenticated/os/agents': {
+      id: '/_authenticated/os/agents'
+      path: '/agents'
+      fullPath: '/os/agents'
+      preLoaderRoute: typeof AuthenticatedOsAgentsRouteImport
       parentRoute: typeof AuthenticatedOsRoute
     }
     '/_authenticated/os/appearance': {
@@ -1563,6 +1582,7 @@ const AuthenticatedOsPropertiesRouteWithChildren =
 
 interface AuthenticatedOsRouteChildren {
   AuthenticatedOsAdminRoute: typeof AuthenticatedOsAdminRoute
+  AuthenticatedOsAgentsRoute: typeof AuthenticatedOsAgentsRoute
   AuthenticatedOsAppearanceRoute: typeof AuthenticatedOsAppearanceRoute
   AuthenticatedOsApprovalsRoute: typeof AuthenticatedOsApprovalsRoute
   AuthenticatedOsAskRoute: typeof AuthenticatedOsAskRouteWithChildren
@@ -1592,6 +1612,7 @@ interface AuthenticatedOsRouteChildren {
 
 const AuthenticatedOsRouteChildren: AuthenticatedOsRouteChildren = {
   AuthenticatedOsAdminRoute: AuthenticatedOsAdminRoute,
+  AuthenticatedOsAgentsRoute: AuthenticatedOsAgentsRoute,
   AuthenticatedOsAppearanceRoute: AuthenticatedOsAppearanceRoute,
   AuthenticatedOsApprovalsRoute: AuthenticatedOsApprovalsRoute,
   AuthenticatedOsAskRoute: AuthenticatedOsAskRouteWithChildren,
