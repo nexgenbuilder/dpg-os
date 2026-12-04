@@ -35,9 +35,9 @@ grant usage on schema auth,storage to authenticated,anon; grant select,insert on
   mkdirSync(dir+"/meta",{recursive:true});
   for(const e of entries)copyFileSync(root+"/"+e.tag+".sql",dir+"/"+e.tag+".sql");
   const baseline = JSON.parse(readFileSync("scripts/agent-os/native/live-journal.json"));
-  // Restore the exact hosted source bytes only in the disposable baseline.
+  // Original Lovable history is now merged; the tracked 0032 file has its original final newline.
   const mediaPath = dir + "/" + entries[32].tag + ".sql";
-  writeFileSync(mediaPath, Buffer.concat([readFileSync(mediaPath), Buffer.from("\n")]));
+  assert.equal(createHash("sha256").update(readFileSync(mediaPath)).digest("hex"), baseline[32].hash);
   const runThrough=async count=>{
     writeFileSync(dir+"/meta/_journal.json",JSON.stringify({...j,entries:entries.slice(0,count)}));
     await migrate(drizzle(sql),{migrationsFolder:dir});
