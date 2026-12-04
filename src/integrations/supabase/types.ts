@@ -4360,6 +4360,12 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_task_requests: {
+        Row: { id: string; employee_id: string; connection_id: string; connection_revision: number; title: string; description: string; priority: Database["public"]["Enums"]["priority_level"]; due_at: string; status: string; created_at: string; expires_at: string; decided_at: string | null }
+        Insert: { id: string; employee_id: string; connection_id: string; connection_revision: number; title: string; description: string; priority: Database["public"]["Enums"]["priority_level"]; due_at: string; status?: string; created_at?: string; expires_at?: string; decided_at?: string | null }
+        Update: { status?: string }
+        Relationships: []
+      }
       tasks: {
         Row: {
           assigned_to: string | null
