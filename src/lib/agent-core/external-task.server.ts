@@ -3,7 +3,7 @@ import type {BusinessOperationContext} from "./context.server";
 import {type ReadResult,type AuditSink} from "./executor.server";
 import {OPERATOR_VERSION} from "./registry";
 import {hasEmployeeOperation} from "./employee-packs";
-import {TASK_ACTION_TOOLS,TASK_PROPOSAL_SCOPE,TASK_PROPOSAL_TOOL,TASK_STATUS_TOOL,taskProposalSchema,taskStatusSchema} from "./external-task-contract";
+import {TASK_ACTION_TOOLS,TASK_PROPOSAL_SCOPE,TASK_PROPOSAL_TOOL,taskProposalSchema,taskStatusSchema} from "./external-task-contract";
 import type {Database} from "@/integrations/supabase/types";
 type Row=Database["public"]["Tables"]["agent_task_requests"]["Row"];
 type Grant={employeeId:string;connectionId:string;revision:number;scopes:readonly string[]};
