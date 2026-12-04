@@ -71,10 +71,12 @@ function AuthPage() {
           <h1 className="display text-xl text-foreground">Sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">{oauth_request?"Sign in to review an external assistant authorization request.":"Team access only."}</p>
 
-          <label className="mt-6 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <label htmlFor="sign-in-email" className="mt-6 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Email
           </label>
           <input
+            id="sign-in-email"
+            autoComplete="username"
             type="email"
             autoCapitalize="none"
             autoCorrect="off"
@@ -84,10 +86,12 @@ function AuthPage() {
             className="mt-2 h-10 w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent"
           />
 
-          <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <label htmlFor="sign-in-password" className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Password
           </label>
           <input
+            id="sign-in-password"
+            autoComplete="current-password"
             type="password"
             autoCapitalize="none"
             autoCorrect="off"
