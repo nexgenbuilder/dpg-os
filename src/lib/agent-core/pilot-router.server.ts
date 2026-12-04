@@ -43,7 +43,8 @@ export function createAgentDispatcher(
 }
 // No dynamic import, SQL connection or secrets are read when disabled.
 export const dispatchAgentRoute = createAgentDispatcher(async () => {
-  if (process.env["DPG_AGENT_PILOT_MODE"] !== "owner-pilot") return null;
+  const mode=process.env["DPG_AGENT_PILOT_MODE"];
+  if(mode!=="owner-pilot"&&(mode!=="employee-pilot"||process.env["DPG_AGENT_EMPLOYEE_ENROLLMENT"]!=="authorization-verified"))return null;
   const { getPlatformPilotRuntime } = await import("./platform-runtime.server");
   return getPlatformPilotRuntime();
 }, externalReadsVerified);

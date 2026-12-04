@@ -1,3 +1,4 @@
+import { recognizedRoles } from "./employee-packs";
 import { randomUUID } from "node:crypto";
 import { createAgentCredential, matchCredentialDigest, parseAgentCredential } from "./credentials.server";
 import { OPERATION_METADATA } from "./metadata";
@@ -35,8 +36,8 @@ export type EmployeeLookup = (employeeId: string) => Promise<VerifiedEmployee | 
 const readScopes = new Set<string>(Object.values(OPERATION_METADATA)
   .filter(op => op.risk !== "approval").flatMap(op => [...op.scopes]));
 const providers = new Set(["muse", "dots", "claude", "other"]);
-function isPilotOwner(employee: VerifiedEmployee | null): employee is VerifiedEmployee {
-  return !!employee?.active && !!employee.userId && employee.roles.includes("owner_admin");
+export function isEligibleEmployee(employee: VerifiedEmployee | null, teamMode=false): employee is VerifiedEmployee {
+  return !!employee?.active && !!employee.userId && (teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"));
 }
 function expiry(now: number, expiresAt: number) {
   if (!Number.isSafeInteger(now) || !Number.isSafeInteger(expiresAt) ||
@@ -51,8 +52,8 @@ function scopesForPilot(scopes: readonly string[]): string[] {
 /** Only call from a verified human session, never from an agent request. */
 export async function provisionPilotConnection(store: ConnectionStore, actor: VerifiedEmployee, input: {
   provider: AgentConnection["provider"]; label: string; scopes: readonly string[]; expiresAt: number;
-}, now = Date.now()) {
-  if (!isPilotOwner(actor)) throw new Error("Pilot connection setup requires an active owner account.");
+}, now = Date.now(), teamMode=false) {
+  if (!isEligibleEmployee(actor,teamMode)) throw new Error("Connection setup requires an eligible active employee account.");
   if (!providers.has(input.provider) || !input.label.trim() || input.label.trim().length > 100) throw new Error("Invalid connection label or provider.");
   expiry(now, input.expiresAt);
   const scopes = scopesForPilot(input.scopes);
@@ -70,7 +71,7 @@ export async function provisionPilotConnection(store: ConnectionStore, actor: Ve
 }
 
 /** Resolve current identity and scopes from trusted storage, not request claims. */
-export async function authenticatePilotConnection(store: ConnectionStore, lookup: EmployeeLookup, token: unknown, now = Date.now()) {
+export async function authenticatePilotConnection(store: ConnectionStore, lookup: EmployeeLookup, token: unknown, now = Date.now(), teamMode=false) {
   const parsed = parseAgentCredential(token);
   if (!parsed || !Number.isSafeInteger(now)) return null;
   const record = await store.findByCredentialId(parsed.credentialId);
@@ -82,20 +83,20 @@ export async function authenticatePilotConnection(store: ConnectionStore, lookup
       now >= connection.expiresAt || now >= credential.expiresAt ||
       !matchCredentialDigest(parsed.digest, credential.digest)) return null;
   const employee = await lookup(connection.employeeId);
-  if (!isPilotOwner(employee) || employee.userId !== connection.employeeId) return null;
+  if (!isEligibleEmployee(employee,teamMode) || employee.userId !== connection.employeeId) return null;
   if (!connection.scopes.length || connection.scopes.some(scope => !readScopes.has(scope))) return null;
   return { connectionId: connection.id, employeeId: connection.employeeId, scopes: [...connection.scopes], provider: connection.provider, revision: connection.revision };
 }
 
-export async function revokePilotConnection(store: ConnectionStore, actor: VerifiedEmployee, id: string, now = Date.now()) {
-  if (!isPilotOwner(actor)) return false;
+export async function revokePilotConnection(store: ConnectionStore, actor: VerifiedEmployee, id: string, now = Date.now(), teamMode=false) {
+  if (!isEligibleEmployee(actor,teamMode)) return false;
   const connection = await store.findByConnectionId(id);
   if (!connection || connection.employeeId !== actor.userId || connection.status === "revoked") return false;
   return store.revoke(id, actor.userId, connection.revision, now);
 }
 
-export async function rotatePilotCredential(store: ConnectionStore, actor: VerifiedEmployee, id: string, expiresAt: number, now = Date.now()) {
-  if (!isPilotOwner(actor)) throw new Error("Owner authorization required.");
+export async function rotatePilotCredential(store: ConnectionStore, actor: VerifiedEmployee, id: string, expiresAt: number, now = Date.now(), teamMode=false) {
+  if (!isEligibleEmployee(actor,teamMode)) throw new Error("Employee authorization required.");
   expiry(now, expiresAt);
   const connection = await store.findByConnectionId(id);
   if (!connection || connection.employeeId !== actor.userId || connection.status !== "active" ||

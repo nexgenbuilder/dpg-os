@@ -1,3 +1,4 @@
+import {hasEmployeeOperation,recognizedRoles} from "./employee-packs";
 import { z } from "zod";
 import { readAssistantContext } from "../assistant/context.server";
 import { authorizeShortDelegation, type DelegationDependencies } from "./delegation.server";
@@ -23,6 +24,7 @@ export type AgentCenterDependencies = {
   employeeLookup: EmployeeLookup;
   allowedOrigins: readonly string[];
   reviewedTools: readonly string[];
+  teamMode?: boolean;
   allowRequest(request:Request):Promise<boolean>;
   /** Must independently verify recent human authorization, not an agent token. */
   verifyHumanMutation(request:Request, employeeId:string, sessionId:string):Promise<boolean>;
@@ -44,13 +46,13 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       // JWT metadata is not trusted until Supabase authenticates the token.
       let ctx;
       try { ctx=await readAssistantContext(request); } catch { return error(401,"UNAUTHORIZED"); }
-      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!ctx.isAdmin||
-          !(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,"OWNER_REQUIRED");
+      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.isAdmin)||
+          !(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       const employee=await deps.employeeLookup(ctx.userId);
-      if(!employee?.active||employee.userId!==ctx.userId||!employee.roles.includes("owner_admin")) return error(403,"OWNER_REQUIRED");
+      if(!employee?.active||employee.userId!==ctx.userId||!(deps.teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       if(request.method==="GET"){
         const snapshot=await deps.reader(ctx.userId);
-        const tools=Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name))
+        const tools=Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(ctx.roles,name)&&hasEmployeeOperation(employee.roles,name))
           .map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk}));
         return jsonResponse(200,{...snapshot,tools,externalReadsEnabled:externalReadsVerified()} satisfies AgentCenterSnapshot);
       }
@@ -65,8 +67,10 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         const scopes=new Set(PILOT_SCOPE_OPTIONS.map(s=>s.id as string));
         if(input.scopes.some(s=>!scopes.has(s)))return error(400,"INVALID_SCOPE");
         // A connection with no reviewed, granted tool is not useful.
-        if(!Object.entries(OPERATION_METADATA).some(([n,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(n)&&m.scopes.every(s=>input.scopes.includes(s))))return error(409,"NO_REVIEWED_TOOLS");
-        const issued=await provisionPilotConnection(store,employee,{provider:input.provider,label:input.label,scopes:input.scopes,expiresAt:now+input.days*86400000},now);
+        if(!Object.entries(OPERATION_METADATA).some(([n,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(n)&&hasEmployeeOperation(ctx.roles,n)&&hasEmployeeOperation(employee.roles,n)&&m.scopes.every(s=>input.scopes.includes(s))))return error(409,"NO_REVIEWED_TOOLS");
+        const permittedScopes=new Set(Object.entries(OPERATION_METADATA).filter(([n,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(n)&&hasEmployeeOperation(ctx.roles,n)&&hasEmployeeOperation(employee.roles,n)).flatMap(([,m])=>[...m.scopes] as string[]));
+        if(input.scopes.some(scope=>!permittedScopes.has(scope)))return error(400,"INVALID_SCOPE");
+        const issued=await provisionPilotConnection(store,employee,{provider:input.provider,label:input.label,scopes:input.scopes,expiresAt:now+input.days*86400000},now,deps.teamMode===true);
         return jsonResponse(201,{connectionId:issued.connection.id,token:issued.token});
       }
       const connection=await store.findByConnectionId(input.connectionId);
@@ -76,10 +80,10 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       }
       if(input.action==="rotate"){
         if(connection.expiresAt<=now)return error(409,"CONNECTION_EXPIRED");
-        const issued=await rotatePilotCredential(store,employee,connection.id,Math.min(connection.expiresAt,now+30*86400000),now);
+        const issued=await rotatePilotCredential(store,employee,connection.id,Math.min(connection.expiresAt,now+30*86400000),now,deps.teamMode===true);
         return jsonResponse(200,issued);
       }
-      return await revokePilotConnection(store,employee,connection.id,now)?jsonResponse(200,{ok:true}):error(409,"REVOCATION_FAILED");
+      return await revokePilotConnection(store,employee,connection.id,now,deps.teamMode===true)?jsonResponse(200,{ok:true}):error(409,"REVOCATION_FAILED");
     } catch {return error(503,"AGENT_CENTER_UNAVAILABLE");}
   };
 }
