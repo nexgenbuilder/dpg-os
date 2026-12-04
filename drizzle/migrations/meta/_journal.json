@@ -302,6 +302,13 @@
       "when": 1796342400042,
       "tag": "0042_workforce_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796342400043,
+      "tag": "0043_workforce_period_close",
+      "breakpoints": true
     }
   ]
 }

@@ -1909,6 +1909,18 @@ export type Database = {
         Update: { full_name?:string; hourly_rate_cents?:number; burden_bps?:number; is_active?:boolean }
         Relationships: []
       }
+      workforce_period_closes: {
+        Row:{id:string;period_start:string;period_end:string;reviewed_days:Json;review_note:string;closed_by:string;closed_at:string}
+        Insert:{period_start:string;period_end:string;reviewed_days:Json;review_note:string}
+        Update:never
+        Relationships:[]
+      }
+      workforce_period_expense_links: {
+        Row:{id:string;period_id:string;expense_id:string;reviewed_expense:Json;note:string;linked_by:string;linked_at:string}
+        Insert:{period_id:string;expense_id:string;reviewed_expense:Json;note:string}
+        Update:never
+        Relationships:[]
+      }
       workforce_day_revisions: {
         Row: {id:string;day_id:string;revision:number;expected_original_actual_minutes:number|null;allocations:Json;reason:string;created_by:string;created_at:string}
         Insert: {day_id:string;revision:number;expected_original_actual_minutes:number|null;allocations:Json;reason:string}
@@ -4686,6 +4698,7 @@ export type Database = {
       workforce_current_allocations: { Row:{id:string;day_id:string;employee_id:string;work_date:string;project_id:string|null;scheduled_minutes:number;actual_minutes:number|null;hourly_rate_cents:number;burden_bps:number}; Relationships: [] }
     }
     Functions: {
+      read_workforce_period_snapshot:{Args:{_start:string;_end:string};Returns:Json}
       schedule_workforce_week: { Args:{_employees:string[];_dates:string[];_project_id:string|null;_minutes:number}; Returns:number }
       schedule_workforce_day: { Args:{_employees:string[];_date:string;_project_id:string|null;_minutes:number}; Returns:number }
       confirm_workforce_days: { Args:{_ids:string[];_minutes:number|null}; Returns:number }

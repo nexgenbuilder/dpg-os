@@ -1,8 +1,9 @@
+import {WorkforcePeriodClose} from "./workforce-period-close";
+import type {CurrentDay} from "@/lib/workforce-allocations";
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {supabase} from "@/integrations/supabase/client";
 import type {Tables} from "@/integrations/supabase/types";
-import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import {currentDaySummary} from "@/lib/workforce-allocations";
 import {weekDates,shiftWorkDate} from "@/lib/workforce-week";
 import {buildPayPeriodReport,validatePayPeriod,payPeriodCsv} from "@/lib/workforce-pay-period";
@@ -19,8 +20,10 @@ export function WorkforcePayPeriod({userId,today,roster,projects,onDay}:Props){
  const [range,setRange]=useState(()=>({start:weekDates(today)[0]!,end:weekDates(today)[6]!}));
  const [start,setStart]=useState(range.start),[end,setEnd]=useState(range.end),[error,setError]=useState("");
  const report=useQuery({queryKey:["workforce-pay-period",userId,range.start,range.end,today],queryFn:async()=>{
-  const rows=await readCompleteRows((from,to)=>supabase.from("workforce_current_days").select("*",{count:"exact"}).gte("work_date",range.start).lte("work_date",range.end).order("work_date").order("id").range(from,to));
-  return {report:buildPayPeriodReport(rows.map(currentDaySummary),range.start,range.end,today),rowCount:rows.length,readAt:new Date().toISOString()};
+  const r=await supabase.rpc("read_workforce_period_snapshot",{_start:range.start,_end:range.end});
+  if(r.error||!Array.isArray(r.data))throw Error("Complete period snapshot unavailable.");
+  const rows=r.data as unknown as CurrentDay[];
+  return {report:buildPayPeriodReport(rows.map(currentDaySummary),range.start,range.end,today),snapshot:r.data,rowCount:rows.length,readAt:new Date().toISOString()};
  }});
  const name=(id:string)=>roster.find(e=>e.id===id)?.full_name??id;
  const projectName=(id:string|null)=>id?projects.find(p=>p.id===id)?.name??id:"Company / overhead";
@@ -42,8 +45,9 @@ export function WorkforcePayPeriod({userId,today,roster,projects,onDay}:Props){
  <OsSectionTitle>Employee earnings review</OsSectionTitle><OsTable head={["Employee","Scheduled hours","Confirmed hours","Pending days","Future days","Estimated wages","Loaded cost"]}>{data.employees.map(e=><tr key={e.employeeId}><td>{name(e.employeeId)}</td><td>{hours(e.plannedMinutes)}</td><td>{hours(e.actualMinutes)}</td><td>{e.pendingDays}</td><td>{e.futureDays}</td><td>{money(e.wageCents)}</td><td>{money(e.loadedCents)}</td></tr>)}</OsTable>
  <OsSectionTitle>Labor allocation by project</OsSectionTitle><OsTable head={["Project","Planned hours","Confirmed hours","Unconfirmed hours","Planned loaded cost","Confirmed loaded cost"]}>{data.projects.map(p=><tr key={p.projectId??"company"}><td>{projectName(p.projectId)}</td><td>{hours(p.plannedMinutes)}</td><td>{hours(p.actualMinutes)}</td><td>{hours(p.pendingMinutes)}</td><td>{money(p.plannedCents)}</td><td>{money(p.loadedCents)}</td></tr>)}</OsTable>
  <OsSectionTitle>Time confirmation queue</OsSectionTitle><OsTable head={["Employee","Work date","Status","Review"]}>{data.exceptions.filter(e=>e.status==="pending").map(e=><tr key={e.dayId}><td>{name(e.employeeId)}</td><td>{e.date}</td><td>Unconfirmed</td><td><OsButton variant="ghost" onClick={()=>onDay(e.date)}>Open daily hours</OsButton></td></tr>)}</OsTable>{!data.pendingDays&&<p className="text-sm text-muted-foreground">No recorded workdays through today awaiting confirmation in this period.</p>}
+ {report.data&&<WorkforcePeriodClose key={range.start+":"+range.end+":"+report.data.readAt} userId={userId} start={range.start} end={range.end} today={today} snapshot={report.data.snapshot} canClose={exportable&&data.reviewReady&&report.data.rowCount>0} estimateCents={data.totals.wageCents} refresh={()=>void report.refetch()}/>}
  <div className="flex flex-wrap gap-2"><OsButton variant="ghost" disabled={!exportable} onClick={exportEmployees}>Export employee estimates CSV</OsButton><OsButton variant="ghost" disabled={!exportable} onClick={exportProjects}>Export project labor CSV</OsButton></div>
- <p className="text-xs text-muted-foreground">Export includes sensitive compensation data. Keep it private. Estimates use saved assignment rates and current revisions; no overtime, deductions, taxes, missing unrecorded work, payment reconciliation or locked payroll runs. Refresh before using an export. No expense or payroll records are posted.</p>
+ <p className="text-xs text-muted-foreground">Export includes sensitive compensation data. Keep it private. Estimates use saved assignment rates and current revisions; no overtime, deductions, taxes, missing unrecorded work, statutory payment reconciliation or finalized payroll runs. Refresh before using an export. No expense or payroll records are posted.</p>
  </>}
  </OsCard>;
 }
