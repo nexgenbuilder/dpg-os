@@ -56,3 +56,50 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.guard_agent_task_request() FROM PUBLIC,anon;
 CREATE TRIGGER guard_agent_task_request BEFORE INSERT OR UPDATE ON public.agent_task_requests FOR EACH ROW EXECUTE FUNCTION public.guard_agent_task_request();
+
+--> statement-breakpoint
+-- Keep private metadata private. This trigger can only validate and lock an
+-- existing connection; the invoker trigger above still performs all business
+-- writes under employee RLS. A connection row lock serializes the check with
+-- the runtime's rotation/revocation transactions.
+CREATE FUNCTION dpg_agent_private.lock_agent_task_connection()
+ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  request_employee uuid;
+  request_connection uuid;
+  request_revision integer;
+  locked_id uuid;
+  connection_expiry timestamptz;
+BEGIN
+ IF TG_OP='INSERT' THEN
+  request_employee:=NEW.employee_id;
+  request_connection:=NEW.connection_id;
+  request_revision:=NEW.connection_revision;
+ ELSE
+  request_employee:=OLD.employee_id;
+  request_connection:=OLD.connection_id;
+  request_revision:=OLD.connection_revision;
+ END IF;
+ IF auth.uid() IS NULL OR request_employee IS DISTINCT FROM auth.uid() THEN
+  RAISE EXCEPTION 'Task request connection unavailable';
+ END IF;
+ SELECT c.id,c.expires_at INTO locked_id,connection_expiry
+ FROM dpg_agent_private.connections c
+ WHERE c.id=request_connection AND c.employee_id=request_employee
+ AND c.revision=request_revision AND c.status='active'
+ AND 'work.propose'=ANY(c.scopes)
+ FOR SHARE OF c;
+ IF NOT FOUND OR connection_expiry<=clock_timestamp() OR NOT EXISTS(
+  SELECT 1 FROM dpg_agent_private.credentials k
+  WHERE k.connection_id=locked_id AND k.revoked_at IS NULL
+  AND k.expires_at>clock_timestamp()
+ ) THEN
+  RAISE EXCEPTION 'Task request connection unavailable';
+ END IF;
+ RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION dpg_agent_private.lock_agent_task_connection() FROM PUBLIC,anon,authenticated,dpg_agent_metadata;
+-- Alphabetical order places the metadata guard before the invoker write guard.
+CREATE TRIGGER a_agent_task_connection_guard BEFORE INSERT OR UPDATE ON public.agent_task_requests
+ FOR EACH ROW EXECUTE FUNCTION dpg_agent_private.lock_agent_task_connection();
