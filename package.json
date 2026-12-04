@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:standalone": "node --experimental-strip-types --test scripts/agent-os/*.test.mts src/lib/*.test.mts src/lib/agent-core/*.test.mts src/lib/receipts/*.test.mts",
+    "acceptance": "node scripts/agent-os/acceptance.mjs",
     "typecheck": "tsc --noEmit"
   },
   "overrides": {

@@ -6,7 +6,7 @@ import {queueReceiptOriginalFn} from "@/lib/receipts/receipt-post.functions";
 import {fingerprintReceipt} from "@/lib/receipts/receipt-draft-source";
 import {runReceiptBatch,validateBatchSelection,type BatchStatus,type BatchResult} from "@/lib/receipts/receipt-batch";
 import {OsButton,OsInput} from "./os-form";
-type Item={id:string;file:File;status:"pending"|"uploading"|"failed"|BatchStatus;message?:string;draftId?:string};
+type Item={id:string;file:File;status:"pending"|"uploading"|"failed"|BatchStatus;message?:string|undefined;draftId?:string|undefined};
 const statusText:Record<Item["status"],string>={pending:"Ready to upload",uploading:"Saving original",failed:"Retry needed",queued:"Saved for review",needs_original:"Draft saved · original needs retry",existing_draft:"Existing draft found",already_posted:"Already posted"};
 async function encode(file:File):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("Unable to read document."));reader.onload=()=>{const data=String(reader.result).split(",")[1];if(data)resolve(data);else reject(Error("Empty document."));};reader.readAsDataURL(file);});}
 export function ReceiptBatchUpload({userId,pdfEnabled,disabled,onBusy,onResume}:{userId:string;pdfEnabled:boolean;disabled:boolean;onBusy:(value:boolean)=>void;onResume:(id:string)=>void}){
