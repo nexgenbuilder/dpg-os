@@ -1,5 +1,5 @@
 /**
- * Explicit internal Ask DPG capability policy. This narrows existing RLS; it
+ * Provider-independent employee capability policy. This narrows existing RLS; it
  * does not grant database permissions, external credentials or record access.
  * Planned operation names are reserved for pending sprint integration and are
  * unavailable unless the operation AND its metadata exist in the registry.
@@ -35,5 +35,5 @@ export function hasEmployeeOperation(roles:readonly string[]|undefined,name:stri
 }
 export function employeeCapabilityNote(roles:readonly string[]){
  const packs=recognizedRoles(roles);
- return "INTERNAL CAPABILITY POLICY: "+(packs.length?packs.map(p=>EMPLOYEE_PACKS[p].title).join("; "):"No approved employee capability pack.")+" Available registered operations: "+(allowedEmployeeOperations(roles).join(", ")||"none")+". Use only provided tools. If an operation is unavailable, state that limitation; never fabricate results or use another person's role. All writes still require the existing approval path. Personal work is assigned to the current employee only.";
+ return "EMPLOYEE CAPABILITY POLICY: "+(packs.length?packs.map(p=>EMPLOYEE_PACKS[p].title).join("; "):"No approved employee capability pack.")+" Available registered operations: "+(allowedEmployeeOperations(roles).join(", ")||"none")+". Use only provided tools. If an operation is unavailable, state that limitation; never fabricate results or use another person's role. All writes still require the existing approval path. Personal work is assigned to the current employee only.";
 }
