@@ -1,3 +1,4 @@
+import {createDurableRuntime} from "./durable-runtime.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {createConnectionContactRecorder} from "./connection-contact.server";
 import { createPersistentAuditSink, createPersistentConnectionStore, createPersistentDelegationStore, createPersistentRequestBudget, type MetadataDatabase } from "./persistence.server";
@@ -19,6 +20,7 @@ export function createPilotRuntime(input: {
   teamMode?: boolean;
   taskActionsEnabled?: boolean;
   companyAdminOwnerId?:string;
+  durableOwnerId?:string;
   allowedOrigins: readonly string[];
   allowRequest: (request: Request) => Promise<boolean>;
   verifyHumanMutation: (request: Request, employeeId: string, sessionId: string) => Promise<boolean>;
@@ -29,10 +31,11 @@ export function createPilotRuntime(input: {
   const sessions: AgentSessionDependencies = { store: connections, employeeLookup: input.employeeLookup,
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
     recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
-  return { connections, delegation, sessions,
+  const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
+  return { connections, delegation, sessions,durable:durable?.operator,
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
+      durableRuntime:durable,reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

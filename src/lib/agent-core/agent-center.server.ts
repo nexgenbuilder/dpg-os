@@ -1,3 +1,4 @@
+import type {createDurableRuntime} from "./durable-runtime.server";
 import type {createDurableConsentStore} from "./durable-consent-store.server";
 import type {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {TASK_ACTION_TOOLS} from "./external-task-contract";
@@ -17,6 +18,7 @@ const uuid = z.string().uuid();
 const consent = z.literal(true);
 const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("create"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.array(z.string()).min(1).max(9),days:z.number().int().min(1).max(30),consent}).strict(),
+  z.object({action:z.literal("issue_durable_credentials"),connectionId:uuid,securityRevision:z.number().int().positive().max(2147483647),scopes:z.tuple([z.literal("work.read")]),consent}).strict(),
   z.object({action:z.literal("record_durable_consent"),connectionId:uuid,securityRevision:z.number().int().positive().max(2147483647),scopes:z.array(z.string()).min(1).max(9),consent}).strict(),
   z.object({action:z.literal("authorize"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("rotate"),connectionId:uuid,consent}).strict(),
@@ -36,6 +38,7 @@ export type AgentCenterDependencies = {
   companyAdmin?:ReturnType<typeof createCompanyAgentAdmin>;
   /** Deliberately not injected by production runtime until the issuer is accepted. */
   durableConsent?:ReturnType<typeof createDurableConsentStore>;
+  durableRuntime?:ReturnType<typeof createDurableRuntime>;
   allowRequest(request:Request):Promise<boolean>;
   /** Must independently verify recent human authorization, not an agent token. */
   verifyHumanMutation(request:Request, employeeId:string, sessionId:string):Promise<boolean>;
@@ -104,6 +107,17 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       }
       const connection=await store.findByConnectionId(input.connectionId);
       if(!connection||connection.employeeId!==employee.userId) return error(404,"CONNECTION_NOT_FOUND");
+      if(input.action==="issue_durable_credentials"){
+        const durable=deps.durableRuntime;
+        if(!durable||!durable.reviewed.includes("my_work_summary"))return error(403,"DURABLE_AUTHORIZATION_DISABLED");
+        if(!availableTools.some(t=>t.name==="my_work_summary"))return error(403,"EMPLOYEE_PERMISSIONS_REQUIRED");
+        if(connection.revision!==input.securityRevision||connection.scopes.length!==1||connection.scopes[0]!=="work.read")return error(409,"CONNECTION_CHANGED");
+        const recorded=await durable.consent.grant({employeeId:ctx.userId,connectionId:connection.id,securityRevision:input.securityRevision,approvedScopes:input.scopes,allowedScopes:["work.read"]});
+        if(!recorded)return error(409,"CONSENT_NOT_RECORDED");
+        const issued=await durable.keys.provision(ctx.userId,connection.id,input.securityRevision);
+        if(!issued)return error(409,"RENEWABLE_CREDENTIALS_UNAVAILABLE");
+        return jsonResponse(201,{connectionId:connection.id,tokenType:"Bearer",accessToken:issued.accessToken,refreshToken:issued.refreshToken,expiresAt:issued.expiresAt,generation:issued.generation});
+      }
       if(input.action==="record_durable_consent"){
         if(!deps.durableConsent)return error(403,"DURABLE_AUTHORIZATION_DISABLED");
         const allowedScopes=[...new Set(availableTools.flatMap(t=>[...t.scopes] as string[]))];

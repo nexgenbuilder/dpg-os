@@ -1,4 +1,4 @@
-import {externalTaskRequestsVerified} from "./pilot-gates.server";
+import {externalTaskRequestsVerified,durableAuthorizationVerified} from "./pilot-gates.server";
 import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier } from "./platform-session.server";
@@ -90,6 +90,7 @@ export async function getPlatformPilotRuntime() {
       reviewedTools: reviewed,
       teamMode,
       taskActionsEnabled:externalTaskRequestsVerified(),
+      durableOwnerId:teamMode&&durableAuthorizationVerified()?ownerId:undefined,
       companyAdminOwnerId:teamMode&&process.env.DPG_AGENT_COMPANY_ADMIN==="authorization-verified"?ownerId:undefined,
       allowedOrigins: [origin],
       allowRequest,

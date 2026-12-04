@@ -3,3 +3,6 @@ export function externalReadsVerified() {
 }
 
 export function externalTaskRequestsVerified(){return externalReadsVerified()&&process.env["DPG_AGENT_EXTERNAL_TASK_REQUESTS"]==="authorization-verified";}
+
+/** Independent acceptance gate; never enabled by a normal pilot setting. */
+export function durableAuthorizationVerified(){return externalReadsVerified()&&process.env["DPG_AGENT_DURABLE_AUTHORIZATION"]==="authorization-verified";}

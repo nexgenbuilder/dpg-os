@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlatformSettings } from "./platform-runtime.server";
-import { externalReadsVerified } from "./pilot-gates.server";
+import { externalReadsVerified,durableAuthorizationVerified } from "./pilot-gates.server";
 import { createAgentDispatcher, dispatchAgentRoute } from "./pilot-router.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { buildBusinessOperations } from "./operations.server";
@@ -19,6 +19,7 @@ beforeEach(() => {
     DPG_AGENT_METADATA_DATABASE_URL: `postgresql://dpg_agent_runtime:fixture@db.${ref}.supabase.co/postgres`,
     DPG_AGENT_REVIEWED_TOOLS: "sales_pipeline",
     DPG_AGENT_EXTERNAL_READS: "",
+    DPG_AGENT_DURABLE_AUTHORIZATION:"",
     DPG_AGENT_PILOT_MODE: "",
     DPG_AGENT_OWNER_CATALOG: "",
     DPG_AGENT_EMPLOYEE_ENROLLMENT: "",
@@ -110,4 +111,22 @@ describe("Lovable pilot configuration", () => {
     for (const tool of EXECUTIVE_TOOLS) expect(names).toContain(tool.name);
     expect(EXECUTIVE_SCOPES.every((scope) => scope.endsWith(".read"))).toBe(true);
   });
+});
+
+it("durable routes remain independently gated and do not fall back to the legacy operator",async()=>{
+ const pilot=vi.fn(async()=>new Response("pilot"));
+ const durable=vi.fn(async()=>new Response("durable"));
+ const route="/api/agent/v2/tools";
+ const request=new Request("https://example.invalid"+route);
+ const disabled=createAgentDispatcher(async()=>({center:pilot,operator:pilot,mcp:pilot}),externalReadsVerified);
+ expect((await disabled(request)).status).toBe(503);
+ vi.stubEnv("DPG_AGENT_EXTERNAL_READS","authorization-verified");
+ expect(durableAuthorizationVerified()).toBe(false);
+ expect((await disabled(request)).status).toBe(503);
+ expect(pilot).not.toHaveBeenCalled();
+ vi.stubEnv("DPG_AGENT_DURABLE_AUTHORIZATION","authorization-verified");
+ expect(durableAuthorizationVerified()).toBe(true);
+ const enabled=createAgentDispatcher(async()=>({center:pilot,operator:pilot,mcp:pilot,durable}),externalReadsVerified);
+ expect(await (await enabled(request)).text()).toBe("durable");
+ expect(durable).toHaveBeenCalledTimes(1);
 });
