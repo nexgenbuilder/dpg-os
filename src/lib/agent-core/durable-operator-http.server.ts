@@ -54,10 +54,10 @@ export function createDurableOperatorHandler(deps:DurableOperatorDependencies){
     if(!current||current.connectionId!==grant.connectionId||current.employeeId!==grant.employeeId||current.securityRevision!==grant.securityRevision||!current.scopes.includes("work.read"))return fail(401,"CONNECTION_UNAVAILABLE");
     return jsonResponse(200,{tools:[DURABLE_WORK_TOOL]});
    }
-   if(!isObject(body)||typeof body.name!=="string")return fail(400,"INVALID_BODY");
-   if(body.name!==DURABLE_WORK_TOOL.name)return fail(403,"FORBIDDEN");
-   if(!isObject(body.input)||!exact(body.input,[]))return fail(400,"INVALID_INPUT");
-   const result=await deps.readWork(token,body.input);
+   if(!isObject(body)||typeof body["name"]!=="string")return fail(400,"INVALID_BODY");
+   if(body["name"]!==DURABLE_WORK_TOOL["name"])return fail(403,"FORBIDDEN");
+   if(!isObject(body["input"])||!exact(body["input"],[]))return fail(400,"INVALID_INPUT");
+   const result=await deps.readWork(token,body["input"]);
    if(!result)return fail(401,"CONNECTION_UNAVAILABLE");
    await deps.recordContact(grant.connectionId,grant.employeeId,grant.securityRevision);
    const current=await deps.authenticate(token);

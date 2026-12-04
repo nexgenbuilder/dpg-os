@@ -11,7 +11,7 @@ async function requireActive(db:Db,verifiedId?:string){
  const p=await db.from("profiles").select("is_active").eq("id",id).maybeSingle();
  if(p.error||p.data?.is_active!==true)throw Error("Active employee profile required.");
 }
-function checked<T>(r:{data:T|null;error:unknown}){if(r.error)throw Error("Unable to verify linked record.");if(!r.data)throw Error("Selected record is unavailable.");return r.data;}
+function checked<T>(r:{data:T;error:unknown}){if(r.error)throw Error("Unable to verify linked record.");if(!r.data)throw Error("Selected record is unavailable.");return r.data;}
 async function resolveRecord(db:Db,type:RecordType,id:string):Promise<RecordRef>{
  if(!UUID.test(id)||!RECORD_TYPES.includes(type))throw Error("Select an exact saved record ID.");
  if(type==="contact"){const r=checked(await db.from("contacts").select("id,first_name,last_name").eq("id",id).maybeSingle());return {type,id,label:r.first_name+" "+r.last_name};}

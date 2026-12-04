@@ -5,7 +5,7 @@ export {receiptBucket} from "./receipt-original.server";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database,Json} from "@/integrations/supabase/types";
 import {receiptSchema,reviewReceipt,type ReceiptDraft} from "./receipt-review";
-type Input={id:string;mime:ReceiptMime;base64:string;review:ReceiptDraft;projectId:string|null;category:string;duplicateAcknowledged:boolean;split?:{assignments:LineAssignment[];draftRevision:number}};
+type Input={id:string;mime:ReceiptMime;base64:string;review:ReceiptDraft;projectId:string|null;category:string;duplicateAcknowledged:boolean;split?:undefined | {assignments:LineAssignment[];draftRevision:number}};
 export async function postReviewedReceipt(db:SupabaseClient<Database>,userId:string,input:Input){
  const [profile,permission]=await Promise.all([db.from("profiles").select("is_active").eq("id",userId).maybeSingle(),db.rpc("can_write",{_module:"finance"})]);
  if(profile.error||permission.error||profile.data?.is_active!==true||permission.data!==true)throw Error("Active finance permission required.");

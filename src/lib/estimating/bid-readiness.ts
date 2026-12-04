@@ -30,10 +30,10 @@ export function inspectBidReadiness(scopes: Scope[], lines: Line[], questions: Q
     const amount = Number(line.line_type === "ALLOWANCE" ? line.allowance_amount : line.unit_cost);
     if (!Number.isFinite(amount) || amount <= 0) missingPrices++;
     const snapshot = snapshotOf(line.rate_snapshot);
-    const expires = snapshot.expiration_date;
-    if (snapshot.expired === true || snapshot.is_current === false ||
+    const expires = snapshot["expiration_date"];
+    if (snapshot["expired"] === true || snapshot["is_current"] === false ||
         (typeof expires === "string" && /^\d{4}-\d{2}-\d{2}$/.test(expires) && expires < asOf)) flaggedStale++;
-    else if (snapshot.vendor_rate_id || snapshot.labor_rate_id || snapshot.subcontractor_rate_id) catalogNotRevalidated++;
+    else if (snapshot["vendor_rate_id"] || snapshot["labor_rate_id"] || snapshot["subcontractor_rate_id"]) catalogNotRevalidated++;
   }
   const blockingQuestions = questions.filter(q => q.status === "OPEN" && q.blocks_pricing).length;
   return {

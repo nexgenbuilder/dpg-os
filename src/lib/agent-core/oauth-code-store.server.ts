@@ -42,10 +42,13 @@ export function createOAuthCodeStore(db:MetadataDatabase,options:Options){
    if(!code||! /^[A-Za-z0-9_-]{43}$/.test(code))return null;
    const digest=createHash("sha256").update(code).digest("hex");
    return db.transaction(async tx=>{
-    const rows=await tx.query<CodeRow>(`select digest,employee_id,client_id,redirect_uri,resource,challenge,scope,connection_id,
+    const selectCode=`select digest,employee_id,client_id,redirect_uri,resource,challenge,scope,connection_id,
      floor(extract(epoch from expires_at)*1000) as expires_ms,floor(extract(epoch from consumed_at)*1000) as consumed_ms
-     from dpg_agent_private.oauth_authorization_codes where digest=$1 for update`,[digest]);
-    const row=rows[0];
+     from dpg_agent_private.oauth_authorization_codes where digest=$1`;
+    const [pending]=await tx.query<CodeRow>(selectCode+" for update",[digest]);
+    // UPDATE RLS hides consumed codes from locking reads. Their final binding is
+    // immutable and remains SELECT-visible for verification of a genuine replay.
+    const row=pending ?? (await tx.query<CodeRow>(selectCode+" and consumed_at is not null",[digest]))[0];
     if(!row)return null;
     const g=record(row),now=await databaseClock(tx);
     if(g.resource!==options.resource||!options.clients.some(c=>c.id===g.clientId&&c.redirectUris.includes(g.redirectUri)))return null;

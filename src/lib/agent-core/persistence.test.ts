@@ -213,6 +213,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
       }
       case "/rest/v1/leads":
       case "/rest/v1/project_original_budgets":
+      case "/rest/v1/expense_project_cost_rows":
       case "/rest/v1/expenses":
       case "/rest/v1/change_orders":
         return Response.json([],{headers:{"content-range":"*/0"}});

@@ -94,14 +94,14 @@ export async function getPlatformPilotRuntime() {
       reviewedTools: reviewed,
       teamMode,
       taskActionsEnabled:externalTaskRequestsVerified(),
-      durableOwnerId:teamMode&&durableAuthorizationVerified()?ownerId:undefined,
-      oauthStatus:clients?{clients,resource:origin+OAUTH_RESOURCE_PATH}:undefined,
-      companyAdminOwnerId:teamMode&&process.env.DPG_AGENT_COMPANY_ADMIN==="authorization-verified"?ownerId:undefined,
+      ...(teamMode&&durableAuthorizationVerified() ? {durableOwnerId:ownerId} : {}),
+      ...(clients ? {oauthStatus:{clients,resource:origin+OAUTH_RESOURCE_PATH}} : {}),
+      ...(teamMode&&process.env["DPG_AGENT_COMPANY_ADMIN"]==="authorization-verified" ? {companyAdminOwnerId:ownerId} : {}),
       allowedOrigins: [origin],
       allowRequest,
       ...verifier,
     }),
-    oauth:clients?createNativeOAuthRuntime({db,ownerId,teamMode,origin,clients,reviewedTools:reviewed,allowedOrigins:[origin],allowRequest}):undefined,
+    ...(clients ? {oauth:createNativeOAuthRuntime({db,ownerId,teamMode,origin,clients,reviewedTools:reviewed,allowedOrigins:[origin],allowRequest})} : {}),
     close,
   };
 }

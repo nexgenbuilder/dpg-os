@@ -28,7 +28,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  const projects=useQuery({queryKey:["expense-projects",userId],queryFn:()=>loadExpenseProjects(supabase)});
  const [file,setFile]=useState<File|null>(null),[draft,setDraft]=useState<ReceiptDraft>(blank),[project,setProject]=useState(""),[category,setCategory]=useState("");
  const qc=useQueryClient(),post=useServerFn(postReviewedReceiptFn),retain=useServerFn(retainDraftOriginalFn);
- const [id,setId]=useState(()=>crypto.randomUUID()),[sourceUrl,setSourceUrl]=useState<string|null>(null);
+ const [id,setId]=useState<string>(()=>crypto.randomUUID()),[sourceUrl,setSourceUrl]=useState<string|null>(null);
  const [confirmed,setConfirmed]=useState(false),[duplicateAck,setDuplicateAck]=useState(false),[savedId,setSavedId]=useState<string|null>(null);
  const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[retained,setRetained]=useState(false),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
  const [batchBusy,setBatchBusy]=useState(false),[recognitionBusy,setRecognitionBusy]=useState(false);

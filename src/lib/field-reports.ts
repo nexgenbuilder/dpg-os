@@ -15,11 +15,11 @@ export function validateFieldReport(input:FieldReportInput,now:Date){
 export function fieldReportFromMetadata(value:unknown):FieldReport|null{
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
   const v=value as Record<string,unknown>;
-  if(v.version!==1||typeof v.reportDate!=="string"||!isCalendarDate(v.reportDate)||typeof v.workPerformed!=="string"||!v.workPerformed.trim()||typeof v.blockers!=="string"||typeof v.nextSteps!=="string")return null;
-  if([v.workPerformed,v.blockers,v.nextSteps].some(s=>s.length>2000))return null;
-  const n=v.observedProgress;
+  if(v["version"]!==1||typeof v["reportDate"]!=="string"||!isCalendarDate(v["reportDate"])||typeof v["workPerformed"]!=="string"||!v["workPerformed"].trim()||typeof v["blockers"]!=="string"||typeof v["nextSteps"]!=="string")return null;
+  if([v["workPerformed"],v["blockers"],v["nextSteps"]].some(s=>s.length>2000))return null;
+  const n=v["observedProgress"];
   if(n!==null&&(typeof n!=="number"||!Number.isInteger(n)||n<0||n>100))return null;
-  return {reportDate:v.reportDate,workPerformed:v.workPerformed,blockers:v.blockers,nextSteps:v.nextSteps,observedProgress:n};
+  return {reportDate:v["reportDate"],workPerformed:v["workPerformed"],blockers:v["blockers"],nextSteps:v["nextSteps"],observedProgress:n};
 }
 type Activity={id:string;actor_id:string|null;created_at:string;metadata:unknown};
 type Staff={id:string;full_name:string;is_active:boolean};
@@ -42,5 +42,5 @@ export function validateHandoff(input:HandoffInput,now:Date){
   if(priority!=="LOW"&&priority!=="MEDIUM"&&priority!=="HIGH"&&priority!=="URGENT")throw Error("Choose a priority.");
   const time=Date.parse(input.dueAt);
   if(!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(input.dueAt)||!Number.isFinite(time)||time<=now.getTime())throw Error("Choose a future deadline with an explicit time zone.");
-  return {title,description,assignedTo:input.assignedTo,priority,dueAt:new Date(time).toISOString()};
+  return {title,description,assignedTo:input.assignedTo,priority,dueAt:new Date(time).toISOString()} as const;
 }

@@ -23,7 +23,7 @@ async function fixture(options:{roles?:readonly string[];scopes?:readonly string
  const audit=vi.fn(async()=>{});
  const deps:AgentSessionDependencies={
   store,employeeLookup:async()=>actor,employeeContext:async()=>actor?{userId:actor.userId,roles:[...actor.roles],isAdmin:false,supabase:{from:query}} as unknown as BusinessOperationContext:null,
-  audit,reserveRequest:async()=>true,reviewedTools:["my_work_summary","my_communication_brief","business_snapshot","create_task"],teamMode:true,taskActionsEnabled:options.taskActionsEnabled
+  audit,reserveRequest:async()=>true,reviewedTools:["my_work_summary","my_communication_brief","business_snapshot","create_task"],teamMode:true,taskActionsEnabled:options.taskActionsEnabled === true
  };
  const op=createOperatorHandler({sessions:deps,allowRequest:async()=>true});
  const mcp=createMcpHandler({allowedOrigins:["https://fixture.invalid"],allowRequest:async()=>true,list:t=>listPilotTools(deps,t),call:(t,n,i)=>runPilotTool(deps,t,n,i)});

@@ -203,13 +203,13 @@ it("owner overview is summary-only, detects incomplete arithmetic and excludes p
  await original(10,hash(1));
  const get=async()=> (await pg.query<{snapshot:{drafts:Record<string,unknown>[];activity:unknown[]}}>("select public.read_company_receipt_command((now() at time zone 'UTC')::date-6,(now() at time zone 'UTC')::date) snapshot")).rows[0]!.snapshot;
  let s=await get();expect(s.drafts).toHaveLength(2);
- expect(s.drafts.find(d=>d.id===id(10))).toMatchObject({original_retained:true,review_issue:true,blank:false});
- const other=s.drafts.find(d=>d.id===id(11))!;
+ expect(s.drafts.find(d=>d["id"]===id(10))).toMatchObject({original_retained:true,review_issue:true,blank:false});
+ const other=s.drafts.find(d=>d["id"]===id(11))!;
  expect(other).toMatchObject({employee_name:"Peer fixture",original_retained:false,blank:true});
  for(const k of ["review","source_sha256","source_mime","storage_path","source_size","project_id"])expect(other).not.toHaveProperty(k);
  expect((await pg.query("select id from public.expense_receipt_drafts where id=$1",[id(11)])).rows).toEqual([]);
  await pg.query("update public.expense_receipt_drafts set review=$1::jsonb,revision=2 where id=$2",[JSON.stringify(draft),id(10)]);
- s=await get();expect(s.drafts.find(d=>d.id===id(10))).toMatchObject({review_issue:false});
+ s=await get();expect(s.drafts.find(d=>d["id"]===id(10))).toMatchObject({review_issue:false});
  await post(10,hash(1));s=await get();expect(s.drafts).toHaveLength(1);
  await asUser(inactive);await expect(pg.exec("select public.read_company_receipt_command(current_date-6,current_date)")).rejects.toThrow();
 });

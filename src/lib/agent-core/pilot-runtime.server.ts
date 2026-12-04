@@ -34,10 +34,10 @@ export function createPilotRuntime(input: {
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
     recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
   const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
-  return { connections, delegation, sessions,durable:durable?.operator,durableMcp:durable?.mcp,
+  return { connections, delegation, sessions,...(durable ? {durable:durable.operator, durableMcp:durable.mcp} : {}),
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db,input.oauthStatus), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      durableRuntime:durable,nativeOAuthEnabled:!!input.oauthStatus,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId,input.oauthStatus):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
+      ...(durable ? {durableRuntime:durable} : {}),nativeOAuthEnabled:!!input.oauthStatus,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,...(input.companyAdminOwnerId && input.teamMode ? {companyAdmin:createCompanyAgentAdmin(input.db,input.companyAdminOwnerId,input.oauthStatus)} : {}),teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

@@ -33,9 +33,9 @@ export function compareSelectedRate(input: EstimateInput, scopeId:string, lineId
   return { before, after, costDelta:round2(after.cost-before.cost), profitDelta:round2(after.profit-before.profit), selectedIntoBase:scope.commercialClass==="BASE" || (input.includedOptionalScopeIds??[]).includes(scopeId) };
 }
 
-const one=<T>(r:{data:T|null;error:unknown}):T=>{
+const one=<T>(r:{data:T;error:unknown}):NonNullable<T>=>{
   if(r.error) throw new Error("Catalog query failed.");
-  if(r.data===null) throw new Error("Catalog record unavailable.");
+  if(r.data==null) throw new Error("Catalog record unavailable.");
   return r.data;
 };
 export async function readCatalogQuote(db:BusinessOperationContext["supabase"],kind:RateKind,id:string):Promise<CatalogQuote>{

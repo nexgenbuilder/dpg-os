@@ -5,7 +5,7 @@ export function validateAllocations(value:unknown):Allocation[]{
  const seen=new Set<string|null>();let planned=0,actual=0,confirmed=0;
  const result=value.map((v:unknown)=>{
   if(!v||typeof v!=="object"||Array.isArray(v))throw Error("Invalid allocation.");
-  const a=v as Record<string,unknown>,p=a.project_id,s=a.scheduled_minutes,w=a.actual_minutes;
+  const a=v as Record<string,unknown>,p=a["project_id"],s=a["scheduled_minutes"],w=a["actual_minutes"];
   if(Object.keys(a).length!==3||!(p===null||typeof p==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p))||typeof s!=="number"||!Number.isInteger(s)||s<0||s>1440||!(w===null||typeof w==="number"&&Number.isInteger(w)&&w>=0&&w<=1440)||s===0&&(w===null||w===0))throw Error("Invalid project or minutes.");
   const key=p===null?null:p.toLowerCase();
   if(seen.has(key))throw Error("Combine repeated project allocations.");seen.add(key);planned+=s;if(w!==null){confirmed++;actual+=w;}

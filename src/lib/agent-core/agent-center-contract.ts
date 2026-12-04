@@ -19,7 +19,7 @@ export const PILOT_SCOPE_OPTIONS = [
 ] as const;
 export type DurableConnectionStatus={consentCurrent:boolean;refreshAvailable:boolean;generation:number|null;accessExpiresAt:number|null;employeeEligible?:boolean;transport?:"manual"|"oauth";oauthRegistrationActive?:boolean};
 export type AgentCenterConnection = {
-  durable?:DurableConnectionStatus;
+  durable?:DurableConnectionStatus | undefined;
   id: string; label: string; provider: ProviderId; scopes: string[];
   status: "active" | "suspended" | "revoked"; expiresAt: number; delegationExpiresAt: number | null; firstSeenAt?:number|null; lastSeenAt?:number|null; credentialExpiresAt?:number|null;
 };
