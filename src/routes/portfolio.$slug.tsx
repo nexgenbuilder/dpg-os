@@ -9,6 +9,7 @@ import { caseStudies, caseStudyBySlug } from "@/lib/case-studies";
 import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/portfolio/$slug")({
+  staticData: { sitemap: true },
   head: ({ params }) => {
     const study = caseStudyBySlug[params.slug];
     if (!study) {

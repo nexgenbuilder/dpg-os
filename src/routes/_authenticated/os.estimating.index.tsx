@@ -28,6 +28,7 @@ import {
 } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Estimates — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: EstimatingIndex,
 });

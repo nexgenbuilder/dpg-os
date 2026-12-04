@@ -23,6 +23,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/opportunities/$id")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Opportunity — DPG OS" }, { name: "description", content: "Review DPG opportunities and start a linked AI bid." }, { property: "og:title", content: "Opportunity — DPG OS" }, { property: "og:description", content: "Review DPG opportunities and start a linked AI bid." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),

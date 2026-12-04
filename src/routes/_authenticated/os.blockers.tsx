@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/os/blockers")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Project Blockers — DPG OS" },

@@ -6,6 +6,7 @@ import { servicePages } from "@/lib/service-pages";
 const page = servicePages.find((item) => item.slug === "/outdoor-kitchens")!;
 
 export const Route = createFileRoute("/outdoor-kitchens")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Outdoor Kitchens | DPG Outdoor Living" },

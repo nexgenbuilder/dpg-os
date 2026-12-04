@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 
 export const Route = createFileRoute("/financing")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Financing Available | DPG Outdoor Living" },

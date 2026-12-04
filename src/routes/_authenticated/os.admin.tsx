@@ -21,6 +21,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/admin")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Admin — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
 });

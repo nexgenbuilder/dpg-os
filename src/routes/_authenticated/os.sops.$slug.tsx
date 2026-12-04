@@ -7,6 +7,7 @@ import { buildSopPdfBytes } from "@/lib/sops/sop-pdf";
 import { OsCard, OsEmpty, OsPageHeader, OsPill, OsSectionTitle } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/sops/$slug")({
+  staticData: { sitemap: false },
   head: ({ params }) => {
     const guide = findSopBySlug(params.slug);
     const title = guide ? `${guide.title} — Portal SOPs` : "SOP Not Found — DPG OS";

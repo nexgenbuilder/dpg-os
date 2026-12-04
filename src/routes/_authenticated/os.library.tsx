@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 type TemplateRow = Database["public"]["Tables"]["document_templates"]["Row"];
 
 export const Route = createFileRoute("/_authenticated/os/library")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Document Library — DPG OS" },

@@ -40,6 +40,7 @@ import {
 import { statusTone } from "./os.projects.index";
 
 export const Route = createFileRoute("/_authenticated/os/projects/$id")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Project — DPG OS" }, { name: "description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:title", content: "Project — DPG OS" }, { property: "og:description", content: "Review DPG project records, materials and linked bid conversations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
     view:

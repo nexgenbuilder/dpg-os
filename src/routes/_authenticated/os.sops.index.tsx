@@ -5,6 +5,7 @@ import { SOP_GUIDES, type SopGuide } from "@/content/sops";
 import { OsCard, OsEmpty, OsPageHeader, OsPill } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/sops/")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Portal SOPs — DPG OS" },

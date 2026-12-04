@@ -5,6 +5,7 @@ import { OsCard, OsEmpty, OsPageHeader, OsPill } from "@/components/os/os-ui";
 import { useOsSession } from "@/lib/os-session";
 
 export const Route = createFileRoute("/_authenticated/os/appearance")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Website Appearance — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: AppearancePage,
 });

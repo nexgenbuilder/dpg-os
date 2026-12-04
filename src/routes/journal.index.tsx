@@ -4,6 +4,7 @@ import { SiteShell } from "@/components/site-shell";
 import { listPublishedPosts } from "@/lib/blog.functions";
 
 export const Route = createFileRoute("/journal/")({
+  staticData: { sitemap: true },
   loader: () => listPublishedPosts(),
   head: () => ({
     meta: [

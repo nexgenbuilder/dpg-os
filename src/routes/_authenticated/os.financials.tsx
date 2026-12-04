@@ -24,6 +24,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/financials")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { view?: string } => {
     const view = search["view"];
     return typeof view === "string" &&

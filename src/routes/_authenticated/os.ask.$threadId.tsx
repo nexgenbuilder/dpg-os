@@ -19,6 +19,7 @@ import {
 } from "@/lib/assistant/workspace";
 
 export const Route = createFileRoute("/_authenticated/os/ask/$threadId")({
+  staticData: { sitemap: false },
   validateSearch: (search): { ask: string; ws?: string } => {
     const s = search as { ask?: unknown; ws?: unknown };
     const ask = typeof s?.ask === "string" ? s.ask.slice(0, 500) : "";

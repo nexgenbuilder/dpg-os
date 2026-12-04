@@ -11,6 +11,7 @@ import { caseStudies } from "@/lib/case-studies";
 import { ManagedImage } from "@/components/managed-image";
 
 export const Route = createFileRoute("/portfolio/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Portfolio | DPG Outdoor Living Projects" },

@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 
 export const Route = createFileRoute("/_authenticated/os/automations")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Automation Center · DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: AutomationCenter,
 });

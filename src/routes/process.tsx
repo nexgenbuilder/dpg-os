@@ -7,6 +7,7 @@ import { PageHero, SectionHeading, SiteShell } from "@/components/site-shell";
 import { principles, processSteps } from "@/lib/site-content";
 
 export const Route = createFileRoute("/process")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Our Design-Build Process | DPG Outdoor Living" },

@@ -74,6 +74,7 @@ function TaskForm({ msg, thread, people, me, onDone }: {
 }
 
 export const Route = createFileRoute("/_authenticated/os/messages")({
+  staticData: { sitemap: false },
   validateSearch: z.object({ thread: z.string().uuid().optional() }),
   head: () => ({
     meta: [

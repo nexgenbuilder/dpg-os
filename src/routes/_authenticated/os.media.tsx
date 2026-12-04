@@ -37,6 +37,7 @@ import { useOsSession } from "@/lib/os-session";
 import { siteMediaDefinitions } from "@/lib/site-media-definitions";
 
 export const Route = createFileRoute("/_authenticated/os/media")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Media Studio — DPG OS" },

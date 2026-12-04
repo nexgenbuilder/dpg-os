@@ -28,6 +28,7 @@ import {
 } from "@/components/os/os-form";
 
 export const Route = createFileRoute("/_authenticated/os/labor")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Labor & subcontractors — DPG OS" }, { name: "robots", content: "noindex" }],
   }),

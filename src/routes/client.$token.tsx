@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/client/$token")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Client Review — DPG Outdoor Living" },
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/client/$token")({
       { property: "og:description", content: "Review and approve your DPG Outdoor Living document." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
     ],
   }),
   component: ClientSharePage,

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/os/work-orders")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Work Orders & Material Lists — DPG OS" },

@@ -31,6 +31,7 @@ import { HomeSnapshot } from "@/components/os/home-snapshot";
 import { DailyBriefing } from "@/components/os/daily-briefing";
 
 export const Route = createFileRoute("/_authenticated/os/")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Home — DPG OS" }, { name: "robots", content: "noindex" }],
   }),

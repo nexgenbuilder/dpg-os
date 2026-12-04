@@ -26,6 +26,7 @@ import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as ApiAssistantActionRouteImport } from './routes/api/assistant-action'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -172,6 +173,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
@@ -542,6 +548,7 @@ export interface FileRoutesByFullPath {
   '/process': typeof ProcessRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/os': typeof AuthenticatedOsRouteWithChildren
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
@@ -621,6 +628,7 @@ export interface FileRoutesByTo {
   '/process': typeof ProcessRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -694,6 +702,7 @@ export interface FileRoutesById {
   '/process': typeof ProcessRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/os': typeof AuthenticatedOsRouteWithChildren
   '/api/assistant-action': typeof ApiAssistantActionRoute
   '/api/chat': typeof ApiChatRoute
@@ -777,6 +786,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/reset-password'
     | '/services'
+    | '/sitemap.xml'
     | '/os'
     | '/api/assistant-action'
     | '/api/chat'
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/reset-password'
     | '/services'
+    | '/sitemap.xml'
     | '/api/assistant-action'
     | '/api/chat'
     | '/api/transcribe'
@@ -928,6 +939,7 @@ export interface FileRouteTypes {
     | '/process'
     | '/reset-password'
     | '/services'
+    | '/sitemap.xml'
     | '/_authenticated/os'
     | '/api/assistant-action'
     | '/api/chat'
@@ -1011,6 +1023,7 @@ export interface RootRouteChildren {
   ProcessRoute: typeof ProcessRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiAssistantActionRoute: typeof ApiAssistantActionRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
@@ -1137,6 +1150,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/os': {
@@ -1869,6 +1889,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProcessRoute: ProcessRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiAssistantActionRoute: ApiAssistantActionRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,

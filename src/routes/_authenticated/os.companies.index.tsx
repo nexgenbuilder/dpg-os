@@ -16,6 +16,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/companies/")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Companies — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: CompaniesPage,
 });

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/os/payroll")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Crew Timesheets & Payroll — DPG OS" },

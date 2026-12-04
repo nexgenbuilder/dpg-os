@@ -59,6 +59,7 @@ import {
 import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { version?: string | undefined; bid?: boolean | undefined; view?: "estimate" | "chat" | undefined } => ({
     version: typeof search["version"] === "string" ? search["version"] : undefined,
     view: search["view"] === "chat" || search["view"] === "estimate" ? search["view"] : undefined,
