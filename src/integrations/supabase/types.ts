@@ -4732,6 +4732,7 @@ export type Database = {
       workforce_current_allocations: { Row:{id:string;day_id:string;employee_id:string;work_date:string;project_id:string|null;scheduled_minutes:number;actual_minutes:number|null;hourly_rate_cents:number;burden_bps:number}; Relationships: [] }
     }
     Functions: {
+      read_company_receipt_command:{Args:{_start:string;_end:string};Returns:Json}
       calculate_receipt_project_totals:{Args:{_receipt:Json;_assignments:Json};Returns:Json}
       read_workforce_period_snapshot:{Args:{_start:string;_end:string};Returns:Json}
       schedule_workforce_week: { Args:{_employees:string[];_dates:string[];_project_id:string|null;_minutes:number}; Returns:number }

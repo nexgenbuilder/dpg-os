@@ -1,3 +1,4 @@
+import {CompanyReceiptCommand} from "@/components/os/company-receipt-command";
 import {loadEffectiveExpenseCosts,assertExpenseCostCoverage} from "@/lib/effective-expense-costs";
 import { WorkforcePanel } from "@/components/os/workforce-panel";
 import { ReceiptIntake } from "@/components/os/receipt-intake";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/os/financials")({
   validateSearch: (search: Record<string, unknown>): { view?: string } => {
     const view = search["view"];
     return typeof view === "string" &&
-      ["overview", "invoices", "payments", "expenses", "margins", "workforce"].includes(view)
+      ["overview", "invoices", "payments", "expenses", "margins", "workforce", "receipt-command"].includes(view)
       ? { view }
       : {};
   },
@@ -160,6 +161,7 @@ function FinancialsPage() {
           { id: "invoices", label: "Invoices" },
           { id: "payments", label: "Payments" },
           { id: "expenses", label: "Expenses" },
+          { id: "receipt-command", label: "Receipt command center" },
           { id: "workforce", label: "Payroll & workforce" },
           { id: "margins", label: "Project margins" },
         ]}
@@ -167,6 +169,7 @@ function FinancialsPage() {
         onChange={setTab}
       />
 
+      {tab === "receipt-command" ? <CompanyReceiptCommand/> : null}
       {tab === "workforce" ? <WorkforcePanel/> : null}
       {tab === "overview" ? <FinancialExceptionReview/> : null}
 

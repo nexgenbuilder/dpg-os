@@ -351,6 +351,13 @@
       "when": 1796342400049,
       "tag": "0049_receipt_batch_recognition",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796342400050,
+      "tag": "0050_company_receipt_command",
+      "breakpoints": true
     }
   ]
 }

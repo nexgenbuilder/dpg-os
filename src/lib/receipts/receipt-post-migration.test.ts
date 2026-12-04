@@ -14,7 +14,9 @@ beforeEach(async()=>{
  create schema auth; create schema storage;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;
- create table public.profiles(id uuid primary key,is_active boolean not null);
+ create table public.profiles(id uuid primary key,is_active boolean not null,full_name text not null default 'Fixture employee');
+ create table public.user_roles(user_id uuid,role text);
+ insert into public.user_roles values('${actor}','owner_admin');
  create function public.can_write(text) returns boolean language sql stable as $$select $1='finance' and auth.uid() in ('${actor}'::uuid,'${inactive}'::uuid)$$;
  create table public.projects(id uuid primary key);
  create table public.expenses(id uuid primary key,vendor text not null,category text not null,amount numeric(12,2) not null,expense_date date not null,project_id uuid references public.projects(id),receipt_url text,description text,entered_by uuid references public.profiles(id));
@@ -25,7 +27,7 @@ beforeEach(async()=>{
  grant select on public.profiles,public.projects to authenticated;
  grant select,insert,update,delete on public.expenses to authenticated;
  grant select,insert on public.audit_events,storage.objects to authenticated;
- insert into public.profiles values('${actor}',true),('${outsider}',true),('${inactive}',false);
+ insert into public.profiles(id,is_active) values('${actor}',true),('${outsider}',true),('${inactive}',false);
  insert into public.projects values('${project}');
  `);
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0029_receipt_intake.sql",import.meta.url),"utf8"));
@@ -35,6 +37,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0047_receipt_pdf_support.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0048_receipt_draft_originals.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0049_receipt_batch_recognition.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0050_company_receipt_command.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -156,7 +159,7 @@ it("gates PDF paths independently while retaining one original receipt record",a
 it("retains draft original privately and makes the same path available to finance after posting",async()=>{
  const peer=id(8);
  await pg.exec("reset role");
- await pg.query("insert into public.profiles values($1,true)",[peer]);
+ await pg.query("insert into public.profiles(id,is_active) values($1,true)",[peer]);
  await pg.exec(`create or replace function public.can_write(text) returns boolean language sql stable as $$select $1='finance' and auth.uid() in ('${actor}'::uuid,'${peer}'::uuid,'${inactive}'::uuid)$$;`);
  await asUser(actor);
  await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review) values($1,$2,'image/png',100,$3::jsonb)",[id(10),hash(1),JSON.stringify(draft)]);
@@ -184,4 +187,28 @@ it("requires release and retained blank draft, consumes immutable recognition re
  await expect(pg.query("insert into public.receipt_recognition_attempts(draft_id,draft_revision) values($1,2)",[id(10)])).rejects.toThrow();
  expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
  await asUser(outsider);expect((await pg.query("select id from public.receipt_recognition_attempts")).rows).toEqual([]);
+});
+
+it("owner overview is summary-only, detects incomplete arithmetic and excludes posted drafts",async()=>{
+ const peer=id(9),empty={"vendor":null,"date":null,"receiptNumber":null,"currency":null,"items":[{"description":"","sku":null,"quantity":null,"unit":null,"unitPrice":null,"lineTotal":null}],"subtotal":null,"tax":null,"discount":null,"otherCharges":null,"total":null,"warnings":[]};
+ await pg.exec("reset role");
+ await pg.query("insert into public.profiles(id,is_active,full_name) values($1,true,'Peer fixture')",[peer]);
+ await pg.exec(`create or replace function public.can_write(text) returns boolean language sql stable as $$select $1='finance' and auth.uid() in ('${actor}'::uuid,'${peer}'::uuid,'${inactive}'::uuid)$$;`);
+ await asUser(peer);
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review) values($1,$2,'image/png',100,$3::jsonb)",[id(11),hash(2),JSON.stringify(empty)]);
+ await expect(pg.exec("select public.read_company_receipt_command(current_date-6,current_date)")).rejects.toThrow();
+ await asUser(actor);
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review,project_id,attribution_chosen,category) values($1,$2,'image/png',100,$3::jsonb,$4,true,'Materials')",[id(10),hash(1),JSON.stringify({...draft,total:"22.51"}),project]);
+ await original(10,hash(1));
+ const get=async()=> (await pg.query<{snapshot:{drafts:Record<string,unknown>[];activity:unknown[]}}>("select public.read_company_receipt_command((now() at time zone 'UTC')::date-6,(now() at time zone 'UTC')::date) snapshot")).rows[0]!.snapshot;
+ let s=await get();expect(s.drafts).toHaveLength(2);
+ expect(s.drafts.find(d=>d.id===id(10))).toMatchObject({original_retained:true,review_issue:true,blank:false});
+ const other=s.drafts.find(d=>d.id===id(11))!;
+ expect(other).toMatchObject({employee_name:"Peer fixture",original_retained:false,blank:true});
+ for(const k of ["review","source_sha256","source_mime","storage_path","source_size","project_id"])expect(other).not.toHaveProperty(k);
+ expect((await pg.query("select id from public.expense_receipt_drafts where id=$1",[id(11)])).rows).toEqual([]);
+ await pg.query("update public.expense_receipt_drafts set review=$1::jsonb,revision=2 where id=$2",[JSON.stringify(draft),id(10)]);
+ s=await get();expect(s.drafts.find(d=>d.id===id(10))).toMatchObject({review_issue:false});
+ await post(10,hash(1));s=await get();expect(s.drafts).toHaveLength(1);
+ await asUser(inactive);await expect(pg.exec("select public.read_company_receipt_command(current_date-6,current_date)")).rejects.toThrow();
 });
