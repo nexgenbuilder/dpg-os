@@ -90,6 +90,7 @@ export async function getPlatformPilotRuntime() {
       reviewedTools: reviewed,
       teamMode,
       taskActionsEnabled:externalTaskRequestsVerified(),
+      companyAdminOwnerId:teamMode&&process.env.DPG_AGENT_COMPANY_ADMIN==="authorization-verified"?ownerId:undefined,
       allowedOrigins: [origin],
       allowRequest,
       ...verifier,

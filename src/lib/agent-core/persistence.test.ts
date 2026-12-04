@@ -1,3 +1,4 @@
+import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {readAssistantContext} from "../assistant/context.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { createPilotRuntime } from "./pilot-runtime.server";
@@ -21,6 +22,7 @@ beforeEach(async () => {
   await pg.exec("create role anon; create role authenticated;");
   await pg.exec(schema);
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0033_agent_connection_contacts.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0034_agent_company_admin.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -332,6 +334,26 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     expect((await list(next)).status).toBe(200);
     expect((await manage("revoke")).status).toBe(200);
     expect((await list(next)).status).toBe(401);
+    // Company administration cannot impersonate another employee and requires
+    // the pinned live owner. The HTTP layer additionally verifies AAL2.
+    const company=createCompanyAgentAdmin(db,owner.userId);
+    const actor={employeeId:owner.userId,sessionId};
+    const target=await provisionPilotConnection(runtime.connections,{userId:other,roles:["sales_rep"],active:true},{provider:"other",label:"Team assistant",scopes:["crm.read"],expiresAt:Date.now()+600000},Date.now(),true);
+    const targetId=target.connection.id;
+    const overview=await company.overview(actor);
+    expect(overview?.connections.some(c=>c.id===targetId&&c.employeeId===other)).toBe(true);
+    expect(await company.overview({employeeId:other,sessionId})).toBeNull();
+    expect(await company.disconnect({employeeId:other,sessionId},targetId,1,"Not allowed")).toBe(false);
+    expect(await company.disconnect(actor,targetId,2,"Stale revision")).toBe(false);
+    await pg.exec("reset role; revoke insert on dpg_agent_private.connection_admin_events from dpg_agent_metadata; set role dpg_agent_metadata;");
+    await expect(company.disconnect(actor,targetId,1,"Audit failure")).rejects.toThrow();
+    expect((await runtime.connections.findByConnectionId(targetId))?.status).toBe("active");
+    await pg.exec("reset role; grant insert on dpg_agent_private.connection_admin_events to dpg_agent_metadata; set role dpg_agent_metadata;");
+    expect(await company.disconnect(actor,targetId,1,"Employee offboarding")).toBe(true);
+    expect(await company.disconnect(actor,targetId,1,"Duplicate")).toBe(false);
+    expect(await authenticatePilotConnection(runtime.connections,async()=>({userId:other,roles:["sales_rep"],active:true}),target.token,Date.now(),true)).toBeNull();
+    expect((await company.overview(actor))?.disconnectHistory).toMatchObject([{actorId:owner.userId,employeeId:other,connectionId:targetId,reason:"Employee offboarding"}]);
+    await expect(db.query("update dpg_agent_private.connection_admin_events set reason='Changed' returning id",[])).rejects.toThrow();
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

@@ -1,3 +1,4 @@
+import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {createConnectionContactRecorder} from "./connection-contact.server";
 import { createPersistentAuditSink, createPersistentConnectionStore, createPersistentDelegationStore, createPersistentRequestBudget, type MetadataDatabase } from "./persistence.server";
 import { createDelegatedEmployeeContext } from "./delegation.server";
@@ -17,6 +18,7 @@ export function createPilotRuntime(input: {
   reviewedTools: readonly string[];
   teamMode?: boolean;
   taskActionsEnabled?: boolean;
+  companyAdminOwnerId?:string;
   allowedOrigins: readonly string[];
   allowRequest: (request: Request) => Promise<boolean>;
   verifyHumanMutation: (request: Request, employeeId: string, sessionId: string) => Promise<boolean>;
@@ -30,7 +32,7 @@ export function createPilotRuntime(input: {
   return { connections, delegation, sessions,
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      reviewedTools: input.reviewedTools,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
+      reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

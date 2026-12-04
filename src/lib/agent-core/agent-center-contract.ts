@@ -24,7 +24,10 @@ export type AgentCenterConnection = {
 export type AgentCenterActivity = { executionId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed"; createdAt: string };
 export type AgentCenterTool = { name: string; module: string; scopes: readonly string[]; risk: string };
 export type AgentTaskReview={requestId:string;connectionId:string;connectionRevision:number;status:string;title:string;description:string;priority:string;dueAt:string;expiresAt:string;taskId:string|null};
+export type CompanyAgentConnection=Omit<AgentCenterConnection,"provider">&{provider:string;employeeId:string;revision:number};
+export type CompanyAgentOverview={connections:CompanyAgentConnection[];truncated:boolean;disconnectHistory:{id:string;actorId:string;employeeId:string;connectionId:string;reason:string;createdAt:string}[]};
 export type AgentCenterSnapshot = {
+  companyAgents?:CompanyAgentOverview;
   externalTaskRequestsEnabled?:boolean;
   taskRequests?:AgentTaskReview[];
   externalReadsEnabled: boolean;

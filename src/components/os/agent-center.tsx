@@ -29,7 +29,7 @@ const button="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-f
 const secondary="rounded-lg border border-[var(--os-border)] px-3 py-2 text-sm font-medium disabled:opacity-40";
 const field="w-full rounded-lg border border-[var(--os-border)] bg-background px-3 py-2 text-sm";
 const fmt=(n:number)=>new Date(n).toLocaleString();
-function connectionState(c:AgentCenterConnection,enabled:boolean,now=Date.now()){
+function connectionState(c:Omit<AgentCenterConnection,"provider">,enabled:boolean,now=Date.now()){
  if(c.status==="revoked")return "Disconnected";
  if(c.status==="suspended")return "Suspended";
  if(c.expiresAt<=now||c.credentialExpiresAt===null||(c.credentialExpiresAt!==undefined&&c.credentialExpiresAt<=now))return "Credential expired";
@@ -54,6 +54,8 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
   const [consent,setConsent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
+  const [disconnectId,setDisconnectId]=useState<string|null>(null);
+  const [disconnectReason,setDisconnectReason]=useState("");
   const [issued,setIssued]=useState<{connectionId:string;token:string}|null>(null);
   const available=!!query.data&&!query.isError;
   const data=query.data;
@@ -112,6 +114,23 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
         <OsCard><OsSectionTitle>Setup guide</OsSectionTitle><div className="space-y-3">{["Create a scoped DPG connection","Authorize a short-lived employee session","Configure a compatible client using its secure connection settings","Test discovery and an approved read operation"].map((s,i)=><div key={s} className="flex items-center gap-2 text-sm"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-accent">{i+1}</span>{s}<ChevronRight className="ml-auto h-4 w-4 text-muted-foreground"/></div>)}</div><p className="mt-4 text-xs text-muted-foreground">MCP: /api/mcp (Streamable HTTP, bearer credential). Operator: GET /api/agent/v1/tools and POST /api/agent/v1/execute. Provider-specific support and OAuth compatibility must be verified; no embedded model is required for these reads.</p></OsCard>
       </div>
     </div>
+    {available&&data?.companyAgents&&<OsCard>
+      <OsSectionTitle>Company assistant management</OsSectionTitle>
+      <p className="my-2 text-sm text-muted-foreground">Review registered assistants across this DPG deployment. Disconnect revokes access and records your identity and reason. It does not delete business records or grant access to the employee's AI account.</p>
+      {data.companyAgents.truncated&&<p role="status" className="text-sm">Showing the first 100 connections, with non-revoked connections first. This is not the complete company inventory.</p>}
+      {!data.companyAgents.connections.length&&<p className="text-sm">No company connections registered.</p>}
+      {data.companyAgents.connections.map(c=><div key={c.id} className="space-y-2 border-t border-[var(--os-border)] py-3 text-sm">
+       <div className="flex flex-wrap justify-between gap-2"><strong>{c.label}</strong><span>{connectionState(c,data.externalReadsEnabled)}</span></div>
+       <p className="text-xs text-muted-foreground">{PROVIDERS.find(p=>p.id===c.provider)?.name??c.provider} · Employee ID: {c.employeeId}</p>
+       <p className="text-xs">{c.scopes.join(" · ")} · Last contact: {c.lastSeenAt?fmt(c.lastSeenAt):"Not yet"}</p>
+       {c.status!=="revoked"&&(disconnectId===c.id?<form onSubmit={e=>{e.preventDefault();if(!disconnectReason.trim()||busy)return;void mutate({action:"company_disconnect",connectionId:c.id,revision:c.revision,reason:disconnectReason.trim(),consent:true});setDisconnectId(null);setDisconnectReason("");}} className="space-y-2">
+         <label className="block text-sm">Reason for disconnect<input className={field} maxLength={300} required value={disconnectReason} onChange={e=>setDisconnectReason(e.target.value)}/></label>
+         <button className={button} type="submit" disabled={busy||!disconnectReason.trim()}>Confirm disconnect</button> <button type="button" className={secondary} onClick={()=>{setDisconnectId(null);setDisconnectReason("");}}>Cancel</button>
+       </form>:<button className={secondary} disabled={busy} onClick={()=>{setDisconnectId(c.id);setDisconnectReason("");}}>Disconnect assistant</button>)}
+      </div>)}
+      <OsSectionTitle>Recent company disconnect history</OsSectionTitle>
+      {!data.companyAgents.disconnectHistory.length?<p className="text-sm">No administrative disconnects recorded.</p>:data.companyAgents.disconnectHistory.map(a=><div key={a.id} className="border-t py-2 text-xs"><p>{a.reason} · {fmt(Date.parse(a.createdAt))}</p><p className="break-all text-muted-foreground">Administrator: {a.actorId} · Employee: {a.employeeId} · Connection: {a.connectionId}</p></div>)}
+    </OsCard>}
     {notice&&<p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {available&&data?.externalTaskRequestsEnabled&&<OsCard><OsSectionTitle>External action reviews</OsSectionTitle><p className="mb-3 text-sm text-muted-foreground">Latest 25 task requests. Approve only after reviewing the exact saved task. Approval creates one self-assigned follow-up; rejecting creates none. Requests expire after 15 minutes.</p>{!data.taskRequests?.length?<p className="text-sm">No task requests recorded.</p>:data.taskRequests.map(r=><article key={r.requestId} className="space-y-2 rounded-lg border p-3 mb-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong className="break-words">{r.title}</strong><span>{r.status}</span></div><p className="whitespace-pre-wrap break-words">{r.description||"No description"}</p><p>Priority: {r.priority} · Due: {new Date(r.dueAt).toLocaleString()}</p><p className="text-xs text-muted-foreground">Connection: {data.connections.find(c=>c.id===r.connectionId)?.label??r.connectionId} · Expires: {new Date(r.expiresAt).toLocaleString()}</p>{r.taskId&&<p className="text-xs">Saved task ID: {r.taskId}</p>}{r.status==="PENDING"&&<div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>{if(window.confirm("Approve this exact task for yourself?"))void mutate({action:"decide_task",requestId:r.requestId,decision:"APPROVED",consent:true});}}>Approve and create task</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Reject this request?"))void mutate({action:"decide_task",requestId:r.requestId,decision:"REJECTED",consent:true});}}>Reject</button></div>}</article>)}</OsCard>}
     <OsCard><div className="mb-3 flex items-center gap-2"><Activity className="h-5 w-5 text-accent"/><h2 className="font-semibold">Recent execution activity</h2></div>{!available?<p className="text-sm text-muted-foreground">Activity unavailable.</p>:!data?.activity.length?<p className="text-sm text-muted-foreground">No recorded agent activity.</p>:data.activity.map(a=><div key={a.executionId+":"+a.phase} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--os-border)] py-3 text-sm"><span>{a.operation.replaceAll("_"," ")}</span><span className="text-muted-foreground">{a.phase} · {fmt(Date.parse(a.createdAt))}</span></div>)}</OsCard>

@@ -1,3 +1,4 @@
+import type {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {TASK_ACTION_TOOLS} from "./external-task-contract";
 import {permitsTaskRequests,readOwnTaskRequests,decideExternalTask} from "./external-task.server";
 import {hasEmployeeOperation,recognizedRoles} from "./employee-packs";
@@ -18,6 +19,7 @@ const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("authorize"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("rotate"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("revoke"),connectionId:uuid,consent}).strict(),
+  z.object({action:z.literal("company_disconnect"),connectionId:uuid,revision:z.number().int().positive().max(2147483647),reason:z.string().trim().min(1).max(300),consent}).strict(),
   z.object({action:z.literal("decide_task"),requestId:uuid,decision:z.enum(["APPROVED","REJECTED"]),consent}).strict(),
 ]);
 const error = (status:number, code:string) => jsonResponse(status,{error:{code}});
@@ -29,6 +31,7 @@ export type AgentCenterDependencies = {
   reviewedTools: readonly string[];
   teamMode?: boolean;
   taskActionsEnabled?: boolean;
+  companyAdmin?:ReturnType<typeof createCompanyAgentAdmin>;
   allowRequest(request:Request):Promise<boolean>;
   /** Must independently verify recent human authorization, not an agent token. */
   verifyHumanMutation(request:Request, employeeId:string, sessionId:string):Promise<boolean>;
@@ -55,7 +58,10 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       const employee=await deps.employeeLookup(ctx.userId);
       if(!employee?.active||employee.userId!==ctx.userId||!(deps.teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       const effectiveRoles=recognizedRoles(ctx.roles).filter(r=>employee.roles.includes(r));
+      if(!effectiveRoles.length)return error(403,"EMPLOYEE_PERMISSIONS_REQUIRED");
       const effectiveContext={...ctx,roles:effectiveRoles,isAdmin:effectiveRoles.includes("owner_admin")};
+      const companyActor={employeeId:ctx.userId,sessionId:claims.sessionId};
+      const companyAdmin=effectiveContext.isAdmin?deps.companyAdmin:undefined;
       const actionEnabled=deps.taskActionsEnabled===true&&permitsTaskRequests(effectiveRoles);
       const availableTools=[
        ...Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(effectiveRoles,name)).map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk})),
@@ -64,7 +70,8 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       if(request.method==="GET"){
         const snapshot=await deps.reader(ctx.userId);
         const taskRequests=actionEnabled?await readOwnTaskRequests(effectiveContext):[];
-        return jsonResponse(200,{...snapshot,tools:availableTools,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
+        const companyAgents=companyAdmin?await companyAdmin.overview(companyActor):null;
+        return jsonResponse(200,{...snapshot,...(companyAgents?{companyAgents}:{}),tools:availableTools,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
       }
       if(!(await deps.verifyHumanMutation(request,ctx.userId,claims.sessionId))) return error(403,"HUMAN_CONFIRMATION_REQUIRED");
       if(request.headers.get("content-type")?.split(";")[0]?.trim()!=="application/json") return error(415,"JSON_REQUIRED");
@@ -73,6 +80,10 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       const parsed=requestSchema.safeParse(payload);
       if(!parsed.success) return error(400,"INVALID_BODY");
       const input=parsed.data, store=deps.delegation.connections, now=Date.now();
+      if(input.action==="company_disconnect"){
+        if(!companyAdmin)return error(403,"COMPANY_ADMIN_REQUIRED");
+        return await companyAdmin.disconnect(companyActor,input.connectionId,input.revision,input.reason)?jsonResponse(200,{ok:true}):error(409,"CONNECTION_CHANGED");
+      }
       if(input.action==="create"){
         const scopes=new Set(PILOT_SCOPE_OPTIONS.map(s=>s.id as string));
         if(input.scopes.some(s=>!scopes.has(s)))return error(400,"INVALID_SCOPE");
