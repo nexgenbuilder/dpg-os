@@ -19,7 +19,7 @@ export const PILOT_SCOPE_OPTIONS = [
 ] as const;
 export type AgentCenterConnection = {
   id: string; label: string; provider: ProviderId; scopes: string[];
-  status: "active" | "suspended" | "revoked"; expiresAt: number; delegationExpiresAt: number | null;
+  status: "active" | "suspended" | "revoked"; expiresAt: number; delegationExpiresAt: number | null; firstSeenAt?:number|null; lastSeenAt?:number|null; credentialExpiresAt?:number|null;
 };
 export type AgentCenterActivity = { executionId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed"; createdAt: string };
 export type AgentCenterTool = { name: string; module: string; scopes: readonly string[]; risk: string };

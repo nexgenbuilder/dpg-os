@@ -22,6 +22,7 @@ export type AgentSessionDependencies = {
   reviewedTools: readonly string[];
   teamMode?: boolean;
   taskActionsEnabled?: boolean;
+  recordContact?: (connectionId:string,employeeId:string,revision:number)=>Promise<void>;
 };
 export async function openPilotSession(deps: AgentSessionDependencies, credential: unknown) {
   const grant = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential,Date.now(),deps.teamMode===true);
@@ -47,6 +48,7 @@ export async function listPilotTools(deps: AgentSessionDependencies, credential:
     return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
   });
   const actions=deps.taskActionsEnabled&&permitsTaskRequests(session.roles,session.grant.scopes)?TASK_ACTION_TOOLS.map(t=>({...t,version:"1.0.0",inputSchema:operationInputSchema(t.inputSchema)})):[];
+  if(deps.recordContact)await deps.recordContact(session.grant.connectionId,session.grant.employeeId,session.grant.revision);
   return [...tools,...actions];
 }
 export async function runPilotTool(deps: AgentSessionDependencies, credential: unknown, name: string, input: unknown) {
@@ -67,5 +69,6 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   if(!employee?.active||employee.userId!==current.employeeId||(result.status==="completed"&&!hasEmployeeOperation(employee.roles,policyName)))return null;
   const finalRoles=recognizedRoles(finalContext.roles).filter(r=>employee.roles.includes(r));
   if(finalRoles.join("|")!==session.roles.join("|") || (result.status==="completed"&&!hasEmployeeOperation(finalRoles,policyName)))return null;
+  if(result.status==="completed"&&deps.recordContact)await deps.recordContact(current.connectionId,current.employeeId,current.revision);
   return result;
 }

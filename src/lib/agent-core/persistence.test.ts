@@ -20,6 +20,7 @@ beforeEach(async () => {
   pg = new PGlite();
   await pg.exec("create role anon; create role authenticated;");
   await pg.exec(schema);
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0033_agent_connection_contacts.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -265,6 +266,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     const manage = (action: string) => admin({ action, connectionId, consent: true });
     const list = (credential: string) => request("/api/agent/v1/tools", credential);
     expect((await list(token)).status).toBe(401);
+    expect((await (await admin()).json()).connections[0]).toMatchObject({firstSeenAt:null,lastSeenAt:null});
     expect((await manage("authorize")).status).toBe(200);
     expect(await (await list(token)).json()).toMatchObject({ tools: [{ name: "sales_pipeline" }] });
     const execute = (name: string) => request("/api/agent/v1/execute", token, { name, input: {} });
@@ -287,6 +289,8 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     });
     const snapshot = await (await admin()).json();
     expect(snapshot.activity).toHaveLength(6);
+    expect(snapshot.connections[0].firstSeenAt).toEqual(expect.any(Number));
+    expect(snapshot.connections[0].lastSeenAt).toBeGreaterThanOrEqual(snapshot.connections[0].firstSeenAt);
     expect(JSON.stringify(snapshot)).not.toContain(human);
     expect(JSON.stringify(snapshot)).not.toContain(token);
     failBusinessRead=false;
@@ -323,6 +327,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     const next = (await rotated.json()).token;
     expect((await list(token)).status).toBe(401);
     expect((await list(next)).status).toBe(401);
+    expect((await (await admin()).json()).connections.find((c:{id:string})=>c.id===connectionId)).toMatchObject({firstSeenAt:null,lastSeenAt:null});
     expect((await manage("authorize")).status).toBe(200);
     expect((await list(next)).status).toBe(200);
     expect((await manage("revoke")).status).toBe(200);

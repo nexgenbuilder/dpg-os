@@ -6,7 +6,7 @@ import { recognizedRoles, EMPLOYEE_PACKS } from "@/lib/agent-core/employee-packs
 import { OsCard, OsMetric, OsPageHeader, OsSectionTitle } from "./os-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
-import { AGENT_CENTER_PATH, PROVIDERS, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot, type ProviderId } from "@/lib/agent-core/agent-center-contract";
+import { AGENT_CENTER_PATH, PROVIDERS, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot, type AgentCenterConnection, type ProviderId } from "@/lib/agent-core/agent-center-contract";
 
 async function requestCenter<T>(body?: object):Promise<T> {
   const {data,error}=await supabase.auth.getSession();
@@ -29,6 +29,14 @@ const button="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-f
 const secondary="rounded-lg border border-[var(--os-border)] px-3 py-2 text-sm font-medium disabled:opacity-40";
 const field="w-full rounded-lg border border-[var(--os-border)] bg-background px-3 py-2 text-sm";
 const fmt=(n:number)=>new Date(n).toLocaleString();
+function connectionState(c:AgentCenterConnection,enabled:boolean,now=Date.now()){
+ if(c.status==="revoked")return "Disconnected";
+ if(c.status==="suspended")return "Suspended";
+ if(c.expiresAt<=now||c.credentialExpiresAt===null||(c.credentialExpiresAt!==undefined&&c.credentialExpiresAt<=now))return "Credential expired";
+ if(!c.delegationExpiresAt||c.delegationExpiresAt<=now)return "Authorization required";
+ if(!enabled)return "Discovery only";
+ return c.firstSeenAt?"Connected":"Awaiting first contact";
+}
 export function AgentCenter(){
   const {data:employee,isLoading:loadingEmployee}=useOsSession();
   const roles=recognizedRoles(employee?.roles);
@@ -38,7 +46,7 @@ export function AgentCenter(){
 }
 function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnType<typeof recognizedRoles>}){
   const qc=useQueryClient();
-  const query=useQuery({queryKey:["agent-center",employeeId],queryFn:()=>requestCenter<AgentCenterSnapshot>(),retry:false,refetchOnWindowFocus:false});
+  const query=useQuery({queryKey:["agent-center",employeeId],queryFn:()=>requestCenter<AgentCenterSnapshot>(),retry:false,refetchOnWindowFocus:true,refetchInterval:30000});
   const [provider,setProvider]=useState<ProviderId>("muse");
   const [label,setLabel]=useState("Personal agent");
   const [scopes,setScopes]=useState<string[]>([]);
@@ -52,7 +60,7 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
   const allowedScopes=new Set(data?.tools.flatMap(t=>[...t.scopes])??[]);
   const selectedScopes=scopes.filter(s=>allowedScopes.has(s));
   const eligible=data?.tools.filter(t=>t.scopes.every(s=>selectedScopes.includes(s)))??[];
-  const live=data?.connections.filter(c=>c.status==="active"&&c.expiresAt>Date.now()&&c.delegationExpiresAt!==null&&c.delegationExpiresAt>Date.now()).length??0;
+  const live=data?.connections.filter(c=>connectionState(c,data.externalReadsEnabled)==="Connected").length??0;
   async function mutate(payload:object){
     if(!available||busy)return;
     setBusy(true);setNotice("");setIssued(null);
@@ -81,7 +89,7 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
     </>}
     <div className="grid gap-3 sm:grid-cols-3">
       <OsMetric label="Registered connections" value={available?String(data?.connections.length??0):"—"} icon={<Bot className="h-4 w-4"/>}/>
-      <OsMetric label="Current delegation grants" value={available?String(live):"—"} hint="Does not confirm provider connectivity" icon={<Plug className="h-4 w-4"/>}/>
+      <OsMetric label="Connected assistants" value={available?String(live):"—"} hint="Verified credential contact; not continuous online presence" icon={<Plug className="h-4 w-4"/>}/>
       <OsMetric label="Reviewed pilot tools" value={available?String(data?.tools.length??0):"—"} icon={<ShieldCheck className="h-4 w-4"/>}/>
     </div>
     <div className="grid gap-5 xl:grid-cols-2">
@@ -99,7 +107,7 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
         </form>
       </OsCard>
       <div className="space-y-5">
-        <OsCard><OsSectionTitle>My connections</OsSectionTitle>{!available?<p className="text-sm text-muted-foreground">Connection records unavailable.</p>:!data?.connections.length?<p className="text-sm text-muted-foreground">No connections registered.</p>:data.connections.map(c=><div key={c.id} className="border-t border-[var(--os-border)] py-4 first:border-t-0"><div className="flex justify-between gap-2"><div><p className="break-all font-semibold">{c.label}</p><p className="text-xs text-muted-foreground">{PROVIDERS.find(p=>p.id===c.provider)?.name??c.provider} · {c.status}</p></div><KeyRound className="h-5 w-5 text-muted-foreground"/></div><p className="mt-2 text-xs text-muted-foreground">Credential expires: {fmt(c.expiresAt)}<br/>Delegation: {c.delegationExpiresAt&&c.delegationExpiresAt>Date.now()?`Until ${fmt(c.delegationExpiresAt)}`:"Not authorized"}</p><p className="mt-2 text-xs">{c.scopes.join(" · ")}</p>{c.status==="active"&&<div className="mt-3 flex flex-wrap gap-2"><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Authorize this scoped agent session for up to 15 minutes?"))void mutate({action:"authorize",connectionId:c.id,consent:true});}}>Authorize session</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Rotate this credential? The old credential and delegation will stop working."))void mutate({action:"rotate",connectionId:c.id,consent:true});}}>Rotate</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Revoke this connection and its credentials?"))void mutate({action:"revoke",connectionId:c.id,consent:true});}}>Revoke</button></div>}</div>)}</OsCard>
+        <OsCard><OsSectionTitle>My connections</OsSectionTitle>{!available?<p className="text-sm text-muted-foreground">Connection records unavailable.</p>:!data?.connections.length?<p className="text-sm text-muted-foreground">No connections registered.</p>:data.connections.map(c=><div key={c.id} className="border-t border-[var(--os-border)] py-4 first:border-t-0"><div className="flex justify-between gap-2"><div><p className="break-all font-semibold">{c.label}</p><p className="text-xs text-muted-foreground">{PROVIDERS.find(p=>p.id===c.provider)?.name??c.provider} · {connectionState(c,data.externalReadsEnabled)}</p></div><KeyRound className="h-5 w-5 text-muted-foreground"/></div><p className="mt-2 text-xs text-muted-foreground">Connection expires: {fmt(c.expiresAt)}<br/>Delegation: {c.delegationExpiresAt&&c.delegationExpiresAt>Date.now()?`Until ${fmt(c.delegationExpiresAt)}`:"Not authorized"}</p><p className="mt-2 text-xs">{c.scopes.join(" · ")}</p><p className="mt-2 text-xs text-muted-foreground">First verified contact: {c.firstSeenAt?fmt(c.firstSeenAt):"Not yet"}<br/>Last verified contact: {c.lastSeenAt?fmt(c.lastSeenAt):"Not yet"}</p>{c.status==="active"&&<div className="mt-3 flex flex-wrap gap-2"><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Authorize this scoped agent session for up to 15 minutes?"))void mutate({action:"authorize",connectionId:c.id,consent:true});}}>Authorize session</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Rotate this credential? The old credential and delegation will stop working."))void mutate({action:"rotate",connectionId:c.id,consent:true});}}>Rotate</button><button className={secondary} disabled={busy} onClick={()=>{if(window.confirm("Disconnect this assistant and revoke its credentials?"))void mutate({action:"revoke",connectionId:c.id,consent:true});}}>Disconnect</button></div>}</div>)}</OsCard>
         {issued&&<OsCard className="border-accent/40"><OsSectionTitle>One-time connection credential</OsSectionTitle><p className="mb-2 text-xs text-muted-foreground">Store securely in the approved agent client. This credential is not a database token and does not authorize a session by itself.</p><code className="block break-all rounded bg-background p-3 text-xs">{issued.token}</code><div className="mt-3 flex gap-2"><button className={secondary} disabled={!navigator.clipboard} onClick={()=>void navigator.clipboard.writeText(issued.token).then(()=>setNotice("Credential copied.")).catch(()=>setNotice("Unable to copy."))}>Copy</button><button className={secondary} onClick={()=>setIssued(null)}>Dismiss credential</button></div></OsCard>}
         <OsCard><OsSectionTitle>Setup guide</OsSectionTitle><div className="space-y-3">{["Create a scoped DPG connection","Authorize a short-lived employee session","Configure a compatible client using its secure connection settings","Test discovery and an approved read operation"].map((s,i)=><div key={s} className="flex items-center gap-2 text-sm"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-accent">{i+1}</span>{s}<ChevronRight className="ml-auto h-4 w-4 text-muted-foreground"/></div>)}</div><p className="mt-4 text-xs text-muted-foreground">MCP: /api/mcp (Streamable HTTP, bearer credential). Operator: GET /api/agent/v1/tools and POST /api/agent/v1/execute. Provider-specific support and OAuth compatibility must be verified; no embedded model is required for these reads.</p></OsCard>
       </div>
