@@ -3,6 +3,7 @@ export const DURABLE_OPERATOR_PATHS={
  tools:"/api/agent/v2/tools",
  execute:"/api/agent/v2/execute",
 } as const;
+export const DURABLE_MCP_PATH="/api/mcp/v2";
 export const DURABLE_READ_TOOLS=["my_work_summary"] as const;
 export const DURABLE_WORK_TOOL={
  name:"my_work_summary",version:"1.0.0",module:"work",risk:"internal",scopes:["work.read"],

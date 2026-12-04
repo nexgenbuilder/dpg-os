@@ -33,7 +33,7 @@ export function createPilotRuntime(input: {
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
     recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
   const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
-  return { connections, delegation, sessions,durable:durable?.operator,
+  return { connections, delegation, sessions,durable:durable?.operator,durableMcp:durable?.mcp,
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
       durableRuntime:durable,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),

@@ -2,7 +2,7 @@ import {boundedBody,jsonResponse} from "./transport-utils";
 import {DURABLE_OPERATOR_PATHS,DURABLE_WORK_TOOL} from "./durable-operator-contract";
 import type {DurableAccessLease} from "./durable-authorization";
 type Issued={accessToken:string;refreshToken:string;expiresAt:number;generation:number;lease:DurableAccessLease};
-type Dependencies={
+export type DurableOperatorDependencies={
  allowRequest:(request:Request)=>Promise<boolean>;
  allowedOrigins:readonly string[];
  authenticate:(token:unknown)=>Promise<DurableAccessLease|null>;
@@ -19,7 +19,7 @@ const tokenPattern=/^dpg_(access|refresh)_v1\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4
 /** Custom Operator exchange, not a standards-compliant OAuth endpoint.
  * Access and refresh credentials are never returned except on successful
  * issuance/rotation. No caller-supplied employee identity or scopes. */
-export function createDurableOperatorHandler(deps:Dependencies){
+export function createDurableOperatorHandler(deps:DurableOperatorDependencies){
  return async (request:Request):Promise<Response>=>{
   try{
    const origin=request.headers.get("origin");
