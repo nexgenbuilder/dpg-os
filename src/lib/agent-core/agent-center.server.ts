@@ -1,3 +1,5 @@
+import {TASK_ACTION_TOOLS} from "./external-task-contract";
+import {permitsTaskRequests,readOwnTaskRequests,decideExternalTask} from "./external-task.server";
 import {hasEmployeeOperation,recognizedRoles} from "./employee-packs";
 import { z } from "zod";
 import { readAssistantContext } from "../assistant/context.server";
@@ -12,10 +14,11 @@ import { boundedBody, jsonResponse } from "./transport-utils";
 const uuid = z.string().uuid();
 const consent = z.literal(true);
 const requestSchema = z.discriminatedUnion("action", [
-  z.object({action:z.literal("create"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.array(z.string()).min(1).max(8),days:z.number().int().min(1).max(30),consent}).strict(),
+  z.object({action:z.literal("create"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.array(z.string()).min(1).max(9),days:z.number().int().min(1).max(30),consent}).strict(),
   z.object({action:z.literal("authorize"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("rotate"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("revoke"),connectionId:uuid,consent}).strict(),
+  z.object({action:z.literal("decide_task"),requestId:uuid,decision:z.enum(["APPROVED","REJECTED"]),consent}).strict(),
 ]);
 const error = (status:number, code:string) => jsonResponse(status,{error:{code}});
 export type AgentCenterDependencies = {
@@ -25,6 +28,7 @@ export type AgentCenterDependencies = {
   allowedOrigins: readonly string[];
   reviewedTools: readonly string[];
   teamMode?: boolean;
+  taskActionsEnabled?: boolean;
   allowRequest(request:Request):Promise<boolean>;
   /** Must independently verify recent human authorization, not an agent token. */
   verifyHumanMutation(request:Request, employeeId:string, sessionId:string):Promise<boolean>;
@@ -50,11 +54,17 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
           !(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       const employee=await deps.employeeLookup(ctx.userId);
       if(!employee?.active||employee.userId!==ctx.userId||!(deps.teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
+      const effectiveRoles=recognizedRoles(ctx.roles).filter(r=>employee.roles.includes(r));
+      const effectiveContext={...ctx,roles:effectiveRoles,isAdmin:effectiveRoles.includes("owner_admin")};
+      const actionEnabled=deps.taskActionsEnabled===true&&permitsTaskRequests(effectiveRoles);
+      const availableTools=[
+       ...Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(effectiveRoles,name)).map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk})),
+       ...(actionEnabled?TASK_ACTION_TOOLS.map(t=>({name:t.name,module:t.module,scopes:t.scopes,risk:t.risk})):[])
+      ];
       if(request.method==="GET"){
         const snapshot=await deps.reader(ctx.userId);
-        const tools=Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(ctx.roles,name)&&hasEmployeeOperation(employee.roles,name))
-          .map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk}));
-        return jsonResponse(200,{...snapshot,tools,externalReadsEnabled:externalReadsVerified()} satisfies AgentCenterSnapshot);
+        const taskRequests=actionEnabled?await readOwnTaskRequests(effectiveContext):[];
+        return jsonResponse(200,{...snapshot,tools:availableTools,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
       }
       if(!(await deps.verifyHumanMutation(request,ctx.userId,claims.sessionId))) return error(403,"HUMAN_CONFIRMATION_REQUIRED");
       if(request.headers.get("content-type")?.split(";")[0]?.trim()!=="application/json") return error(415,"JSON_REQUIRED");
@@ -66,12 +76,16 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       if(input.action==="create"){
         const scopes=new Set(PILOT_SCOPE_OPTIONS.map(s=>s.id as string));
         if(input.scopes.some(s=>!scopes.has(s)))return error(400,"INVALID_SCOPE");
-        // A connection with no reviewed, granted tool is not useful.
-        if(!Object.entries(OPERATION_METADATA).some(([n,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(n)&&hasEmployeeOperation(ctx.roles,n)&&hasEmployeeOperation(employee.roles,n)&&m.scopes.every(s=>input.scopes.includes(s))))return error(409,"NO_REVIEWED_TOOLS");
-        const permittedScopes=new Set(Object.entries(OPERATION_METADATA).filter(([n,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(n)&&hasEmployeeOperation(ctx.roles,n)&&hasEmployeeOperation(employee.roles,n)).flatMap(([,m])=>[...m.scopes] as string[]));
+        if(!availableTools.some(t=>t.scopes.every(s=>input.scopes.includes(s))))return error(409,"NO_REVIEWED_TOOLS");
+        const permittedScopes=new Set(availableTools.flatMap(t=>[...t.scopes] as string[]));
         if(input.scopes.some(scope=>!permittedScopes.has(scope)))return error(400,"INVALID_SCOPE");
         const issued=await provisionPilotConnection(store,employee,{provider:input.provider,label:input.label,scopes:input.scopes,expiresAt:now+input.days*86400000},now,deps.teamMode===true);
         return jsonResponse(201,{connectionId:issued.connection.id,token:issued.token});
+      }
+      if(input.action==="decide_task"){
+        if(!actionEnabled)return error(403,"ACTION_REQUESTS_DISABLED");
+        const result=await decideExternalTask(effectiveContext,input.requestId,input.decision,id=>store.findByConnectionId(id));
+        return result?jsonResponse(200,{ok:true,result}):error(409,"ACTION_REQUEST_UNAVAILABLE");
       }
       const connection=await store.findByConnectionId(input.connectionId);
       if(!connection||connection.employeeId!==employee.userId) return error(404,"CONNECTION_NOT_FOUND");

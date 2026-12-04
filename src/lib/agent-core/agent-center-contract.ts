@@ -15,6 +15,7 @@ export const PILOT_SCOPE_OPTIONS = [
   { id:"materials.read", label:"Materials and rates" },
   { id:"documents.read", label:"Bid documents" },
   { id:"media.read", label:"Media records" },
+  { id:"work.propose", label:"Request task creation for employee review" },
 ] as const;
 export type AgentCenterConnection = {
   id: string; label: string; provider: ProviderId; scopes: string[];
@@ -22,7 +23,10 @@ export type AgentCenterConnection = {
 };
 export type AgentCenterActivity = { executionId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed"; createdAt: string };
 export type AgentCenterTool = { name: string; module: string; scopes: readonly string[]; risk: string };
+export type AgentTaskReview={requestId:string;connectionId:string;connectionRevision:number;status:string;title:string;description:string;priority:string;dueAt:string;expiresAt:string;taskId:string|null};
 export type AgentCenterSnapshot = {
+  externalTaskRequestsEnabled?:boolean;
+  taskRequests?:AgentTaskReview[];
   externalReadsEnabled: boolean;
   connections: AgentCenterConnection[]; activity: AgentCenterActivity[];
   tools: AgentCenterTool[];

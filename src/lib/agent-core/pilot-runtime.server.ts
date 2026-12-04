@@ -15,6 +15,7 @@ export function createPilotRuntime(input: {
   isSessionActive: (employeeId: string, sessionId: string) => Promise<boolean>;
   reviewedTools: readonly string[];
   teamMode?: boolean;
+  taskActionsEnabled?: boolean;
   allowedOrigins: readonly string[];
   allowRequest: (request: Request) => Promise<boolean>;
   verifyHumanMutation: (request: Request, employeeId: string, sessionId: string) => Promise<boolean>;
@@ -24,11 +25,11 @@ export function createPilotRuntime(input: {
   const delegation = { connections, delegations, encryptionKey: input.encryptionKey, isSessionActive: input.isSessionActive, teamMode:input.teamMode===true };
   const sessions: AgentSessionDependencies = { store: connections, employeeLookup: input.employeeLookup,
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
-    reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true };
+    reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
   return { connections, delegation, sessions,
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      reviewedTools: input.reviewedTools,teamMode:input.teamMode===true }),
+      reviewedTools: input.reviewedTools,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

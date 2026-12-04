@@ -1,3 +1,4 @@
+import {externalTaskRequestsVerified} from "./pilot-gates.server";
 import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier } from "./platform-session.server";
@@ -88,6 +89,7 @@ export async function getPlatformPilotRuntime() {
       encryptionKey: key,
       reviewedTools: reviewed,
       teamMode,
+      taskActionsEnabled:externalTaskRequestsVerified(),
       allowedOrigins: [origin],
       allowRequest,
       ...verifier,

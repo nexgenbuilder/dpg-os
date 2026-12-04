@@ -1,3 +1,4 @@
+import {TASK_PROPOSAL_SCOPE} from "./external-task-contract";
 import { recognizedRoles } from "./employee-packs";
 import { randomUUID } from "node:crypto";
 import { createAgentCredential, matchCredentialDigest, parseAgentCredential } from "./credentials.server";
@@ -35,6 +36,7 @@ export type EmployeeLookup = (employeeId: string) => Promise<VerifiedEmployee | 
 
 const readScopes = new Set<string>(Object.values(OPERATION_METADATA)
   .filter(op => op.risk !== "approval").flatMap(op => [...op.scopes]));
+readScopes.add(TASK_PROPOSAL_SCOPE);
 const providers = new Set(["muse", "dots", "claude", "other"]);
 export function isEligibleEmployee(employee: VerifiedEmployee | null, teamMode=false): employee is VerifiedEmployee {
   return !!employee?.active && !!employee.userId && (teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"));
@@ -46,7 +48,7 @@ function expiry(now: number, expiresAt: number) {
   }
 }
 function scopesForPilot(scopes: readonly string[]): string[] {
-  if (!scopes.length || scopes.some(scope => !readScopes.has(scope))) throw new Error("Pilot connections require explicit read-only scopes.");
+  if (!scopes.length || scopes.some(scope => !readScopes.has(scope))) throw new Error("Connections require explicit reviewed read or task-proposal scopes.");
   return [...new Set(scopes)].sort();
 }
 /** Only call from a verified human session, never from an agent request. */
