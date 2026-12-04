@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlatformSettings } from "./platform-runtime.server";
-import { externalReadsVerified,durableAuthorizationVerified } from "./pilot-gates.server";
+import { externalReadsVerified,durableAuthorizationVerified,nativeOAuthVerified } from "./pilot-gates.server";
 import { createAgentDispatcher, dispatchAgentRoute } from "./pilot-router.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { buildBusinessOperations } from "./operations.server";
@@ -20,6 +20,7 @@ beforeEach(() => {
     DPG_AGENT_REVIEWED_TOOLS: "sales_pipeline",
     DPG_AGENT_EXTERNAL_READS: "",
     DPG_AGENT_DURABLE_AUTHORIZATION:"",
+    DPG_AGENT_NATIVE_OAUTH:"",
     DPG_AGENT_PILOT_MODE: "",
     DPG_AGENT_OWNER_CATALOG: "",
     DPG_AGENT_EMPLOYEE_ENROLLMENT: "",
@@ -129,4 +130,23 @@ it("durable routes remain independently gated and do not fall back to the legacy
  const enabled=createAgentDispatcher(async()=>({center:pilot,operator:pilot,mcp:pilot,durable}),externalReadsVerified);
  expect(await (await enabled(request)).text()).toBe("durable");
  expect(durable).toHaveBeenCalledTimes(1);
+});
+
+it("keeps OAuth metadata and resource routes behind their independent runtime gate",async()=>{
+ const legacy=vi.fn(async()=>new Response("legacy"));
+ const oauth=vi.fn(async()=>new Response("oauth"));
+ const paths=["/.well-known/oauth-authorization-server","/.well-known/oauth-protected-resource/api/mcp/oauth","/api/mcp/oauth","/api/agent/oauth/authorize","/api/agent/oauth/consent","/api/agent/oauth/token"];
+ const request=(path:string)=>new Request("https://example.invalid"+path);
+ const disabled=createAgentDispatcher(async()=>({center:legacy,operator:legacy,mcp:legacy}),externalReadsVerified);
+ vi.stubEnv("DPG_AGENT_EXTERNAL_READS","authorization-verified");
+ vi.stubEnv("DPG_AGENT_DURABLE_AUTHORIZATION","authorization-verified");
+ expect(nativeOAuthVerified()).toBe(false);
+ for(const path of paths)expect(await (await disabled(request(path))).json()).toMatchObject({error:{code:"OAUTH_DISABLED"}});
+ expect(legacy).not.toHaveBeenCalled();
+ vi.stubEnv("DPG_AGENT_NATIVE_OAUTH","authorization-verified");
+ expect(nativeOAuthVerified()).toBe(true);
+ const enabled=createAgentDispatcher(async()=>({center:legacy,operator:legacy,mcp:legacy,oauth}),externalReadsVerified);
+ for(const path of paths)expect(await (await enabled(request(path))).text()).toBe("oauth");
+ expect(oauth).toHaveBeenCalledTimes(paths.length);
+ expect(legacy).not.toHaveBeenCalled();
 });

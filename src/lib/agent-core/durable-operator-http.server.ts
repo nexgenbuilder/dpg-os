@@ -60,6 +60,8 @@ export function createDurableOperatorHandler(deps:DurableOperatorDependencies){
    const result=await deps.readWork(token,body.input);
    if(!result)return fail(401,"CONNECTION_UNAVAILABLE");
    await deps.recordContact(grant.connectionId,grant.employeeId,grant.securityRevision);
+   const current=await deps.authenticate(token);
+   if(!current||current.connectionId!==grant.connectionId||current.employeeId!==grant.employeeId||current.securityRevision!==grant.securityRevision||!current.scopes.includes("work.read"))return fail(401,"CONNECTION_UNAVAILABLE");
    return jsonResponse(200,result);
   }catch{return fail(503,"DURABLE_OPERATOR_UNAVAILABLE");}
  };

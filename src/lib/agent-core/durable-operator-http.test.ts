@@ -36,6 +36,14 @@ describe("durable Operator transport",()=>{
   expect((await f.request(paths.refresh,pair.refreshToken,{})).status).toBe(401);
   expect((await f.request(paths.execute,pair.accessToken,{name:"my_work_summary",input:{}})).status).toBe(401);
  });
+ it("suppresses a completed read when contact recording observes a concurrent disconnect",async()=>{
+  const f=fixture();
+  f.deps.recordContact.mockImplementationOnce(async()=>{f.revoke();});
+  const response=await f.request(paths.execute,f.tokens().access,{name:"my_work_summary",input:{}});
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({error:{code:"CONNECTION_UNAVAILABLE"}});
+  expect(f.deps.readWork).toHaveBeenCalledTimes(1);
+ });
  it("denies wrong credential type, unreviewed writes, identity input, origins and request budget",async()=>{
   const f=fixture(),{access,refresh}=f.tokens();
   expect((await f.request(paths.tools,refresh)).status).toBe(401);
