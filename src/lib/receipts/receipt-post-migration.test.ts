@@ -34,6 +34,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0046_receipt_review_drafts.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0047_receipt_pdf_support.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0048_receipt_draft_originals.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0049_receipt_batch_recognition.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -167,4 +168,20 @@ it("retains draft original privately and makes the same path available to financ
  await asUser(actor);await post(10,hash(1));expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
  await asUser(peer);expect((await pg.query("select name from storage.objects")).rows).toEqual([{name:path(10,hash(1))}]);
  await asUser(inactive);expect((await pg.query("select name from storage.objects")).rows).toEqual([]);
+});
+
+it("requires release and retained blank draft, consumes immutable recognition reservations",async()=>{
+ const blank={"vendor":null,"date":null,"receiptNumber":null,"currency":null,"items":[{"description":"","sku":null,"quantity":null,"unit":null,"unitPrice":null,"lineTotal":null}],"subtotal":null,"tax":null,"discount":null,"otherCharges":null,"total":null,"warnings":[]};
+ const reserve=()=>pg.query("insert into public.receipt_recognition_attempts(draft_id,draft_revision) values($1,1) returning id",[id(10)]);
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review) values($1,$2,'image/png',100,$3::jsonb)",[id(10),hash(1),JSON.stringify(blank)]);
+ await expect(reserve()).rejects.toThrow();
+ await expect(pg.exec("update public.receipt_batch_recognition_release set enabled=true")).rejects.toThrow();
+ await pg.exec("reset role;update public.receipt_batch_recognition_release set enabled=true");await asUser(actor);
+ await expect(reserve()).rejects.toThrow();await original(10,hash(1));await reserve();
+ await expect(reserve()).rejects.toThrow();
+ await expect(pg.exec("delete from public.receipt_recognition_attempts")).rejects.toThrow();
+ await pg.query("update public.expense_receipt_drafts set review=$1::jsonb,revision=2 where id=$2",[JSON.stringify(draft),id(10)]);
+ await expect(pg.query("insert into public.receipt_recognition_attempts(draft_id,draft_revision) values($1,2)",[id(10)])).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+ await asUser(outsider);expect((await pg.query("select id from public.receipt_recognition_attempts")).rows).toEqual([]);
 });

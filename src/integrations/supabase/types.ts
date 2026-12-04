@@ -1916,6 +1916,13 @@ export type Database = {
         Update:never
         Relationships:[]
       }
+      receipt_batch_recognition_release: {Row:{singleton:boolean;enabled:boolean};Insert:never;Update:never;Relationships:[]}
+      receipt_recognition_attempts: {
+        Row:{id:string;owner_id:string;draft_id:string;draft_revision:number;reserved_at:string}
+        Insert:{draft_id:string;draft_revision:number}
+        Update:never
+        Relationships:[]
+      }
       expense_receipt_drafts: {
         Row:{id:string;owner_id:string;source_sha256:string;source_mime:string;source_size:number;review:Json;project_id:string|null;attribution_chosen:boolean;category:string;revision:number;archived:boolean;created_at:string;updated_at:string}
         Insert:{id:string;source_sha256:string;source_mime:string;source_size:number;review:Json;project_id:string|null;attribution_chosen:boolean;category:string}

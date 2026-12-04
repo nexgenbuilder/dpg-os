@@ -5,3 +5,8 @@ export const extractReceiptFn=createServerFn({method:"POST"}).middleware([requir
  const {extractReceipt}=await import("./receipt-intake.server");
  return extractReceipt(context.supabase,context.userId,data);
 });
+
+export const recognizeSavedReceiptFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),revision:z.number().int().positive()}).strict().parse(d)).handler(async({data,context})=>{
+ const {recognizeSavedReceipt}=await import("./receipt-batch-recognition.server");
+ return recognizeSavedReceipt(context.supabase,context.userId,data);
+});
