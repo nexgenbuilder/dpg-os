@@ -1,3 +1,5 @@
+import { findTradeRates } from "../estimating/trade-rates.server";
+import { studioProgress } from "../estimating/studio-progress";
 import { reconcileInvoices } from "./receivables";
 import { readCompleteRows, requireQuery } from "./complete-rows";
 import { calcProjectBudget } from "../estimating/calc";
@@ -768,25 +770,37 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { found: false, message: "That is not a valid version id." };
         const { data: version } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
         if (!version) return { found: false, message: "That version was not found or you cannot see it." };
-        const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at").eq("version_id", version_id).order("sort_order");
+        const scopes=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_scopes")
+          .select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at",{count:"exact"})
+          .eq("version_id",version_id).order("sort_order").order("id").range(from,to));
         const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
-        const { loadProposal } = await import("@/lib/proposals/documents.server");
+        const { loadProposal } = await import("../proposals/documents.server");
         let proposal: Awaited<ReturnType<typeof loadProposal>>["proposal"] | null = null;
         try { proposal = (await loadProposal(ctx.supabase, version_id)).proposal; } catch { proposal = null; }
-        const scopeIds = (scopes ?? []).map((x) => x.id);
-        const { data: lines } = scopeIds.length ? await ctx.supabase.from("estimate_cost_lines").select("scope_id, unit_cost, line_type").in("scope_id", scopeIds) : { data: [] };
-        const { data: questions } = await ctx.supabase.from("estimate_open_questions").select("question, status, answer, blocks_pricing").eq("version_id", version_id).limit(50);
+        const lines=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_cost_lines")
+          .select("id,scope_id,unit_cost,line_type,estimate_scopes!inner(version_id)",{count:"exact"})
+          .eq("estimate_scopes.version_id",version_id).order("id").range(from,to));
+        const questions=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_open_questions")
+          .select("id,question,status,answer,blocks_pricing",{count:"exact"}).eq("version_id",version_id).order("id").range(from,to));
+        const unpricedByScope = new Map<string, number>();
+        for (const line of lines) {
+          const unpriced = line.line_type !== "ALLOWANCE" && Number(line.unit_cost) === 0;
+          unpricedByScope.set(line.scope_id, (unpricedByScope.get(line.scope_id) ?? 0) + Number(unpriced));
+        }
         return {
+          bidStudio: studioProgress({status:version.status,scopeCount:scopes.length,lineCount:lines.length,sellingPrice:version.selling_price}),
+          proposalPath: `/os/proposal/${version.id}`,
+          pricingQuestions: questions.filter(q=>q.status==="OPEN" && q.blocks_pricing).length,
           found: true,
-          openQuestions: (questions ?? []).filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
-          answeredQuestions: (questions ?? []).filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
+          openQuestions: questions.filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
+          answeredQuestions: questions.filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
           estimateId: version.estimate_id,
           status: version.status,
           editable: ["DRAFT", "IN_REVIEW"].includes(version.status),
           version: version.version_number,
           basePrice: proposal?.baseContractPrice ?? null,
           ...(canCost ? { sellingPrice: Number(version.selling_price) } : {}),
-          scopes: (scopes ?? []).map((x) => ({
+          scopes: scopes.map((x) => ({
             id: x.id,
             name: x.name,
             quantity: Number(x.quantity),
@@ -795,8 +809,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             method: x.execution_method,
             revision: x.updated_at,
             hasCustomerDescription: Boolean(x.customer_description),
-            unpricedLines: (lines ?? []).filter((l) => l.scope_id === x.id && l.line_type !== "ALLOWANCE" && Number(l.unit_cost) === 0).length,
-            hasLines: (lines ?? []).some((l) => l.scope_id === x.id),
+            unpricedLines: unpricedByScope.get(x.id) ?? 0,
+            hasLines: unpricedByScope.has(x.id),
           })),
           note: "Prices come only from DPG's pricing engine and price lists. If a scope has no lines or unpriced lines, ask the person to choose the rate in the estimate workspace; never invent a price.",
         };
@@ -958,6 +972,12 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const pick = (x: typeof r.base) => ({ projectedCost: x.projectedCost, sellingPrice: x.sellingPrice, profit: x.projectedProfit, marginPercent: x.marginPercent });
         return { ok: true, saved: pick(r.base), whatIf: pick(r.scenario), costChange: r.costDelta, priceChange: r.priceDelta, profitChange: r.profitDelta, note: "Nothing was saved. This is a what-if." };
       },
+    }),
+
+    find_trade_rates: defineOperation({
+      description: "Look up saved current labor rates by labor class, or subcontractor rates by trade. Results include the source rate ID, unit and effective date for an estimator to review in Bid Studio. This lookup does not price or change a saved version.",
+      inputSchema: z.object({kind:z.enum(["LABOR","SUBCONTRACT"]),search:z.string()}).strict(),
+      execute: async ({kind,search})=>findTradeRates(ctx,kind,search),
     }),
 
     find_vendor_prices: defineOperation({
@@ -1528,6 +1548,7 @@ export const TOOL_LABELS: Record<string, string> = {
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
+  find_trade_rates: "Find labor or subcontract rates",
   find_vendor_prices: "Vendor prices",
   what_if_estimate: "What-if pricing",
   search_bid_documents: "Search project documents",

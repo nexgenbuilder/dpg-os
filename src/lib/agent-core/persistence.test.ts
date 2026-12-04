@@ -1,3 +1,4 @@
+import {readAssistantContext} from "../assistant/context.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { createPilotRuntime } from "./pilot-runtime.server";
 import { createAgentDispatcher } from "./pilot-router.server";
@@ -164,6 +165,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
   vi.stubEnv("SUPABASE_URL", origin);
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture");
   let failBusinessRead = false;
+  let activeProfile = true;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     if (
@@ -176,7 +178,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
       case "/auth/v1/user":
         return Response.json({ id: owner.userId, email: "owner@example.invalid" });
       case "/rest/v1/profiles":
-        return Response.json({ full_name: "Fixture owner" });
+        return Response.json({ full_name: "Fixture owner", is_active:activeProfile });
       case "/rest/v1/user_roles":
         return Response.json([{ role: "owner_admin" }]);
       case "/rest/v1/projects":
@@ -312,6 +314,10 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     await pg.exec("reset role");
     await pg.query("update public.profiles set is_active=true where id=$1",[owner.userId]);
     await pg.exec("set role dpg_agent_metadata");
+    activeProfile=false;
+    await expect(readAssistantContext(new Request(origin,{headers:{authorization:"Bearer "+human}}))).rejects.toMatchObject({status:403});
+    expect((await execute("sales_pipeline")).status).toBe(401);
+    activeProfile=true;
     const rotated = await manage("rotate");
     expect(rotated.status).toBe(200);
     const next = (await rotated.json()).token;
