@@ -55,3 +55,22 @@ CREATE VIEW public.expense_receipt_draft_queue WITH (security_invoker=true) AS
  FROM public.expense_receipt_drafts d;
 REVOKE ALL ON public.expense_receipt_draft_queue FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.expense_receipt_draft_queue TO authenticated;
+
+--> statement-breakpoint
+-- Also check the saved fingerprint at the database posting boundary for an
+-- employee's own resumed draft. The existing receipt validation still checks
+-- the original storage path, totals, actor and expense.
+CREATE FUNCTION public.guard_posted_receipt_draft() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE d public.expense_receipt_drafts%ROWTYPE; suffix text;
+BEGIN
+ SELECT * INTO d FROM public.expense_receipt_drafts WHERE id=NEW.expense_id AND owner_id=auth.uid() FOR UPDATE;
+ IF FOUND THEN
+  suffix:=CASE d.source_mime WHEN 'image/jpeg' THEN '.jpg' WHEN 'image/png' THEN '.png' ELSE '.webp' END;
+  IF d.archived OR NEW.sha256 IS DISTINCT FROM d.source_sha256 OR right(NEW.storage_path,length(suffix))<>suffix THEN
+   RAISE EXCEPTION 'Saved receipt original changed or draft archived';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_posted_receipt_draft() FROM PUBLIC,anon;
+CREATE TRIGGER a_guard_posted_receipt_draft BEFORE INSERT ON public.expense_receipts FOR EACH ROW EXECUTE FUNCTION public.guard_posted_receipt_draft();

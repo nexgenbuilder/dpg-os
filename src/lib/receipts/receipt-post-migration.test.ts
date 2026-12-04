@@ -31,6 +31,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0029_receipt_intake.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0044_receipt_allocation_plans.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0045_receipt_cost_publications.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0046_receipt_review_drafts.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -111,4 +112,28 @@ it("keeps plans inactive until release, publishes exact cost rows without duplic
  await expect(pg.exec("update public.expenses set project_id=null")).rejects.toThrow();
  await asUser(outsider);expect((await pg.query("select id from public.expense_project_cost_rows")).rows).toHaveLength(2);
  expect((await pg.query("select id from public.expense_receipt_allocation_plans")).rows).toEqual([]);
+});
+
+it("saves owner drafts without expense creation, rejects stale edits and changed source at posting",async()=>{
+ const save=(n:number,sha:string)=>pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review,project_id,attribution_chosen,category) values($1,$2,'image/png',100,$3::jsonb,$4,true,'Materials')",[id(n),sha,JSON.stringify(draft),project]);
+ await save(10,hash(1));expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+ await pg.exec("update public.expense_receipt_drafts set category='Supplies',revision=2");
+ await expect(pg.exec("update public.expense_receipt_drafts set category='Stale',revision=2")).rejects.toThrow();
+ await expect(pg.exec("update public.expense_receipt_drafts set source_sha256=repeat('2',64),revision=3")).rejects.toThrow();
+ await asUser(outsider);expect((await pg.query("select id from public.expense_receipt_draft_queue")).rows).toEqual([]);
+ await expect(save(11,hash(2))).rejects.toThrow();
+ await asUser(inactive);expect((await pg.query("select id from public.expense_receipt_drafts")).rows).toEqual([]);
+ await asUser(actor);await original(10,hash(2));await expect(post(10,hash(2))).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+ await original(10,hash(1));await post(10,hash(1));
+ expect((await pg.query("select status from public.expense_receipt_draft_queue")).rows).toEqual([{status:"posted"}]);
+ await expect(pg.exec("update public.expense_receipt_drafts set revision=3")).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+});
+it("archives an unposted draft without creating costs",async()=>{
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review) values($1,$2,'image/png',100,$3::jsonb)",[id(10),hash(1),JSON.stringify(draft)]);
+ await pg.exec("update public.expense_receipt_drafts set archived=true,revision=2");
+ expect((await pg.query("select status from public.expense_receipt_draft_queue")).rows).toEqual([{status:"archived"}]);
+ await original(10,hash(1));await expect(post(10,hash(1))).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
 });
