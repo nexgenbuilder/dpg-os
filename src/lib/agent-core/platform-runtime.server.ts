@@ -1,4 +1,6 @@
-import {externalTaskRequestsVerified,durableAuthorizationVerified} from "./pilot-gates.server";
+import {parseOAuthClients} from "./oauth-client-config";
+import {createNativeOAuthRuntime} from "./native-oauth-runtime.server";
+import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified} from "./pilot-gates.server";
 import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier } from "./platform-session.server";
@@ -63,6 +65,7 @@ export function readPlatformSettings() {
 // is shared across requests. Handlers finish reading before the dispatcher closes the pool.
 export async function getPlatformPilotRuntime() {
   const { ownerId, origin, key, reviewed, dbUrl,teamMode } = readPlatformSettings();
+  const clients=teamMode&&nativeOAuthVerified()&&reviewed.includes("my_work_summary")?parseOAuthClients(required("DPG_AGENT_OAUTH_CLIENTS")):null;
   const { db, close } = openMetadataDatabase(dbUrl);
   const allowRequest = async (request: Request) => {
     if (new URL(request.url).origin !== origin) return false;
@@ -96,6 +99,7 @@ export async function getPlatformPilotRuntime() {
       allowRequest,
       ...verifier,
     }),
+    oauth:clients?createNativeOAuthRuntime({db,ownerId,teamMode,origin,clients,reviewedTools:reviewed,allowedOrigins:[origin],allowRequest}):undefined,
     close,
   };
 }

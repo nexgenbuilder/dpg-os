@@ -62,5 +62,5 @@ export function createDurableRuntime(input:{db:MetadataDatabase;ownerId:string;t
    return {connectionId:id,tokenType:"Bearer" as const,accessToken:issued.accessToken,refreshToken:issued.refreshToken,expiresAt:issued.expiresAt,generation:issued.generation};
   });
  }
- return {consent,keys,operator,mcp,reviewed,createConnection};
+ return {consent,keys,operator,mcp,transport,reviewed,createConnection};
 }

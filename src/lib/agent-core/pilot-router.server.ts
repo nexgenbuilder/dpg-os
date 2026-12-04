@@ -1,3 +1,4 @@
+import {OAUTH_PATHS,isOAuthPath} from "./oauth-transport-contract";
 import {DURABLE_MCP_PATH,DURABLE_OPERATOR_PATHS,isDurableOperatorPath} from "./durable-operator-contract";
 import { externalReadsVerified } from "./pilot-gates.server";
 import { jsonResponse } from "./transport-utils";
@@ -7,7 +8,7 @@ const paths = new Set([
   "/api/agent/v1/tools",
   "/api/agent/v1/execute",
   "/api/agent/admin",
-  ...Object.values(DURABLE_OPERATOR_PATHS),DURABLE_MCP_PATH,
+  ...Object.values(DURABLE_OPERATOR_PATHS),DURABLE_MCP_PATH,...OAUTH_PATHS,
 ]);
 export function isAgentRoute(path: string) {
   return paths.has(path);
@@ -19,6 +20,7 @@ type Handlers = {
   center: (request: Request) => Promise<Response>;
   durable?: (request: Request) => Promise<Response>;
   durableMcp?: (request: Request) => Promise<Response>;
+  oauth?: (request:Request)=>Promise<Response>;
 };
 export function createAgentDispatcher(
   load: () => Promise<Handlers | null>,
@@ -33,6 +35,7 @@ export function createAgentDispatcher(
       if (!runtime) return jsonResponse(503, { error: { code: "PILOT_DISABLED" } });
       if (path !== "/api/agent/admin" && path !== "/api/agent/v1/tools" && !readsVerified())
         return jsonResponse(503, { error: { code: "EXTERNAL_READS_DISABLED" } });
+      if(isOAuthPath(path))return runtime.oauth?await runtime.oauth(request):jsonResponse(503,{error:{code:"OAUTH_DISABLED"}});
       if(path===DURABLE_MCP_PATH)return runtime.durableMcp?await runtime.durableMcp(request):jsonResponse(503,{error:{code:"DURABLE_AUTHORIZATION_DISABLED"}});
       if(isDurableOperatorPath(path))return runtime.durable?await runtime.durable(request):jsonResponse(503,{error:{code:"DURABLE_AUTHORIZATION_DISABLED"}});
       return path === "/api/mcp"

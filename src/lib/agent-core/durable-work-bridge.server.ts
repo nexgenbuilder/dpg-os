@@ -26,13 +26,13 @@ type Result={employeeId:string;connectionId:string;rows:WorkRows};
  * The SQL boundary rechecks credential, identity, scope and assignment with
  * restricted read-only grants. Application reauth suppresses stale results.
  * The SQL operation records its read audit atomically with data selection. */
-export function createDurableWorkBridge(db:MetadataDatabase,keys:Pick<ReturnType<typeof createRenewableCredentialStore>,"authenticate">,reviewedTools:readonly string[]){
+export function createDurableWorkBridge(db:MetadataDatabase,keys:Pick<ReturnType<typeof createRenewableCredentialStore>,"authenticate">,reviewedTools:readonly string[],resource?:string){
  return async (token:unknown,input:unknown)=>{
   if(!reviewedTools.includes("my_work_summary")||typeof token!=="string"||token.length>110)return null;
   const match=/^dpg_access_v1\.([0-9a-f-]{36})\.[A-Za-z0-9_-]{43}$/.exec(token);
   if(!match||!match[1])return null;
   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==0)return null;
-  const grant=await keys.authenticate(token);
+  const grant=await keys.authenticate(token,resource);
   if(!grant?.scopes.includes("work.read"))return null;
   const executionId=randomUUID();
   const digest=createHash("sha256").update(token).digest("hex");
@@ -40,7 +40,7 @@ export function createDurableWorkBridge(db:MetadataDatabase,keys:Pick<ReturnType
   const data=result[0]?.payload;
   if(!data||data.employeeId!==grant.employeeId||data.connectionId!==grant.connectionId||!Array.isArray(data.rows)||data.rows.length>20000||
     data.rows.some(row=>row.assigned_to!==grant.employeeId))return null;
-  const current=await keys.authenticate(token);
+  const current=await keys.authenticate(token,resource);
   if(!current||current.employeeId!==grant.employeeId||current.connectionId!==grant.connectionId||current.securityRevision!==grant.securityRevision||!current.scopes.includes("work.read"))return null;
   return {version:"1.0.0",executionId,status:"completed" as const,result:summarizeMyWork(grant.employeeId,data.rows,new Date(current.issuedAt))};
  };

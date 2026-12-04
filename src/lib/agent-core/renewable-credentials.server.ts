@@ -18,7 +18,7 @@ function pair(){
 type State={id:string;employee_id:string;revision:number;status:"active"|"suspended"|"revoked";connection_scopes:string[];consent_scopes:string[];granted_ms:string|number;now_ms:string|number};
 type Credential={id:string;connection_id:string;security_revision:number;generation:number;refresh_digest:string;access_digest:string;access_ms:string|number;consumed_at:string|Date|null;revoked_at:string|Date|null};
 type Lookup=(tx:MetadataSql,employeeId:string)=>Promise<CurrentEmployee|null>;
-type OAuthBinding={clientId:string;resource:string};
+type OAuthBinding={clientId:string;resource:string;redirectUris?:readonly string[]};
 type Issued={accessToken:string;refreshToken:string;expiresAt:number;generation:number;lease:DurableAccessLease};
 const credentialFields="id,connection_id,security_revision,generation,refresh_digest,access_digest,floor(extract(epoch from access_expires_at)*1000) as access_ms,consumed_at,revoked_at";
 /** Staging-only adapter. The caller must enforce authenticated human issuance,
@@ -50,11 +50,11 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
  /** The consumed code permanently binds this connection to its OAuth
   * client/resource. Manual credentials have no binding; they cannot be
   * substituted into the future OAuth resource path, or vice versa. */
- async function bindingAllows(tx:MetadataSql,connectionId:string,resource?:string,clientId?:string){
-  const rows=await tx.query<{client_id:string;resource:string}>(`select client_id,resource from dpg_agent_private.oauth_authorization_codes
+ async function bindingAllows(tx:MetadataSql,connectionId:string,resource?:string,clientId?:string,redirectUris?:readonly string[]){
+  const rows=await tx.query<{client_id:string;resource:string;redirect_uri:string}>(`select client_id,resource,redirect_uri from dpg_agent_private.oauth_authorization_codes
    where connection_id=$1::uuid and consumed_at is not null`,[connectionId]);
   const row=rows[0];
-  return row?typeof resource==="string"&&resource===row.resource&&(clientId===undefined||clientId===row.client_id)
+  return row?typeof resource==="string"&&resource===row.resource&&(clientId===undefined||clientId===row.client_id)&&(!redirectUris||redirectUris.includes(row.redirect_uri))
    :resource===undefined&&clientId===undefined;
  }
  async function issue(tx:MetadataSql,grant:DurableAccessLease,generation:number):Promise<Issued>{
@@ -93,7 +93,7 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
     if(!state)return null;
     const current=await read(tx,parsed.id);
     if(!current||!matchCredentialDigest(parsed.digest,current.refresh_digest)||current.revoked_at!==null)return null;
-    if(!await bindingAllows(tx,state.id,binding?.resource,binding?.clientId))return null;
+    if(!await bindingAllows(tx,state.id,binding?.resource,binding?.clientId,binding?.redirectUris))return null;
     if(current.consumed_at!==null){
      await tx.query(`update dpg_agent_private.renewable_credentials set revoked_at=greatest(created_at,clock_timestamp())
       where connection_id=$1::uuid and security_revision=$2 and revoked_at is null returning id`,[state.id,state.revision]);
