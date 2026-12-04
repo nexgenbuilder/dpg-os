@@ -4679,6 +4679,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      schedule_workforce_week: { Args:{_employees:string[];_dates:string[];_project_id:string|null;_minutes:number}; Returns:number }
       schedule_workforce_day: { Args:{_employees:string[];_date:string;_project_id:string|null;_minutes:number}; Returns:number }
       confirm_workforce_days: { Args:{_ids:string[];_minutes:number|null}; Returns:number }
       save_reviewed_communication_draft: {

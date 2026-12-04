@@ -288,6 +288,13 @@
       "when": 1796342400040,
       "tag": "0040_workforce_timekeeping",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796342400041,
+      "tag": "0041_workforce_week",
+      "breakpoints": true
     }
   ]
 }
