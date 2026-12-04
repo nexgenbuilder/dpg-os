@@ -1909,6 +1909,12 @@ export type Database = {
         Update: { full_name?:string; hourly_rate_cents?:number; burden_bps?:number; is_active?:boolean }
         Relationships: []
       }
+      workforce_day_revisions: {
+        Row: {id:string;day_id:string;revision:number;expected_original_actual_minutes:number|null;allocations:Json;reason:string;created_by:string;created_at:string}
+        Insert: {day_id:string;revision:number;expected_original_actual_minutes:number|null;allocations:Json;reason:string}
+        Update: never
+        Relationships: []
+      }
       workforce_days: {
         Row: { id:string; employee_id:string; work_date:string; project_id:string|null; scheduled_minutes:number; hourly_rate_cents:number; burden_bps:number; actual_minutes:number|null; created_by:string; created_at:string; confirmed_by:string|null; confirmed_at:string|null }
         Insert: { employee_id:string; work_date:string; project_id?:string|null; scheduled_minutes:number }
@@ -4676,7 +4682,8 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      workforce_current_days: { Row:{id:string;employee_id:string;work_date:string;hourly_rate_cents:number;burden_bps:number;original_actual_minutes:number|null;revision:number;allocations:Json}; Relationships: [] }
+      workforce_current_allocations: { Row:{id:string;day_id:string;employee_id:string;work_date:string;project_id:string|null;scheduled_minutes:number;actual_minutes:number|null;hourly_rate_cents:number;burden_bps:number}; Relationships: [] }
     }
     Functions: {
       schedule_workforce_week: { Args:{_employees:string[];_dates:string[];_project_id:string|null;_minutes:number}; Returns:number }
