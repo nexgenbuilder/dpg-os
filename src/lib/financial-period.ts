@@ -7,7 +7,7 @@ type Project=ProjectBudgetRow&{name:string;project_code:string;status:string};
 type Invoice={id:string;status:string;total:number;issue_date:string;project_id:string|null;due_date:string|null;invoice_number:string};
 type Payment={id:string;invoice_id:string|null;project_id:string|null;amount:number;payment_date:string};
 type Expense={id:string;project_id:string|null;amount:number;category:string;expense_date:string;receipt_url:string|null};
-export type FinancialRecords={projects:Project[];invoices:Invoice[];payments:Payment[];expenses:Expense[];changes:ChangeOrderImpact[]};
+export type FinancialRecords={projects:Project[];invoices:Invoice[];payments:Payment[];expenses:Expense[];effectiveCosts?:Expense[];changes:ChangeOrderImpact[]};
 const DAY=86400000;
 function calendarDay(s:string){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error("Use calendar dates in YYYY-MM-DD format.");
@@ -62,14 +62,16 @@ export function buildPeriodReport(data:FinancialRecords,period:Period,now:Date){
  for(const p of payments)add(p.payment_date,"cashReceived",p.amount);
  for(const e of expenses)add(e.expense_date,"recordedExpenses",e.amount);
  const ledger=reconcileInvoices(data.invoices,data.payments);
- const portfolio=calcProjectPortfolio(data.projects,data.changes,data.expenses);
- const projectRows=portfolio.rows.map(p=>{const info=projectMap.get(p.projectId)!;return {id:p.projectId,name:info.name,code:info.project_code,status:info.status,periodCash:sum(payments.filter(x=>paymentProject(x)===p.projectId),x=>x.amount),periodExpenses:sum(expenses.filter(x=>x.project_id===p.projectId),x=>x.amount),currentContract:p.currentContract,currentCostBudget:p.currentCostBudget,recordedLifetimeCost:p.recordedCost,forecastCost:p.forecastCost,projectedProfit:p.projectedProfit,marginPercent:p.marginPercent,missingCostCount:p.missingCostCount,overrun:p.currentCostBudget===null?null:round2(Math.max(0,p.recordedCost-p.currentCostBudget))};}).sort((a,b)=>(b.overrun??0)-(a.overrun??0)||b.missingCostCount-a.missingCostCount||b.periodExpenses-a.periodExpenses||a.id.localeCompare(b.id));
+ const effectiveCosts=data.effectiveCosts??data.expenses;
+ const periodCosts=effectiveCosts.filter(e=>within(e.expense_date,period));
+ const portfolio=calcProjectPortfolio(data.projects,data.changes,effectiveCosts);
+ const projectRows=portfolio.rows.map(p=>{const info=projectMap.get(p.projectId)!;return {id:p.projectId,name:info.name,code:info.project_code,status:info.status,periodCash:sum(payments.filter(x=>paymentProject(x)===p.projectId),x=>x.amount),periodExpenses:sum(periodCosts.filter(x=>x.project_id===p.projectId),x=>x.amount),currentContract:p.currentContract,currentCostBudget:p.currentCostBudget,recordedLifetimeCost:p.recordedCost,forecastCost:p.forecastCost,projectedProfit:p.projectedProfit,marginPercent:p.marginPercent,missingCostCount:p.missingCostCount,overrun:p.currentCostBudget===null?null:round2(Math.max(0,p.recordedCost-p.currentCostBudget))};}).sort((a,b)=>(b.overrun??0)-(a.overrun??0)||b.missingCostCount-a.missingCostCount||b.periodExpenses-a.periodExpenses||a.id.localeCompare(b.id));
  const overdue=ledger.issued.filter(i=>i.balance>0&&i.due_date!==null&&i.due_date<accountingDate(now)).sort((a,b)=>String(a.due_date).localeCompare(String(b.due_date))||a.id.localeCompare(b.id));
  const limited=<T>(rows:T[],max:number)=>({count:rows.length,items:rows.slice(0,max),truncated:rows.length>max});
  return {period,previous,days,generatedAt:now.toISOString(),localDate:accountingDate(now),current,prior,change:{invoiced:round2(current.invoiced-prior.invoiced),cashReceived:round2(current.cashReceived-prior.cashReceived),recordedExpenses:round2(current.recordedExpenses-prior.recordedExpenses)},
  trend:{granularity:bucketMode,rows:[...buckets].map(([label,v])=>({label,invoiced:v.invoiced/100,cashReceived:v.cashReceived/100,recordedExpenses:v.recordedExpenses/100}))},
  expenseCategories:limited(categories,50),projectComparisons:limited(projectRows,50),
- otherActivity:{companyExpenses:sum(expenses.filter(e=>e.project_id===null),e=>e.amount),unavailableProjectExpenses:sum(expenses.filter(e=>e.project_id!==null&&!projectMap.has(e.project_id)),e=>e.amount),cashWithoutVisibleProject:sum(payments.filter(p=>{const id=paymentProject(p);return id===null||!projectMap.has(id);}),p=>p.amount)},
+ otherActivity:{companyExpenses:sum(periodCosts.filter(e=>e.project_id===null),e=>e.amount),unavailableProjectExpenses:sum(periodCosts.filter(e=>e.project_id!==null&&!projectMap.has(e.project_id)),e=>e.amount),cashWithoutVisibleProject:sum(payments.filter(p=>{const id=paymentProject(p);return id===null||!projectMap.has(id);}),p=>p.amount)},
  currentSavedBalances:{outstanding:ledger.outstanding,overdueByDate:sum(overdue,i=>i.balance),overdue:limited(overdue.map(i=>({id:i.id,invoiceNumber:i.invoice_number,dueDate:i.due_date,balance:i.balance})),25),contracted:portfolio.contracted,recordedLifetimeCost:portfolio.recordedCost,projectedProfit:portfolio.projectedProfit,missingCostCount:portfolio.missingCostCount},
  notes:["Period activity uses stored issue/payment/expense dates and current invoice statuses. Previous period is the immediately preceding equal-length range.","Current saved balances and lifetime forecasts include all visible saved records, independent of selected period. They are not historical as-of balances.","Receipts less recorded expenses is not net income or bank cash flow; expenses may not be paid, and other cash movements are not represented.","No historical status reconstruction, accrual recognition, payroll projection or currency conversion. Detail caps do not limit totals. Reads are not a transactional snapshot."]};
 }

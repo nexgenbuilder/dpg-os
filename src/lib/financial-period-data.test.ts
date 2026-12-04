@@ -13,7 +13,7 @@ function fixture(options:{active?:boolean;allowed?:boolean;failSecondPage?:boole
   if(table==="can_write"){expect(req.method).toBe("POST");return Response.json(options.allowed!==false);}
   expect(req.method).toBe("GET");
   if(table==="profiles"){expect(url.searchParams.get("id")).toBe("eq."+actor);return Response.json({is_active:options.active!==false});}
-  const rows=table==="expenses"?Array.from({length:201},(_,i)=>({id:String(i),project_id:null,category:"Materials",expense_date:"2026-12-03",amount:1,receipt_url:null})):[];
+  const rows=table==="expenses"||table==="expense_project_cost_rows"?Array.from({length:201},(_,i)=>({id:String(i),expense_id:String(i),allocation_revision:0,vendor:"Fixture",project_id:null,category:"Materials",expense_date:"2026-12-03",amount:1,receipt_url:null})):[];
   const offset=Number(url.searchParams.get("offset")??0),limit=Number(url.searchParams.get("limit")??200);
   if(table==="expenses"&&offset>=200&&options.failSecondPage)return Response.json({code:"XX000",message:"read failed"},{status:500});
   const page=rows.slice(offset,offset+limit);

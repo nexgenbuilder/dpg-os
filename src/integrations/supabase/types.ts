@@ -1897,6 +1897,18 @@ export type Database = {
           },
         ]
       }
+      receipt_allocation_release: {
+        Row:{singleton:boolean;enabled:boolean}
+        Insert:never
+        Update:never
+        Relationships:[]
+      }
+      expense_allocation_publications: {
+        Row:{id:string;expense_id:string;plan_id:string;revision:number;project_totals:Json;created_by:string;created_at:string}
+        Insert:{expense_id:string;plan_id:string}
+        Update:never
+        Relationships:[]
+      }
       expense_receipt_allocation_plans: {
         Row:{id:string;expense_id:string;revision:number;expected_project_id:string|null;assignments:Json;note:string;created_by:string;created_at:string}
         Insert:{expense_id:string;revision:number;expected_project_id:string|null;assignments:Json;note:string}
@@ -4700,10 +4712,12 @@ export type Database = {
       }
     }
     Views: {
+      expense_project_cost_rows: {Row:{id:string;expense_id:string;project_id:string|null;amount:number;vendor:string;category:string;expense_date:string;receipt_url:string|null;allocation_revision:number};Relationships:[]}
       workforce_current_days: { Row:{id:string;employee_id:string;work_date:string;hourly_rate_cents:number;burden_bps:number;original_actual_minutes:number|null;revision:number;allocations:Json}; Relationships: [] }
       workforce_current_allocations: { Row:{id:string;day_id:string;employee_id:string;work_date:string;project_id:string|null;scheduled_minutes:number;actual_minutes:number|null;hourly_rate_cents:number;burden_bps:number}; Relationships: [] }
     }
     Functions: {
+      calculate_receipt_project_totals:{Args:{_receipt:Json;_assignments:Json};Returns:Json}
       read_workforce_period_snapshot:{Args:{_start:string;_end:string};Returns:Json}
       schedule_workforce_week: { Args:{_employees:string[];_dates:string[];_project_id:string|null;_minutes:number}; Returns:number }
       schedule_workforce_day: { Args:{_employees:string[];_date:string;_project_id:string|null;_minutes:number}; Returns:number }

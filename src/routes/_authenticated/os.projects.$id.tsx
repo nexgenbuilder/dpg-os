@@ -1,3 +1,4 @@
+import {loadEffectiveExpenseCosts} from "@/lib/effective-expense-costs";
 import { ProjectFieldReports } from "@/components/os/project-field-reports";
 import { ConstructionPlanningCard } from "@/components/os/construction-planning-card";
 import { ConstructionBriefCard } from "@/components/os/construction-brief-card";
@@ -95,7 +96,7 @@ function ProjectDetail() {
         supabase.from("project_milestones").select("*").eq("project_id", id).order("sort_order"),
         supabase.from("invoices").select("*").eq("project_id", id).order("issue_date"),
         supabase.from("payments").select("*").eq("project_id", id).order("payment_date"),
-        supabase.from("expenses").select("*").eq("project_id", id).order("expense_date"),
+        loadEffectiveExpenseCosts(supabase,id),
         supabase
           .from("tasks")
           .select("*")
@@ -119,7 +120,6 @@ function ProjectDetail() {
         milestones,
         invoices,
         payments,
-        expenses,
         tasks,
         activities,
         profiles,
@@ -152,7 +152,7 @@ function ProjectDetail() {
         milestones: milestones.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
-        expenses: expenses.data ?? [],
+        expenses,
         tasks: tasks.data ?? [],
         activities: activities.data ?? [],
         materials: materials.data,
@@ -496,10 +496,10 @@ function ProjectDetail() {
                   className="flex justify-between border-b border-[var(--os-border)] pb-2 text-sm last:border-0"
                 >
                   <span className="text-foreground">
-                    {e.vendor} <span className="text-muted-foreground">· {e.category}</span>
+                    {e.vendor} <span className="text-muted-foreground">· {e.category}{e.allocation_revision>0?" · Allocated receipt":""}</span>
                   </span>
                   <span className="text-muted-foreground">
-                    {shortDate(e.expense_date)} · {money(Number(e.amount ?? 0))}
+                    {shortDate(e.expense_date)} · {money(Number(e.amount ?? 0))} <OsFinancialRecordButton kind="expenses" id={e.expense_id}/>
                   </span>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import {loadEffectiveExpenseCosts,assertExpenseCostCoverage} from "@/lib/effective-expense-costs";
 import { WorkforcePanel } from "@/components/os/workforce-panel";
 import { ReceiptIntake } from "@/components/os/receipt-intake";
 import { ExpenseProjectAssignment } from "@/components/os/expense-project-assignment";
@@ -52,7 +53,7 @@ function FinancialsPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["os-financials"],
     queryFn: async () => {
-      const [projects, changeOrders, invoices, payments, expenses, contacts] = await Promise.all([
+      const [projects, changeOrders, invoices, payments, expenses, contacts, effectiveCosts] = await Promise.all([
         supabase
           .from("projects")
           .select("id, project_code, name, contract_value, estimated_cost, status"),
@@ -61,10 +62,12 @@ function FinancialsPage() {
         readCompleteRows((from, to) => supabase.from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false }).order("id").range(from, to)),
         readCompleteRows((from,to)=>supabase.from("expenses").select("*",{count:"exact"}).order("expense_date",{ascending:false}).order("id").range(from,to)),
         supabase.from("contacts").select("id, first_name, last_name"),
+        loadEffectiveExpenseCosts(supabase),
       ]);
       for (const result of [projects, contacts]) {
         if (result.error) throw result.error;
       }
+      assertExpenseCostCoverage(expenses,effectiveCosts);
       const projMap = new Map((projects.data ?? []).map((p) => [p.id, p]));
       const people = new Map(
         (contacts.data ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`]),
@@ -76,6 +79,7 @@ function FinancialsPage() {
         invoices,
         payments,
         expenses,
+        effectiveCosts,
         projMap,
         people,
       };
@@ -93,7 +97,7 @@ function FinancialsPage() {
   const portfolio = calcProjectPortfolio(
     data?.projects ?? [],
     data?.changeOrders ?? [],
-    data?.expenses ?? [],
+    data?.effectiveCosts ?? [],
   );
   const contracted = portfolio.contracted;
   const ledger = reconcileInvoices(data?.invoices ?? [], data?.payments ?? []);

@@ -13,7 +13,7 @@ const day=(s:string|null)=>{if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;co
 const cents=(n:number)=>Math.round(n*100);
 const dollars=(n:number)=>n/100;
 const limited=<T>(rows:T[])=>({count:rows.length,items:rows.slice(0,25),truncated:rows.length>25});
-export function reviewFinancials(projects:Project[],invoices:Invoice[],payments:Payment[],expenses:Expense[],changes:ChangeOrderImpact[],now:Date){
+export function reviewFinancials(projects:Project[],invoices:Invoice[],payments:Payment[],expenses:Expense[],changes:ChangeOrderImpact[],now:Date,effectiveCosts:Expense[]=expenses){
  const today=accountingDate(now),todayDay=day(today)!;
  const invoiceMap=new Map(invoices.map(i=>[i.id,i])),projectMap=new Map(projects.map(p=>[p.id,p]));
  const ledger=reconcileInvoices(invoices,payments);
@@ -35,16 +35,16 @@ export function reviewFinancials(projects:Project[],invoices:Invoice[],payments:
  });
  const excess=ledger.issued.flatMap(i=>{const amount=(allocated.get(i.id)??0)-cents(i.total);return amount>0?[{id:i.id,invoiceNumber:i.invoice_number,excess:dollars(amount)}]:[];});
  const missingReceipt=expenses.filter(e=>!e.receipt_url?.trim());
- const unmatchedExpenses=expenses.filter(e=>e.project_id!==null&&!projectMap.has(e.project_id));
- const companyExpenses=expenses.filter(e=>e.project_id===null);
+ const unmatchedExpenses=effectiveCosts.filter(e=>e.project_id!==null&&!projectMap.has(e.project_id));
+ const companyExpenses=effectiveCosts.filter(e=>e.project_id===null);
  const groups=new Map<string,Expense[]>();
  for(const e of expenses){if(!e.vendor.trim()||day(e.expense_date)===null)continue;const key=JSON.stringify([e.vendor.trim().toLowerCase().replace(/\s+/g," "),e.expense_date,cents(e.amount)]);const group=groups.get(key)??[];group.push(e);groups.set(key,group);}
  const duplicates=[...groups.values()].filter(g=>g.length>1).map(g=>({vendor:g[0]!.vendor,date:g[0]!.expense_date,amount:g[0]!.amount,recordCount:g.length,expenseIds:g.slice(0,25).map(e=>e.id),truncated:g.length>25}));
- const portfolio=calcProjectPortfolio(projects,changes,expenses);
+ const portfolio=calcProjectPortfolio(projects,changes,effectiveCosts);
  const overruns=portfolio.rows.filter(r=>r.currentCostBudget!==null&&r.recordedCost>r.currentCostBudget).map(r=>({id:r.projectId,name:projectMap.get(r.projectId)?.name??null,recordedCost:r.recordedCost,costBudget:r.currentCostBudget,overrun:round2(r.recordedCost-r.currentCostBudget!)})).sort((a,b)=>b.overrun-a.overrun||a.id.localeCompare(b.id));
  const missingCosts=portfolio.rows.filter(r=>r.missingCostCount>0).map(r=>({id:r.projectId,name:projectMap.get(r.projectId)?.name??null,missingApprovedCosts:r.missingCostCount}));
  return {asOf:now.toISOString(),localDate:today,scope:"All employee-visible saved records, all dates and project statuses; not a general ledger or as-of historical balance.",
  receivables:{invoiced:ledger.invoiced,collected:ledger.collected,outstanding:ledger.outstanding,unallocatedPayments:ledger.unallocated_payments,aging:Object.fromEntries(Object.entries(buckets).map(([k,v])=>[k,dollars(v)])) as Record<keyof typeof buckets,number>,overdueBalance:dollars(overdue.reduce((s,i)=>s+cents(i.balance),0)),overdue:limited(overdue.map(i=>({id:i.id,invoiceNumber:i.invoice_number,dueDate:i.due_date,balance:i.balance,projectId:i.project_id}))),paidStatusMismatch:limited(paidMismatch.map(i=>({id:i.id,invoiceNumber:i.invoice_number,balance:i.balance}))),clearedStatusMismatch:limited(clearedMismatch.map(i=>({id:i.id,invoiceNumber:i.invoice_number,status:i.status}))),paymentExceptions:limited(badPayments),excessAllocations:limited(excess)},
- costs:{recorded:portfolio.recordedCost,projectedProfit:portfolio.projectedProfit,companyExpenseTotal:dollars(companyExpenses.reduce((s,e)=>s+cents(e.amount),0)),unmatchedProjectExpenses:limited(unmatchedExpenses.map(e=>({id:e.id,projectId:e.project_id,amount:e.amount}))),missingReceiptReferences:limited(missingReceipt.map(e=>({id:e.id,vendor:e.vendor,date:e.expense_date,amount:e.amount}))),possibleDuplicateGroups:limited(duplicates),overruns:limited(overruns),missingApprovedCosts:limited(missingCosts)},
+ costs:{recorded:portfolio.recordedCost,projectedProfit:portfolio.projectedProfit,companyExpenseTotal:dollars(companyExpenses.reduce((s,e)=>s+cents(e.amount),0)),unmatchedProjectExpenses:limited(unmatchedExpenses.map(e=>({id:("expense_id" in e?String(e.expense_id):e.id),projectId:e.project_id,amount:e.amount}))),missingReceiptReferences:limited(missingReceipt.map(e=>({id:e.id,vendor:e.vendor,date:e.expense_date,amount:e.amount}))),possibleDuplicateGroups:limited(duplicates),overruns:limited(overruns),missingApprovedCosts:limited(missingCosts)},
  note:"Receipt references are not verified documents. Same vendor/date/amount can be legitimate repeated purchases. Exceptions require review; nothing is edited or removed. Forecast profit is not realized profit. RLS-visible reads are not a transactional snapshot."};
 }

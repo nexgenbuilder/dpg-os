@@ -316,6 +316,13 @@
       "when": 1796342400044,
       "tag": "0044_receipt_allocation_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796342400045,
+      "tag": "0045_receipt_cost_publications",
+      "breakpoints": true
     }
   ]
 }
