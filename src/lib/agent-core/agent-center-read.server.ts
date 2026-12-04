@@ -1,3 +1,4 @@
+import {readDurableStatuses} from "./durable-status.server";
 import type { MetadataSql } from "./persistence.server";
 import type { AgentCenterConnection, AgentCenterActivity } from "./agent-center-contract";
 
@@ -21,7 +22,8 @@ export function createAgentCenterReader(db: MetadataSql) {
       db.query<EventRow>(`select execution_id,connection_id,operation,phase,created_at
         from dpg_agent_private.execution_events where employee_id=$1 order by created_at desc,id desc limit 100`,[employeeId]),
     ]);
-    const connections: AgentCenterConnection[] = rows.map(r=>({id:r.id,label:r.label,provider:r.provider,scopes:r.scopes,status:r.status,
+    const durable=await readDurableStatuses(db,rows.map(r=>r.id));
+    const connections: AgentCenterConnection[] = rows.map(r=>({id:r.id,label:r.label,provider:r.provider,scopes:r.scopes,status:r.status,durable:durable.get(r.id),
       expiresAt:Number(r.expires_ms),delegationExpiresAt:r.delegation_ms===null?null:Number(r.delegation_ms),firstSeenAt:r.first_seen_ms===null?null:Number(r.first_seen_ms),lastSeenAt:r.last_seen_ms===null?null:Number(r.last_seen_ms),credentialExpiresAt:r.credential_ms===null?null:Number(r.credential_ms)}));
     const activity: AgentCenterActivity[] = events.map(r=>({executionId:r.execution_id,connectionId:r.connection_id,
       operation:r.operation,phase:r.phase,createdAt:new Date(r.created_at).toISOString()}));

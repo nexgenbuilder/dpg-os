@@ -1,3 +1,4 @@
+import {isDurableConnection} from "./durable-status.server";
 import {createDurableRuntime} from "./durable-runtime.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {createConnectionContactRecorder} from "./connection-contact.server";
@@ -35,7 +36,7 @@ export function createPilotRuntime(input: {
   return { connections, delegation, sessions,durable:durable?.operator,
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
-      durableRuntime:durable,reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
+      durableRuntime:durable,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,companyAdmin:input.companyAdminOwnerId&&input.teamMode?createCompanyAgentAdmin(input.db,input.companyAdminOwnerId):undefined,teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
       list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };

@@ -50,6 +50,8 @@ export function createDurableOperatorHandler(deps:Dependencies){
    if(!await deps.reserveRequest(grant.connectionId,grant.employeeId,grant.securityRevision))return fail(429,"RATE_LIMITED");
    if(tools){
     await deps.recordContact(grant.connectionId,grant.employeeId,grant.securityRevision);
+    const current=await deps.authenticate(token);
+    if(!current||current.connectionId!==grant.connectionId||current.employeeId!==grant.employeeId||current.securityRevision!==grant.securityRevision||!current.scopes.includes("work.read"))return fail(401,"CONNECTION_UNAVAILABLE");
     return jsonResponse(200,{tools:[DURABLE_WORK_TOOL]});
    }
    if(!isObject(body)||typeof body.name!=="string")return fail(400,"INVALID_BODY");

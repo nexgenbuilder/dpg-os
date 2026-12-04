@@ -17,7 +17,9 @@ export const PILOT_SCOPE_OPTIONS = [
   { id:"media.read", label:"Media records" },
   { id:"work.propose", label:"Request task creation for employee review" },
 ] as const;
+export type DurableConnectionStatus={consentCurrent:boolean;refreshAvailable:boolean;generation:number|null;accessExpiresAt:number|null;employeeEligible?:boolean};
 export type AgentCenterConnection = {
+  durable?:DurableConnectionStatus;
   id: string; label: string; provider: ProviderId; scopes: string[];
   status: "active" | "suspended" | "revoked"; expiresAt: number; delegationExpiresAt: number | null; firstSeenAt?:number|null; lastSeenAt?:number|null; credentialExpiresAt?:number|null;
 };
@@ -28,6 +30,8 @@ export type CompanyAgentConnection=Omit<AgentCenterConnection,"provider">&{provi
 export type CompanyAgentOverview={connections:CompanyAgentConnection[];truncated:boolean;disconnectHistory:{id:string;actorId:string;employeeId:string;connectionId:string;reason:string;createdAt:string}[]};
 export type AgentCenterSnapshot = {
   companyAgents?:CompanyAgentOverview;
+  durableRuntimeEnabled?:boolean;
+  durableSetupEnabled?:boolean;
   externalTaskRequestsEnabled?:boolean;
   taskRequests?:AgentTaskReview[];
   externalReadsEnabled: boolean;

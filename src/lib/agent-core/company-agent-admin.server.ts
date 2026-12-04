@@ -1,3 +1,4 @@
+import {readDurableStatuses} from "./durable-status.server";
 import type {MetadataDatabase,MetadataSql} from "./persistence.server";
 import type {CompanyAgentOverview} from "./agent-center-contract";
 type Actor={employeeId:string;sessionId:string};
@@ -37,10 +38,11 @@ export function createCompanyAgentAdmin(db:MetadataDatabase,pinnedOwnerId:string
      left join dpg_agent_private.delegations d on d.connection_id=c.id and d.employee_id=c.employee_id and d.connection_revision=c.revision and d.expires_at>now()
      left join dpg_agent_private.connection_contacts p on p.connection_id=c.id and p.employee_id=c.employee_id and p.connection_revision=c.revision
      order by (c.status='revoked'),c.created_at desc,c.id limit 101`,[]);
+    const durable=await readDurableStatuses(tx,rows.slice(0,100).map(r=>r.id),true);
     const audits=await tx.query<AuditRow>(`select id,actor_id,employee_id,connection_id,reason,created_at
      from dpg_agent_private.connection_admin_events order by created_at desc,id desc limit 50`,[]);
     return {truncated:rows.length>100,connections:rows.slice(0,100).map(r=>({
-     id:r.id,employeeId:r.employee_id,label:r.label,provider:r.provider,scopes:r.scopes,status:r.status,revision:r.revision,
+     id:r.id,employeeId:r.employee_id,label:r.label,provider:r.provider,scopes:r.scopes,status:r.status,revision:r.revision,durable:durable.get(r.id),
      expiresAt:Number(r.expires_ms),delegationExpiresAt:ms(r.delegation_ms),firstSeenAt:ms(r.first_ms),lastSeenAt:ms(r.last_ms),credentialExpiresAt:ms(r.credential_ms)
     })),disconnectHistory:audits.map(a=>({id:String(a.id),actorId:a.actor_id,employeeId:a.employee_id,connectionId:a.connection_id,reason:a.reason,createdAt:new Date(a.created_at).toISOString()}))};
    });

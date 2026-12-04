@@ -1,3 +1,5 @@
+import {randomUUID} from "node:crypto";
+import type {ProviderId} from "./agent-center-contract";
 import {createDurableConsentStore} from "./durable-consent-store.server";
 import {createRenewableCredentialStore} from "./renewable-credentials.server";
 import {createDurableEmployeeLookup,createDurableWorkBridge} from "./durable-work-bridge.server";
@@ -35,5 +37,26 @@ export function createDurableRuntime(input:{db:MetadataDatabase;ownerId:string;t
     last_seen_at=case when p.connection_revision=excluded.connection_revision then greatest(p.last_seen_at,excluded.last_seen_at) else excluded.last_seen_at end
     where p.employee_id=excluded.employee_id and p.connection_revision<=excluded.connection_revision returning connection_id`,[connectionId,employeeId,revision]);
   }});
- return {consent,keys,operator,reviewed};
+ /** New durable-only connection. Reuse the existing connection ID and consent
+  * tables, but never issue a legacy credential. All creation writes commit
+  * together. Legacy expires_at is a compatibility field, not a durable expiry. */
+ async function createConnection(employeeId:string,provider:ProviderId,label:string){
+  if(!reviewed.includes("my_work_summary")||!label.trim()||label.trim().length>100)return null;
+  return db.transaction(async tx=>{
+   const scoped:MetadataDatabase={query:(statement,parameters)=>tx.query(statement,parameters),transaction:run=>run(tx)};
+   const lookup=createDurableEmployeeLookup(input.ownerId,input.teamMode,reviewed);
+   const employee=await lookup(tx,employeeId);
+   if(!employee?.allowedScopes.includes("work.read"))return null;
+   const id=randomUUID();
+   const inserted=await tx.query<{id:string}>(`insert into dpg_agent_private.connections(id,employee_id,provider,label,scopes,status,expires_at,revision)
+    values($1::uuid,$2::uuid,$3,$4,ARRAY['work.read'],'active',now()+interval '30 days',1) returning id`,[id,employeeId,provider,label.trim()]);
+   if(inserted.length!==1)throw Error("Connection creation failed");
+   const grant=await createDurableConsentStore(scoped).grant({employeeId,connectionId:id,securityRevision:1,approvedScopes:["work.read"],allowedScopes:employee.allowedScopes});
+   if(!grant)throw Error("Consent creation failed");
+   const issued=await createRenewableCredentialStore(scoped,lookup).provision(employeeId,id,1);
+   if(!issued)throw Error("Credential creation failed");
+   return {connectionId:id,tokenType:"Bearer" as const,accessToken:issued.accessToken,refreshToken:issued.refreshToken,expiresAt:issued.expiresAt,generation:issued.generation};
+  });
+ }
+ return {consent,keys,operator,reviewed,createConnection};
 }
