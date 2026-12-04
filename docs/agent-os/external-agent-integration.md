@@ -28,3 +28,7 @@ PR #14 is the canonical integration candidate. PRs #9–13 are source/recovery r
 8. Resume platform optimization backlog: receipt line items and project allocations (source present, unvalidated), workforce records, crew scheduling, scheduled-versus-actual time confirmation, project labor costing and broader module improvements.
 
 Current evidence: 40 registered operations (29 reads, 11 internal approval-gated writes), plus two distinct external task-request tools. Registration does not imply external availability. Integration has no established full runtime/provider acceptance. Original Lovable database access remains unresolved. Current session could read GitHub but local git DNS failed. This is documentation only, not a claim of testing, migration, deployment or activation. Next action: step 1.
+
+
+### Integration authorization review
+Corrected a role-intersection edge case: a tool must be granted by at least one role present in both the delegated context and fresh employee identity, not merely granted independently by two different roles. Both discovery and execution use the corrected registry; final result authorization also explicitly checks the common roles. Added Operator/MCP discovery and denied-execution regression source for a shared field role with different CRM roles on each side. Source review only; full build and regression execution remain pending. Local network DNS prevents checkout, and the repository has no existing GitHub Actions workflows. No CI runs, migrations or deployment triggered.

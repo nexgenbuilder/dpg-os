@@ -56,3 +56,25 @@ it("keeps owner-only mode and rejects unknown role policy names",async()=>{
  expect(await listPilotTools({...f.deps,teamMode:false},f.token)).toBeNull();
  expect(allowedEmployeeOperations(["owner_admin"]).sort()).toEqual(Object.keys(OPERATION_METADATA).sort());
 });
+
+it("authorizes operations only through a role shared by delegated and current identity",async()=>{
+ const f=await fixture();
+ // Both role sets independently allow sales_pipeline, but their only common
+ // role is field, which has no CRM pipeline capability.
+ f.setActor({userId:"employee",roles:["field","business_development"],active:true});
+ const original=f.deps.employeeContext;
+ f.deps.employeeContext=async(employeeId,connectionId)=>{
+  const ctx=await original(employeeId,connectionId);
+  return ctx?{...ctx,roles:["field","sales_rep"]}:null;
+ };
+ f.deps.reviewedTools=[...f.deps.reviewedTools,"sales_pipeline"];
+ const operator=await f.operator("/api/agent/v1/tools");
+ expect(operator.status).toBe(200);
+ const names=(await operator.json()).tools.map((t:{name:string})=>t.name).sort();
+ expect(names).toEqual(["my_communication_brief","my_work_summary"]);
+ const mcp=await f.mcp("tools/list");
+ expect((await mcp.json()).result.tools.map((t:{name:string})=>t.name).sort()).toEqual(names);
+ const denied=await f.operator("/api/agent/v1/execute",{name:"sales_pipeline",input:{}});
+ expect(denied.status).toBe(403);
+ expect(f.query).not.toHaveBeenCalled();
+});
