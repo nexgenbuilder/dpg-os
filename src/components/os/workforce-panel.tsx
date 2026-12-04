@@ -1,0 +1,60 @@
+import {useState} from "react";
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
+import {supabase} from "@/integrations/supabase/client";
+import {useCanWrite} from "@/lib/os-permissions";
+import {useOsSession} from "@/lib/os-session";
+import {readCompleteRows} from "@/lib/agent-core/complete-rows";
+import {loadExpenseProjects} from "@/lib/expense-attribution";
+import {loadOriginalProjectBudget} from "@/lib/project-schema";
+import {buildEstimateInput,type ScopeRow,type FactorAppRow} from "@/lib/estimating/input";
+import type {EstimateCostLineRow} from "@/lib/estimating/data";
+import {calcEstimate} from "@/lib/estimating/calc";
+import {hoursToMinutes,workforceCost} from "@/lib/workforce-cost";
+import {OsCard,OsSectionTitle,OsMetric,money} from "./os-ui";
+import {OsButton,OsInput,OsSelect,OsTable} from "./os-form";
+const dollars=(c:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const hours=(m:number)=>(m/60).toFixed(2);
+export function WorkforcePanel(){
+ const permission=useCanWrite("finance"),{data:session}=useOsSession(),qc=useQueryClient(),enabled=permission.data===true&&!!session?.userId;
+ const [date,setDate]=useState(today),[project,setProject]=useState("company"),[duration,setDuration]=useState("8"),[selected,setSelected]=useState<string[]>([]),[confirmIds,setConfirmIds]=useState<string[]>([]);
+ const [actual,setActual]=useState("8"),[name,setName]=useState(""),[rate,setRate]=useState(""),[burden,setBurden]=useState("0");
+ const [notice,setNotice]=useState("");
+ const roster=useQuery({queryKey:["workforce-roster",session?.userId],enabled,queryFn:()=>readCompleteRows((from,to)=>supabase.from("workforce_employees").select("*",{count:"exact"}).order("full_name").order("id").range(from,to))});
+ const projects=useQuery({queryKey:["expense-projects",session?.userId],enabled,queryFn:()=>loadExpenseProjects(supabase)});
+ const days=useQuery({queryKey:["workforce-days",session?.userId,date],enabled,queryFn:()=>readCompleteRows((from,to)=>supabase.from("workforce_days").select("*",{count:"exact"}).eq("work_date",date).order("id").range(from,to))});
+ const projectCosts=useQuery({queryKey:["workforce-project-cost",session?.userId,project],enabled:enabled&&project!=="company",queryFn:async()=>{
+  const [rows,budget]=await Promise.all([readCompleteRows((from,to)=>supabase.from("workforce_days").select("*",{count:"exact"}).eq("project_id",project).order("id").range(from,to)),loadOriginalProjectBudget(project)]);
+  let original:number|null=null;
+  if(budget.data){const s=budget.data.snapshot as unknown as {scopes:ScopeRow[];lines:EstimateCostLineRow[];factors:FactorAppRow[]};original=calcEstimate(buildEstimateInput(s.scopes,s.lines,s.factors,Number(budget.data.selling_price))).byCategory.LABOR;}
+  return {cost:workforceCost(rows),original};
+ }});
+ const refresh=()=>{for(const k of ["workforce-roster","workforce-days","workforce-project-cost"])void qc.invalidateQueries({queryKey:[k]});};
+ const add=useMutation({mutationFn:async()=>{
+  const cents=Math.round(Number(rate)*100),bps=Math.round(Number(burden)*100);
+  if(!name.trim()||!/^\d{1,5}(\.\d{1,2})?$/.test(rate)||!/^\d{1,3}(\.\d{1,2})?$/.test(burden)||cents>1000000||bps>10000)throw Error("Enter an employee name, hourly wage and burden percentage.");
+  const r=await supabase.from("workforce_employees").insert({full_name:name.trim(),hourly_rate_cents:cents,burden_bps:bps}).select("id").single();if(r.error)throw r.error;
+ },onSuccess:()=>{setName("");setRate("");setBurden("0");setNotice("Employee added.");refresh();}});
+ const schedule=useMutation({mutationFn:async()=>{
+  const r=await supabase.rpc("schedule_workforce_day",{_employees:selected,_date:date,_project_id:project==="company"?null:project,_minutes:hoursToMinutes(duration)});if(r.error)throw r.error;
+ },onSuccess:()=>{setSelected([]);setNotice("Assignments saved.");refresh();}});
+ const confirm=useMutation({mutationFn:async(minutes:number|null)=>{
+  const r=await supabase.rpc("confirm_workforce_days",{_ids:confirmIds,_minutes:minutes});if(r.error)throw r.error;
+ },onSuccess:()=>{setConfirmIds([]);setNotice("Actual hours confirmed.");refresh();}});
+ const busy=add.isPending||schedule.isPending||confirm.isPending;
+ const assigned=new Set(days.data?.map(d=>d.employee_id)??[]),available=(roster.data??[]).filter(e=>e.is_active&&!assigned.has(e.id));
+ const pending=(days.data??[]).filter(d=>d.actual_minutes===null);
+ const summary=days.data?workforceCost(days.data):null;
+ if(permission.isLoading)return <OsCard>Checking workforce access…</OsCard>;
+ if(!enabled)return <OsCard>Workforce compensation and time confirmation require finance management permission.</OsCard>;
+ if(roster.error||days.error||projects.error)return <OsCard><p role="alert">Workforce records unavailable. Verify migration 0040 and permissions; no totals are shown.</p><OsButton onClick={refresh}>Retry</OsButton></OsCard>;
+ const toggle=(ids:string[],id:string)=>ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];
+ return <div className="space-y-4">
+ <OsCard><OsSectionTitle>Payroll & workforce</OsSectionTitle><p className="text-sm text-muted-foreground">Daily scheduling and confirmed hours. Wages shown are straight-time estimates; burden is a planning allowance, not payroll tax calculation. No payments or expenses are posted.</p><div className="mt-4 grid gap-3 sm:grid-cols-4"><OsInput label="Employee name" value={name} onChange={e=>setName(e.target.value)}/><OsInput label="Hourly wage (USD)" value={rate} onChange={e=>setRate(e.target.value)} inputMode="decimal"/><OsInput label="Cost burden (%)" value={burden} onChange={e=>setBurden(e.target.value)} inputMode="decimal"/><div className="self-end"><OsButton disabled={busy||!name.trim()||!rate} onClick={()=>add.mutate()}>Add employee</OsButton></div></div></OsCard>
+ <OsCard><OsSectionTitle>Schedule employees</OsSectionTitle><div className="grid gap-3 sm:grid-cols-3"><OsInput label="Work date" type="date" value={date} disabled={busy} onChange={e=>{setDate(e.target.value);setSelected([]);setConfirmIds([]);}}/><OsSelect label="Project assignment" value={project} disabled={busy} onChange={e=>setProject(e.target.value)}><option value="company">Company / overhead</option>{projects.data?.map(p=><option key={p.id} value={p.id}>{p.project_code} · {p.name}</option>)}</OsSelect><OsInput label="Scheduled hours" value={duration} disabled={busy} onChange={e=>setDuration(e.target.value)}/></div><div className="my-3 flex gap-3"><OsButton variant="ghost" disabled={busy||!available.length} onClick={()=>setSelected(available.slice(0,100).map(e=>e.id))}>Select available (up to 100)</OsButton><OsButton variant="ghost" disabled={busy} onClick={()=>setSelected([])}>Clear</OsButton></div><div className="grid gap-2 sm:grid-cols-2">{available.map(e=><label key={e.id} className="flex items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" disabled={busy||(!selected.includes(e.id)&&selected.length>=100)} checked={selected.includes(e.id)} onChange={()=>setSelected(s=>toggle(s,e.id))}/>{e.full_name}<span className="ml-auto text-muted-foreground">{dollars(e.hourly_rate_cents)}/hr</span></label>)}</div><p className="my-3 text-xs text-muted-foreground">One assignment per employee per day in this version. Select a future date to schedule ahead, or a past date to record work.</p><OsButton disabled={busy||!selected.length||!date||!days.data||!roster.data||!projects.data||selected.some(id=>!available.some(e=>e.id===id))} onClick={()=>schedule.mutate()}>Schedule {selected.length} employee(s)</OsButton></OsCard>
+ {summary&&<div className="grid gap-3 sm:grid-cols-4"><OsMetric label="Scheduled hours" value={hours(summary.scheduledMinutes)}/><OsMetric label="Confirmed hours" value={hours(summary.actualMinutes)}/><OsMetric label="Unconfirmed hours" value={hours(summary.pendingMinutes)}/><OsMetric label="Estimated confirmed wages" value={dollars(summary.actualCents)}/></div>}
+ <OsCard><OsSectionTitle>Daily hours and confirmation</OsSectionTitle><div className="mb-3 flex flex-wrap items-end gap-2"><OsButton variant="ghost" disabled={busy||date>today()} onClick={()=>setConfirmIds(pending.slice(0,100).map(d=>d.id))}>Select pending</OsButton><OsButton variant="ghost" disabled={busy} onClick={()=>setConfirmIds([])}>Clear</OsButton><OsButton disabled={busy||!confirmIds.length||date>today()} onClick={()=>{if(window.confirm("Confirm each selected employee worked their scheduled hours?"))confirm.mutate(null);}}>Confirm scheduled hours</OsButton><OsInput label="Actual hours for selected" value={actual} onChange={e=>setActual(e.target.value)}/><OsButton disabled={busy||!confirmIds.length||date>today()} onClick={()=>{try{const m=hoursToMinutes(actual,true);if(window.confirm("Confirm actual hours for selected assignments?"))confirm.mutate(m);}catch(e){setNotice(e instanceof Error?e.message:"Invalid hours.");}}}>Confirm actual (0 = absent)</OsButton></div><OsTable head={["Select","Employee","Project","Scheduled","Actual","Estimated wage"]}>{(days.data??[]).map(d=><tr key={d.id}><td><input aria-label="Select assignment" type="checkbox" disabled={busy||d.actual_minutes!==null||date>today()||(!confirmIds.includes(d.id)&&confirmIds.length>=100)} checked={confirmIds.includes(d.id)} onChange={()=>setConfirmIds(s=>toggle(s,d.id))}/></td><td>{roster.data?.find(e=>e.id===d.employee_id)?.full_name??"Employee"}</td><td>{d.project_id?projects.data?.find(p=>p.id===d.project_id)?.name??"Project":"Company"}</td><td>{hours(d.scheduled_minutes)}</td><td>{d.actual_minutes===null?"Pending":hours(d.actual_minutes)}</td><td>{d.actual_minutes===null?"—":dollars(workforceCost([d]).actualCents)}</td></tr>)}</OsTable><p className="mt-2 text-xs text-muted-foreground">Confirmed records are retained unchanged. Corrections, split-project days and payroll export require a separate reviewed workflow.</p></OsCard>
+ {project!=="company"&&<OsCard><OsSectionTitle>Project labor tracking · all recorded dates</OsSectionTitle>{projectCosts.error?<p role="alert">Project labor comparison unavailable.</p>:projectCosts.data?<div className="grid gap-3 sm:grid-cols-3"><OsMetric label="Original accepted labor budget" value={projectCosts.data.original===null?"Not recorded":money(projectCosts.data.original)}/><OsMetric label="Confirmed loaded labor estimate" value={dollars(projectCosts.data.cost.loadedActualCents)}/><OsMetric label="Original budget less tracked labor" value={projectCosts.data.original===null?"Not available":money(projectCosts.data.original-projectCosts.data.cost.loadedActualCents/100)}/></div>:<p>Loading project labor…</p>}<p className="mt-2 text-xs text-muted-foreground">Original estimating LABOR category only. Excludes changes, historical labor not entered here, overtime adjustments and posted expenses. Do not interpret as remaining total project budget.</p></OsCard>}
+ {notice&&<p role="status">{notice}</p>}{[add.error,schedule.error,confirm.error].filter(Boolean).map((e,i)=><p key={i} role="alert" className="text-sm text-destructive">{e?.message}</p>)}
+ </div>;
+}

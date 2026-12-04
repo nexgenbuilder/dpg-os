@@ -1,3 +1,4 @@
+import { WorkforcePanel } from "@/components/os/workforce-panel";
 import { ReceiptIntake } from "@/components/os/receipt-intake";
 import { ExpenseProjectAssignment } from "@/components/os/expense-project-assignment";
 import { FinancialExceptionReview } from "@/components/os/financial-exception-review";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/os/financials")({
   validateSearch: (search: Record<string, unknown>): { view?: string } => {
     const view = search["view"];
     return typeof view === "string" &&
-      ["overview", "invoices", "payments", "expenses", "margins"].includes(view)
+      ["overview", "invoices", "payments", "expenses", "margins", "workforce"].includes(view)
       ? { view }
       : {};
   },
@@ -58,10 +59,10 @@ function FinancialsPage() {
         loadChangeOrderBudgetRows(),
         readCompleteRows((from, to) => supabase.from("invoices").select("*", { count: "exact" }).order("issue_date", { ascending: false }).order("id").range(from, to)),
         readCompleteRows((from, to) => supabase.from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false }).order("id").range(from, to)),
-        supabase.from("expenses").select("*").order("expense_date", { ascending: false }),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("*",{count:"exact"}).order("expense_date",{ascending:false}).order("id").range(from,to)),
         supabase.from("contacts").select("id, first_name, last_name"),
       ]);
-      for (const result of [projects, expenses, contacts]) {
+      for (const result of [projects, contacts]) {
         if (result.error) throw result.error;
       }
       const projMap = new Map((projects.data ?? []).map((p) => [p.id, p]));
@@ -74,7 +75,7 @@ function FinancialsPage() {
         schemaReady: changeOrders.schemaReady,
         invoices,
         payments,
-        expenses: expenses.data ?? [],
+        expenses,
         projMap,
         people,
       };
@@ -155,12 +156,14 @@ function FinancialsPage() {
           { id: "invoices", label: "Invoices" },
           { id: "payments", label: "Payments" },
           { id: "expenses", label: "Expenses" },
+          { id: "workforce", label: "Payroll & workforce" },
           { id: "margins", label: "Project margins" },
         ]}
         active={tab}
         onChange={setTab}
       />
 
+      {tab === "workforce" ? <WorkforcePanel/> : null}
       {tab === "overview" ? <FinancialExceptionReview/> : null}
 
       {tab === "overview" ? (

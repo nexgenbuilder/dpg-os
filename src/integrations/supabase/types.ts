@@ -1903,6 +1903,18 @@ export type Database = {
         Update: { expense_id?: string; storage_path?: string; sha256?: string; reviewed?: Json; duplicate_acknowledged?: boolean; created_by?: string; created_at?: string }
         Relationships: [{ foreignKeyName: "expense_receipts_expense_id_fkey"; columns: ["expense_id"]; isOneToOne: true; referencedRelation: "expenses"; referencedColumns: ["id"] }]
       }
+      workforce_employees: {
+        Row: { id:string; full_name:string; hourly_rate_cents:number; burden_bps:number; is_active:boolean; created_by:string; created_at:string }
+        Insert: { id?:string; full_name:string; hourly_rate_cents:number; burden_bps?:number; is_active?:boolean; created_by?:string; created_at?:string }
+        Update: { full_name?:string; hourly_rate_cents?:number; burden_bps?:number; is_active?:boolean }
+        Relationships: []
+      }
+      workforce_days: {
+        Row: { id:string; employee_id:string; work_date:string; project_id:string|null; scheduled_minutes:number; hourly_rate_cents:number; burden_bps:number; actual_minutes:number|null; created_by:string; created_at:string; confirmed_by:string|null; confirmed_at:string|null }
+        Insert: { employee_id:string; work_date:string; project_id?:string|null; scheduled_minutes:number }
+        Update: { actual_minutes?:number|null }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number
@@ -4667,6 +4679,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      schedule_workforce_day: { Args:{_employees:string[];_date:string;_project_id:string|null;_minutes:number}; Returns:number }
+      confirm_workforce_days: { Args:{_ids:string[];_minutes:number|null}; Returns:number }
       save_reviewed_communication_draft: {
         Args: { _id: string; _type: string; _record_id: string; _contact_id: string | null; _to: string; _cc: string | null; _subject: string; _body: string }
         Returns: string
