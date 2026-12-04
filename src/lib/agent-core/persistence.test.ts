@@ -162,6 +162,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     ),
   );
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0025_agent_owner_visibility.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0031_agent_employee_enrollment.sql",import.meta.url),"utf8"));
   const other=randomUUID();
   await pg.query("insert into auth.users(id) values ($1)",[other]);
   await pg.query("insert into auth.sessions values ($1,$2,null,now())",[randomUUID(),other]);

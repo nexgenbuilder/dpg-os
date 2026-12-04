@@ -11,7 +11,7 @@ const suites=[...list("src"),...list("scripts/agent-os")].filter(p=>p.endsWith("
 if(!suites.length)throw Error("No standalone tests discovered.");
 console.log("Acceptance baseline:",process.version);
 const stages=[
- ["standalone policy tests",process.execPath,["--experimental-strip-types","--test",...suites]],
+ ["standalone policy tests",process.execPath,["--experimental-strip-types","--experimental-test-isolation=none","--test",...suites]],
  ["typecheck","bun",["run","typecheck"]],
  ["Vitest (includes disposable PGlite fixtures)","bun",["run","test"]],
  ["build","bun",["run","build"]]
