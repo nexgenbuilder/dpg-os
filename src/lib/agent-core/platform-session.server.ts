@@ -9,6 +9,8 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
     if (employeeId !== pilotOwnerId) return null;
     const rows = await db.query<{ active: boolean }>(
       `select exists(select 1 from auth.users u
+      join dpg_agent_private.pilot_owner o on o.employee_id=u.id
+      join public.profiles p on p.id=u.id and p.is_active
       join public.user_roles r on r.user_id=u.id
       where u.id=$1::uuid and u.deleted_at is null and not coalesce(u.is_anonymous,false)
       and (u.banned_until is null or u.banned_until<=now()) and r.role::text='owner_admin') as active`,

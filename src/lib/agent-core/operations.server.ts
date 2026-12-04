@@ -1,3 +1,4 @@
+import { reconcileInvoices } from "./receivables";
 import { readCompleteRows, requireQuery } from "./complete-rows";
 import { calcProjectBudget } from "../estimating/calc";
 import { defineOperation } from "./registry";
@@ -98,6 +99,7 @@ const short = (value: unknown, max = 180) => {
 };
 
 const CLOSED_STAGES = ["WON", "LOST"];
+const taskPriority = ["URGENT","HIGH","MEDIUM","LOW"];
 const OPEN_TASK = "OPEN";
 
 function projectLink(row: Row) {
@@ -239,7 +241,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           readCompleteRows((from, to) => ctx.supabase.from("invoices")
             .select("id, invoice_number, status, total, due_date", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("payments")
-            .select("id, amount, payment_date, project_id", { count: "exact" }).order("id").range(from, to)),
+            .select("id, invoice_id, amount, payment_date, project_id", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("tasks")
             .select("id, title, status, due_at, priority, assigned_to, related_type, related_id, related_label", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("leads")
@@ -251,8 +253,10 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const proposals = opps.filter((row) => row.stage === "PROPOSAL");
         const projRows = asRows(projects);
         const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
-        const invRows = asRows(invoices).filter(row => row.status !== "DRAFT" && row.status !== "VOID");
-        const unpaid = invRows.filter((row) => ["SENT", "OVERDUE"].includes(String(row.status)));
+        const ledger = reconcileInvoices(invoices,payments);
+        const today=new Date().toISOString().slice(0,10);
+        const overdue=ledger.issued.filter(i=>i.balance>0 && (i.status==="OVERDUE" || (i.due_date && i.due_date<today)))
+          .sort((a,b)=>(a.due_date??"9999").localeCompare(b.due_date??"9999") || b.balance-a.balance || a.id.localeCompare(b.id));
         const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
         const leadRows = asRows(leads);
 
@@ -269,10 +273,11 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             estimated_cost: total(active, "estimated_cost"),
           },
           money: {
-            invoiced: total(invRows, "total"),
-            collected: total(asRows(payments), "amount"),
-            outstanding: round(total(invRows, "total") - total(asRows(payments), "amount")),
-            overdue_invoices: unpaid.filter((row) => row.status === "OVERDUE" || isPast(row.due_date)).length,
+            invoiced: ledger.invoiced,
+            collected: ledger.collected,
+            outstanding: ledger.outstanding,
+            unallocated_payments: ledger.unallocated_payments,
+            overdue_invoices: overdue.length,
           },
           work: {
             open_tasks: taskRows.length,
@@ -283,22 +288,24 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           },
           reporting_scope: "Employee-visible records; totals use all returned pages. Active project values are base contract values. Reads are not a transactional snapshot.",
           attention: [
-            ...unpaid
-              .filter((row) => row.status === "OVERDUE" || isPast(row.due_date))
+            ...overdue
               .slice(0, 5)
               .map((row) => ({
                 kind: "invoice",
                 title: `Invoice ${row.invoice_number} is unpaid`,
-                detail: `$${num(row.total).toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
+                detail: `$${row.balance.toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
                 path: "/os/financials",
               })),
             ...taskRows
-              .filter((row) => isPast(row.due_at))
+              .filter((row) => isPast(row.due_at) || row.priority==="URGENT" || row.priority==="HIGH")
+              .sort((a,b)=>Number(isPast(b.due_at))-Number(isPast(a.due_at)) ||
+                taskPriority.indexOf(String(a.priority))-taskPriority.indexOf(String(b.priority)) ||
+                (a.due_at??"9999").localeCompare(b.due_at??"9999") || a.id.localeCompare(b.id))
               .slice(0, 5)
               .map((row) => ({
                 kind: "task",
                 title: short(row.title, 90),
-                detail: `Overdue since ${String(row.due_at ?? "").slice(0, 10)} · ${row.priority ?? "no priority"}`,
+                detail: `${row.due_at ? (isPast(row.due_at)?"Overdue since ":"Due ")+row.due_at.slice(0,10) : "No due date"} · ${row.priority ?? "no priority"}`,
                 path: "/os/tasks",
               })),
             ...proposals
@@ -306,6 +313,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
                 const since = daysSince(row.last_activity_at);
                 return since === null || since >= 14;
               })
+              .sort((a,b)=>(a.last_activity_at??"").localeCompare(b.last_activity_at??"") || a.id.localeCompare(b.id))
               .slice(0, 5)
               .map((row) => ({
                 kind: "opportunity",
@@ -471,7 +479,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         }
         const row = matches[0];
         if (!row) return { found: false, message: "That project could not be loaded." };
-        const [budgetResult, invoices, payments, expenses, changeOrders] = await Promise.all([
+        const [budgetResult, invoices, allocated, unallocated, expenses, changeOrders] = await Promise.all([
           ctx.supabase.from("project_original_budgets")
             .select("id, selling_price, projected_cost, created_at")
             .eq("project_id", row.id).order("created_at", { ascending: false }).limit(1),
@@ -479,8 +487,11 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             .select("id, invoice_number, status, total, issue_date, due_date", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("payments")
-            .select("id, amount, payment_date, method", { count: "exact" })
-            .eq("project_id", row.id).order("id").range(from, to)),
+            .select("id, invoice_id, amount, invoices!inner(project_id)", { count: "exact" })
+            .eq("invoices.project_id", row.id).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("payments")
+            .select("id, invoice_id, amount", { count: "exact" })
+            .is("invoice_id", null).eq("project_id", row.id).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("expenses")
             .select("id, vendor, category, amount, expense_date", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
@@ -489,9 +500,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             .eq("project_id", row.id).order("id").range(from, to)),
         ]);
         const awarded = requireQuery(budgetResult)[0];
-        const issued = invoices.filter(i => i.status !== "DRAFT" && i.status !== "VOID");
-        const invoiced = total(asRows(issued), "total");
-        const collected = total(asRows(payments), "amount");
+        const ledger=reconcileInvoices(invoices,[...allocated,...unallocated]);
+        const {issued,invoiced,collected,outstanding,unallocated_payments}=ledger;
         const costs = total(asRows(expenses), "amount");
         const current = calcProjectBudget({
           id: row.id,
@@ -515,13 +525,15 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           missing_change_order_cost_count: current.missingCostCount,
           invoiced,
           collected,
-          outstanding: round(invoiced - collected),
+          outstanding,
+          unallocated_payments,
           invoice_count: issued.length,
           invoices_truncated: issued.length > 100,
           invoices: issued.slice(0, 100).map(inv => ({
             number: inv.invoice_number,
             status: inv.status,
             total: num(inv.total),
+            balance: inv.balance,
             due: String(inv.due_date ?? "").slice(0, 10) || null,
           })),
           costs_recorded: costs,
