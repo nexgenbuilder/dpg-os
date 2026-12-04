@@ -38,6 +38,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0048_receipt_draft_originals.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0049_receipt_batch_recognition.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0050_company_receipt_command.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0051_receipt_intake_allocations.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -211,4 +212,22 @@ it("owner overview is summary-only, detects incomplete arithmetic and excludes p
  s=await get();expect(s.drafts.find(d=>d.id===id(10))).toMatchObject({review_issue:false});
  await post(10,hash(1));s=await get();expect(s.drafts).toHaveLength(1);
  await asUser(inactive);await expect(pg.exec("select public.read_company_receipt_command(current_date-6,current_date)")).rejects.toThrow();
+});
+
+it("posts initial split atomically only after release and saved revision review; retries do not duplicate",async()=>{
+ const second=id(5);
+ await pg.exec("reset role");await pg.query("insert into public.projects values($1)",[second]);await asUser(actor);
+ const split={...draft,items:[{...draft.items[0],description:"A",lineTotal:"10.00"},{...draft.items[0],description:"B",lineTotal:"11.00"}]};
+ const assignments=[{line:0,project_id:project},{line:1,project_id:second}];
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review,attribution_chosen,category,intake_assignments) values($1,$2,'image/png',100,$3::jsonb,true,'Materials',$4::jsonb)",[id(10),hash(1),JSON.stringify(split),JSON.stringify(assignments)]);
+ await original(10,hash(1));
+ const submit=(revision:number,a=assignments)=>pg.query("select public.post_reviewed_split_expense($1,$2,$3,$4::jsonb,'Materials',false,$5::jsonb,$6)",[id(10),path(10,hash(1)),hash(1),JSON.stringify(split),JSON.stringify(a),revision]);
+ await expect(submit(1)).rejects.toThrow();expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
+ await pg.exec("reset role;update public.receipt_allocation_release set enabled=true");await asUser(actor);
+ await expect(submit(2)).rejects.toThrow();await expect(submit(1,[{line:0,project_id:second},{line:1,project_id:project}])).rejects.toThrow();
+ await submit(1);await submit(1);
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+ const rows=(await pg.query<{amount:string}>("select amount from public.expense_project_cost_rows order by project_id")).rows;
+ expect(rows.map(r=>Number(r.amount))).toEqual([10.71,11.79]);
+ await expect(submit(1,[{line:0,project_id:second},{line:1,project_id:project}])).rejects.toThrow();
 });
