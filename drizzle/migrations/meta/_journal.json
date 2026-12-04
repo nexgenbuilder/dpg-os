@@ -253,6 +253,13 @@
       "version": "7",
       "when": 1796342400035,
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "tag": "0036_agent_renewable_credentials",
+      "version": "7",
+      "when": 1796342400036,
+      "breakpoints": true
     }
   ]
 }

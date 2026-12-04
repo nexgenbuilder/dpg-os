@@ -1,3 +1,4 @@
+import {createRenewableCredentialStore} from "./renewable-credentials.server";
 import {createDurableConsentStore} from "./durable-consent-store.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {readAssistantContext} from "../assistant/context.server";
@@ -25,6 +26,7 @@ beforeEach(async () => {
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0033_agent_connection_contacts.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0034_agent_company_admin.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0035_agent_durable_consent.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0036_agent_renewable_credentials.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -397,5 +399,56 @@ describe("durable consent persistence",()=>{
   await expect(db.query("delete from dpg_agent_private.durable_consents where connection_id=$1 returning connection_id",[id])).rejects.toThrow();
   await pg.exec("reset role; set role authenticated;");
   await expect(pg.query("select * from dpg_agent_private.durable_consents")).rejects.toThrow();
+ });
+});
+
+describe("renewable credential persistence",()=>{
+ async function fixture(){
+  const {issued,store,now}=await provision();
+  const connectionId=issued.connection.id;
+  const consent=createDurableConsentStore(db);
+  const allowedScopes=["crm.read"];
+  let active=true;
+  const keys=createRenewableCredentialStore(db,async(_tx,userId)=>({userId,active,enrolled:true,allowedScopes}));
+  expect(await keys.provision(owner.userId,connectionId,1)).toBeNull();
+  expect(await consent.grant({employeeId:owner.userId,connectionId,securityRevision:1,approvedScopes:allowedScopes,allowedScopes})).toBe(true);
+  return {keys,consent,connectionId,store,now,offboard:()=>{active=false;}};
+ }
+ it("renews credentials without changing consent, invalidates old access, and rejects refresh replay",async()=>{
+  const f=await fixture();
+  expect(await f.keys.provision(randomUUID(),f.connectionId,1)).toBeNull();
+  const first=(await f.keys.provision(owner.userId,f.connectionId,1))!;
+  expect(first.generation).toBe(1);
+  expect(await f.keys.provision(owner.userId,f.connectionId,1)).toBeNull();
+  expect(await f.keys.authenticate(first.refreshToken)).toBeNull();
+  expect(await f.keys.refresh(first.accessToken)).toBeNull();
+  expect(await f.keys.authenticate(first.accessToken)).toMatchObject({employeeId:owner.userId,scopes:["crm.read"]});
+  const grant=await f.consent.findCurrent(f.connectionId,owner.userId);
+  const second=(await f.keys.refresh(first.refreshToken))!;
+  expect(second.generation).toBe(2);
+  expect(await f.consent.findCurrent(f.connectionId,owner.userId)).toEqual(grant);
+  expect((await f.store.findByConnectionId(f.connectionId))?.revision).toBe(1);
+  expect(await f.keys.authenticate(first.accessToken)).toBeNull();
+  expect(await f.keys.authenticate(second.accessToken)).not.toBeNull();
+  const invalid=first.refreshToken.slice(0,-43)+"A".repeat(43);
+  expect(await f.keys.refresh(invalid)).toBeNull();
+  expect(await f.keys.authenticate(second.accessToken)).not.toBeNull();
+  expect(await f.keys.refresh(first.refreshToken)).toBeNull();
+  expect(await f.keys.authenticate(second.accessToken)).toBeNull();
+  expect(await f.keys.refresh(second.refreshToken)).toBeNull();
+  expect(await f.keys.provision(owner.userId,f.connectionId,1)).toBeNull();
+  const rows=await db.query("select * from dpg_agent_private.renewable_credentials",[]);
+  for(const secret of [first.accessToken,first.refreshToken,second.accessToken,second.refreshToken])expect(JSON.stringify(rows)).not.toContain(secret);
+ });
+ it("denies offboarding and explicit disconnect",async()=>{
+  const f=await fixture();
+  const first=(await f.keys.provision(owner.userId,f.connectionId,1))!;
+  f.offboard();
+  expect(await f.keys.authenticate(first.accessToken)).toBeNull();
+  expect(await f.keys.refresh(first.refreshToken)).toBeNull();
+  await revokePilotConnection(f.store,owner,f.connectionId,f.now);
+  expect(await f.keys.refresh(first.refreshToken)).toBeNull();
+  await pg.exec("reset role; set role authenticated;");
+  await expect(pg.query("select * from dpg_agent_private.renewable_credentials")).rejects.toThrow();
  });
 });
