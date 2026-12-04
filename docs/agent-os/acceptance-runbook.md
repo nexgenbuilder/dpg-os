@@ -1,5 +1,7 @@
 # External Agent OS — acceptance and Codex handoff
 
+The December 4 integration run and remaining release checks are recorded in the [stabilization ledger](stabilization-ledger.md).
+
 Canonical integration: agent-os/external-agent-integration, PR #14. Base checkpoint 11c2211dab4c1d545da514b2f0cac82dc85098f1. Continue from the current branch head, not from main or the earlier recovery PRs. Read AGENTS.md and external-agent-integration.md first. Preserve manual business workflows. Do not merge, deploy, set verification flags, access live employee/customer data, provision paid resources or rotate production credentials without authorization.
 
 ## 1. Establish a reproducible baseline
