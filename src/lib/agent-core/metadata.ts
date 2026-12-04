@@ -1,0 +1,31 @@
+/** Proposed connection scopes; the existing employee RLS remains mandatory. */
+export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval"; scopes: readonly string[] };
+export const OPERATION_METADATA = {
+  business_snapshot: { module: "intelligence", risk: "sensitive", scopes: ["crm.read","projects.read","finance.read","work.read"] },
+  sales_pipeline: { module: "crm", risk: "sensitive", scopes: ["crm.read"] },
+  project_overview: { module: "projects", risk: "sensitive", scopes: ["projects.read","work.read","finance.read"] },
+  project_financials: { module: "finance", risk: "sensitive", scopes: ["projects.read","finance.read"] },
+  material_needs: { module: "projects", risk: "internal", scopes: ["projects.read","materials.read"] },
+  customer_history: { module: "crm", risk: "sensitive", scopes: ["crm.read","projects.read","finance.read"] },
+  follow_up_gaps: { module: "crm", risk: "sensitive", scopes: ["crm.read"] },
+  team_workload: { module: "work", risk: "sensitive", scopes: ["work.read"] },
+  review_estimate: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","finance.read"] },
+  change_draft_scope: { module: "estimating", risk: "approval", scopes: ["estimating.write"] },
+  add_open_question: { module: "estimating", risk: "approval", scopes: ["estimating.write"] },
+  search_bid_documents: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","documents.read"] },
+  what_if_estimate: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","finance.read"] },
+  find_vendor_prices: { module: "materials", risk: "sensitive", scopes: ["materials.read","estimating.read"] },
+  add_cost_line: { module: "estimating", risk: "approval", scopes: ["estimating.write","materials.read"] },
+  proposal_status: { module: "proposals", risk: "sensitive", scopes: ["estimating.read","crm.read"] },
+  generate_proposal_pdf: { module: "proposals", risk: "approval", scopes: ["estimating.write","documents.write"] },
+  create_task: { module: "work", risk: "approval", scopes: ["work.write"] },
+  find_or_check_customer: { module: "crm", risk: "sensitive", scopes: ["crm.read"] },
+  create_customer: { module: "crm", risk: "approval", scopes: ["crm.write"] },
+  create_opportunity: { module: "crm", risk: "approval", scopes: ["crm.write"] },
+  start_bid: { module: "estimating", risk: "approval", scopes: ["estimating.write","crm.read","projects.read"] },
+  log_communication: { module: "communications", risk: "approval", scopes: ["communications.write"] },
+  update_record_status: { module: "work", risk: "approval", scopes: ["crm.write","work.write"] },
+  find_media: { module: "media", risk: "sensitive", scopes: ["media.read"] },
+  update_media: { module: "media", risk: "approval", scopes: ["media.write"] },
+} as const satisfies Record<string, OperationMetadata>;
+export type OperationName = keyof typeof OPERATION_METADATA;

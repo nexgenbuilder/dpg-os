@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { handleLiveRequest } from "./lib/live-relay.server";
+import { isAgentRoute, dispatchAgentRoute } from "./lib/agent-core/pilot-router.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -48,6 +49,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (isAgentRoute(new URL(request.url).pathname)) return dispatchAgentRoute(request);
       if (new URL(request.url).pathname === "/api/live") {
         return handleLiveRequest(request);
       }

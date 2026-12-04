@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+/** JSON Schema subset for the current read-only Zod v3 contracts.
+ * Fail closed for unknown constructs instead of advertising an inaccurate schema.
+ * Runtime Zod validation remains authoritative. */
+export type ToolJsonSchema = {
+  type?: "object" | "string" | "number" | "null";
+  description?: string;
+  enum?: string[];
+  properties?: Record<string, ToolJsonSchema>;
+  required?: string[];
+  additionalProperties?: false;
+  anyOf?: ToolJsonSchema[];
+};
+function convert(schema: z.ZodTypeAny): ToolJsonSchema {
+  let result: ToolJsonSchema;
+  if (schema instanceof z.ZodString) {
+    if (schema._def.checks.length) throw new Error("Unsupported string constraint.");
+    result = { type: "string" };
+  } else if (schema instanceof z.ZodNumber) {
+    if (schema._def.checks.length) throw new Error("Unsupported number constraint.");
+    result = { type: "number" };
+  } else if (schema instanceof z.ZodEnum) {
+    result = { type: "string", enum: [...schema.options] };
+  } else if (schema instanceof z.ZodNullable) {
+    result = { anyOf: [convert(schema.unwrap()), { type: "null" }] };
+  } else if (schema instanceof z.ZodObject) {
+    if (schema._def.unknownKeys !== "strict" || !(schema._def.catchall instanceof z.ZodNever)) throw new Error("Only strict input objects are supported.");
+    const shape: Record<string, z.ZodTypeAny> = schema.shape;
+    result = { type: "object", properties: Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, convert(value)])),
+      required: Object.keys(shape), additionalProperties: false };
+  } else throw new Error("Unsupported tool input schema.");
+  return schema.description ? { ...result, description: schema.description } : result;
+}
+export function operationInputSchema(schema: z.ZodTypeAny) {
+  const result = convert(schema);
+  if (result.type !== "object") throw new Error("Tool inputs must be strict objects.");
+  return result;
+}
