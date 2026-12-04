@@ -84,11 +84,13 @@ export async function readAssistantContext(request: Request): Promise<AssistantC
   }
   const userId = data.user.id;
 
-  const [{ data: profile }, { data: roleRows, error: rolesError }] = await Promise.all([
-    supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
+  const [{ data: profile, error: profileError }, { data: roleRows, error: rolesError }] = await Promise.all([
+    supabase.from("profiles").select("full_name, email, is_active").eq("id", userId).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", userId),
   ]);
 
+  if (profileError) throw new AssistantAuthError(503, "Employee profile could not be verified.");
+  if (profile?.is_active !== true) throw new AssistantAuthError(403, "An active employee profile is required.");
   if (rolesError) throw new AssistantAuthError(503, "Employee permissions could not be verified.");
   const roles = (roleRows ?? []).map((row) => String(row.role));
   return {

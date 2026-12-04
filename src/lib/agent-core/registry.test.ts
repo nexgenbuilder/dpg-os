@@ -30,13 +30,13 @@ describe("provider-independent DPG operation registry", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("preserves the 26 existing operations and 11 approval-gated writes in the SDK adapter", () => {
+  it("preserves all 27 operations and 11 approval-gated writes in the SDK adapter", () => {
     // Registry construction must not query the database or require model credentials.
     const ctx = {} as BusinessOperationContext;
     const registry = buildBusinessOperations(ctx);
     const legacy = buildBusinessTools(ctx);
     const metadata = describeOperations(registry);
-    expect(metadata).toHaveLength(26);
+    expect(metadata).toHaveLength(27);
     expect(metadata.filter(op => op.effect === "write").map(op => op.name).sort()).toEqual([...WRITE_TOOLS].sort());
     expect(WRITE_TOOLS).toHaveLength(11);
     expect(Object.keys(legacy).sort()).toEqual(Object.keys(registry).sort());

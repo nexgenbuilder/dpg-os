@@ -1,6 +1,8 @@
+import {readAssistantContext} from "../assistant/context.server";
+import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { createPilotRuntime } from "./pilot-runtime.server";
 import { createAgentDispatcher } from "./pilot-router.server";
-import { createStagingSessionVerifier } from "./staging-session.server";
+import { createPlatformSessionVerifier } from "./platform-session.server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -9,7 +11,7 @@ import { sealDelegation, unsealDelegation } from "./delegation-crypto.server";
 import { createPersistentConnectionStore, createPersistentAuditSink, createPersistentRequestBudget, createPersistentDelegationStore, purgeExpiredDelegations, type MetadataSql, type MetadataDatabase } from "./persistence.server";
 import { provisionPilotConnection, authenticatePilotConnection, rotatePilotCredential, revokePilotConnection } from "./connections.server";
 
-const schema = readFileSync(new URL("../../../docs/agent-os/agent-persistence-draft.sql", import.meta.url), "utf8");
+const schema = readFileSync(new URL("../../../drizzle/migrations/0023_agent_private.sql", import.meta.url), "utf8");
 const owner = { userId: randomUUID(), roles: ["owner_admin"], active: true };
 const lookup = async () => owner;
 let pg: PGlite;
@@ -124,12 +126,18 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     aal: "aal2",
     exp: Math.floor(Date.now() / 1000) + 600,
   };
-  const human =
-    "header." + Buffer.from(JSON.stringify(payload)).toString("base64url") + ".signature";
+  const fixtureToken = (aal:string) =>
+    "header." + Buffer.from(JSON.stringify({...payload,aal})).toString("base64url") + ".signature";
+  const human = fixtureToken("aal2");
+  const firstFactor = fixtureToken("aal1");
   await pg.exec(`reset role;
     create schema auth;
     create table auth.users(id uuid, deleted_at timestamptz, is_anonymous boolean, banned_until timestamptz);
     create table auth.sessions(id uuid, user_id uuid, not_after timestamptz, created_at timestamptz);
+    alter table auth.users enable row level security;
+    alter table auth.sessions enable row level security;
+    create table public.profiles(id uuid primary key,is_active boolean not null);
+    alter table public.profiles enable row level security;
     create table public.user_roles(user_id uuid, role text);
     alter table public.user_roles enable row level security;`);
   await pg.query("insert into auth.users(id) values ($1)", [owner.userId]);
@@ -137,19 +145,32 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
   await pg.query("insert into public.user_roles values ($1,'owner_admin')", [owner.userId]);
   await pg.exec(
     readFileSync(
-      new URL("../../../docs/agent-os/staging-session-grants-draft.sql", import.meta.url),
+      new URL("../../../drizzle/migrations/0024_agent_session_grants.sql", import.meta.url),
       "utf8",
     ),
   );
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0025_agent_owner_visibility.sql",import.meta.url),"utf8"));
+  const other=randomUUID();
+  await pg.query("insert into auth.users(id) values ($1)",[other]);
+  await pg.query("insert into auth.sessions values ($1,$2,null,now())",[randomUUID(),other]);
+  await pg.query("insert into public.profiles values ($1,true),($2,true)",[owner.userId,other]);
+  await pg.query("insert into public.user_roles values ($1,'owner_admin')",[other]);
   await pg.exec("set role dpg_agent_metadata");
+  expect((await pg.query("select id from auth.users")).rows).toEqual([]);
+  await pg.exec("reset role");
+  await pg.query("insert into dpg_agent_private.pilot_owner(employee_id) values ($1)",[owner.userId]);
+  await pg.exec("set role dpg_agent_metadata");
+  expect((await pg.query("select id from auth.users")).rows).toEqual([{id:owner.userId}]);
+  expect((await pg.query("select id from auth.sessions")).rows).toEqual([{id:sessionId}]);
   vi.stubEnv("SUPABASE_URL", origin);
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture");
   let failBusinessRead = false;
+  let activeProfile = true;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     if (
       new URL(request.url).origin !== origin ||
-      request.headers.get("authorization") !== "Bearer " + human ||
+      !["Bearer " + human, "Bearer " + firstFactor].includes(request.headers.get("authorization") ?? "") ||
       request.method !== "GET"
     )
       throw new Error("Unexpected fixture request");
@@ -157,9 +178,32 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
       case "/auth/v1/user":
         return Response.json({ id: owner.userId, email: "owner@example.invalid" });
       case "/rest/v1/profiles":
-        return Response.json({ full_name: "Fixture owner" });
+        return Response.json({ full_name: "Fixture owner", is_active:activeProfile });
       case "/rest/v1/user_roles":
         return Response.json([{ role: "owner_admin" }]);
+      case "/rest/v1/projects":
+        return Response.json([{id:"fixture-project",name:"Synthetic patio",status:"ACTIVE",contract_value:200,estimated_cost:100}],{headers:{"content-range":"0-0/1"}});
+      case "/rest/v1/invoices":
+        return Response.json([
+          {id:"fixture-issued",invoice_number:"B",status:"PARTIAL",total:90,due_date:"2020-02-01"},
+          {id:"fixture-draft",status:"DRAFT",total:800},
+          {id:"fixture-void",status:"VOID",total:500},
+          {id:"fixture-viewed",invoice_number:"A",status:"VIEWED",total:25,due_date:"2020-01-01"}
+        ],{headers:{"content-range":"0-3/4"}});
+      case "/rest/v1/payments":
+        if(new URL(request.url).searchParams.has("invoice_id"))return Response.json([{id:"deposit",invoice_id:null,amount:15}],{headers:{"content-range":"0-0/1"}});
+        const receipts=[{id:"fixture-payment",invoice_id:"fixture-issued",amount:30}];
+        if(!new URL(request.url).searchParams.has("invoices.project_id"))return Response.json([...receipts,{id:"deposit",invoice_id:null,amount:15}],{headers:{"content-range":"0-1/2"}});
+        return Response.json(receipts,{headers:{"content-range":"0-0/1"}});
+      case "/rest/v1/tasks": {
+        const rows=Array.from({length:7},(_,i)=>({id:String(i),title:"Task "+i,status:"OPEN",due_at:"2020-01-01",priority:i===6?"URGENT":"LOW"}));
+        return Response.json(rows,{headers:{"content-range":"0-6/7"}});
+      }
+      case "/rest/v1/leads":
+      case "/rest/v1/project_original_budgets":
+      case "/rest/v1/expenses":
+      case "/rest/v1/change_orders":
+        return Response.json([],{headers:{"content-range":"*/0"}});
       case "/rest/v1/opportunities": {
         if (failBusinessRead)
           return Response.json({ message: "Fixture read failed" }, { status: 403 });
@@ -184,11 +228,11 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
       db,
       encryptionKey: randomBytes(32).toString("hex"),
       allowedOrigins: [origin],
-      reviewedTools: ["sales_pipeline"],
+      reviewedTools: EXECUTIVE_TOOLS.map(t=>t.name),
       allowRequest: async (r) => new URL(r.url).origin === origin,
-      ...createStagingSessionVerifier(db),
+      ...createPlatformSessionVerifier(db, owner.userId),
     });
-    const dispatch = createAgentDispatcher(async () => runtime);
+    const dispatch = createAgentDispatcher(async () => runtime,()=>true);
     const request = (path: string, token: string, body?: object) =>
       dispatch(
         new Request(origin + path, {
@@ -204,6 +248,9 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
         }),
       );
     const admin = (body?: object) => request("/api/agent/admin", human, body);
+    expect(await createPlatformSessionVerifier(db,randomUUID()).employeeLookup(owner.userId)).toBeNull();
+    expect((await request("/api/agent/admin",firstFactor)).status).toBe(200);
+    expect((await request("/api/agent/admin",firstFactor,{action:"create"})).status).toBe(403);
     const create = await admin({
       action: "create",
       provider: "other",
@@ -242,6 +289,35 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     expect(snapshot.activity).toHaveLength(6);
     expect(JSON.stringify(snapshot)).not.toContain(human);
     expect(JSON.stringify(snapshot)).not.toContain(token);
+    failBusinessRead=false;
+    const packConnection=await admin({action:"create",provider:"other",label:"Synthetic executive briefing",
+      scopes:EXECUTIVE_SCOPES,days:1,consent:true});
+    expect(packConnection.status).toBe(201);
+    const pack=await packConnection.json();
+    expect((await admin({action:"authorize",connectionId:pack.connectionId,consent:true})).status).toBe(200);
+    const briefing=await request("/api/agent/v1/execute",pack.token,{name:"business_snapshot",input:{}});
+    const summary=await briefing.json();
+    expect(summary.result.attention.slice(0,3)).toMatchObject([{title:"Invoice A is unpaid"},{title:"Invoice B is unpaid",detail:"$60 due 2020-02-01"},{title:"Task 6"}]);
+    expect(summary).toMatchObject({status:"completed",result:{
+      projects:{active:1},pipeline:{open_value:12525},money:{invoiced:115,collected:45,unallocated_payments:15,outstanding:85}
+    }});
+    const project=await request("/api/agent/v1/execute",pack.token,{name:"project_financials",input:{project:"Synthetic patio"}});
+    expect(await project.json()).toMatchObject({status:"completed",result:{
+      found:true,current_contract:200,invoiced:115,collected:45,unallocated_payments:15,outstanding:85
+    }});
+    await pg.exec("reset role");
+    await pg.query("update public.profiles set is_active=false where id=$1",[owner.userId]);
+    await pg.exec("set role dpg_agent_metadata");
+    expect((await manage("authorize")).status).toBe(403);
+    expect((await list(token)).status).toBe(401);
+    expect((await execute("sales_pipeline")).status).toBe(401);
+    await pg.exec("reset role");
+    await pg.query("update public.profiles set is_active=true where id=$1",[owner.userId]);
+    await pg.exec("set role dpg_agent_metadata");
+    activeProfile=false;
+    await expect(readAssistantContext(new Request(origin,{headers:{authorization:"Bearer "+human}}))).rejects.toMatchObject({status:403});
+    expect((await execute("sales_pipeline")).status).toBe(401);
+    activeProfile=true;
     const rotated = await manage("rotate");
     expect(rotated.status).toBe(200);
     const next = (await rotated.json()).token;

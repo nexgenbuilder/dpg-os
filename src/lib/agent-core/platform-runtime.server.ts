@@ -1,0 +1,90 @@
+import { openMetadataDatabase } from "./postgres-driver.server";
+import { createPlatformSessionVerifier } from "./platform-session.server";
+import { createPilotRuntime } from "./pilot-runtime.server";
+import { EXECUTIVE_TOOLS } from "./executive-pack";
+
+function required(name: string) {
+  const v = process.env[name]?.trim();
+  if (!v) throw new Error("Missing pilot configuration.");
+  return v;
+}
+let minute = -1;
+let requestCount = 0;
+export function readPlatformSettings() {
+  const ref = required("DPG_AGENT_PROJECT_REF");
+  if (
+    !/^[a-z0-9]{20}$/.test(ref) ||
+    required("SUPABASE_URL").replace(/\/$/, "") !== `https://${ref}.supabase.co`
+  )
+    throw new Error("Pilot project mismatch.");
+  const apiKey = required("SUPABASE_PUBLISHABLE_KEY");
+  if (!apiKey.startsWith("sb_publishable_")) {
+    const payload = apiKey.split(".")[1];
+    if (!payload || JSON.parse(Buffer.from(payload, "base64url").toString("utf8")).role !== "anon")
+      throw new Error("Pilot requires the publishable project key.");
+  }
+  const ownerId = required("DPG_AGENT_OWNER_ID");
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ownerId))
+    throw new Error("Invalid pilot owner.");
+  const origin = required("DPG_AGENT_ORIGIN");
+  if (new URL(origin).origin !== origin || !origin.startsWith("https://"))
+    throw new Error("Invalid pilot origin.");
+  const key = required("DPG_AGENT_ENCRYPTION_KEY");
+  if (!/^[0-9a-f]{64}$/i.test(key)) throw new Error("Invalid encryption configuration.");
+  const reviewed = [
+    ...new Set(
+      required("DPG_AGENT_REVIEWED_TOOLS")
+        .split(",")
+        .map((x) => x.trim()),
+    ),
+  ];
+  if (reviewed.some((n) => !EXECUTIVE_TOOLS.some((tool) => tool.name === n)))
+    throw new Error("Unreviewed executive tool.");
+  const dbUrl = required("DPG_AGENT_METADATA_DATABASE_URL");
+  const parsed = new URL(dbUrl);
+  if (
+    parsed.hostname !== `db.${ref}.supabase.co` ||
+    parsed.username !== "dpg_agent_runtime" ||
+    parsed.search ||
+    parsed.hash ||
+    parsed.pathname !== "/postgres"
+  )
+    throw new Error("Invalid pilot database.");
+  return { ownerId, origin, key, reviewed, dbUrl };
+}
+// Worker sockets belong to the request that opened them. Only the rate counter
+// is shared across requests. Handlers finish reading before the dispatcher closes the pool.
+export async function getPlatformPilotRuntime() {
+  const { ownerId, origin, key, reviewed, dbUrl } = readPlatformSettings();
+  const { db, close } = openMetadataDatabase(dbUrl);
+  const allowRequest = async (request: Request) => {
+    if (new URL(request.url).origin !== origin) return false;
+    const current = Math.floor(Date.now() / 60000);
+    if (minute !== current) {
+      minute = current;
+      requestCount = 0;
+    }
+    if (++requestCount > 120) return false;
+    const roles = await db.query<{ safe: boolean }>(
+      `select current_user='dpg_agent_runtime' and not pg_has_role(current_user,'service_role','MEMBER') and not pg_has_role(current_user,'postgres','MEMBER')
+      and not r.rolsuper and not r.rolbypassrls and not r.rolcreaterole and not r.rolcreatedb
+      and pg_has_role(current_user,'dpg_agent_metadata','USAGE') as safe
+      from pg_catalog.pg_roles r where r.rolname=current_user`,
+      [],
+    );
+    if (roles[0]?.safe !== true) throw new Error("Unsafe database login.");
+    return true;
+  };
+  const verifier = createPlatformSessionVerifier(db, ownerId);
+  return {
+    ...createPilotRuntime({
+      db,
+      encryptionKey: key,
+      reviewedTools: reviewed,
+      allowedOrigins: [origin],
+      allowRequest,
+      ...verifier,
+    }),
+    close,
+  };
+}

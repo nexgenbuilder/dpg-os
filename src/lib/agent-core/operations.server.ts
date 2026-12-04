@@ -1,3 +1,6 @@
+import { findTradeRates } from "../estimating/trade-rates.server";
+import { studioProgress } from "../estimating/studio-progress";
+import { reconcileInvoices } from "./receivables";
 import { readCompleteRows, requireQuery } from "./complete-rows";
 import { calcProjectBudget } from "../estimating/calc";
 import { defineOperation } from "./registry";
@@ -98,6 +101,7 @@ const short = (value: unknown, max = 180) => {
 };
 
 const CLOSED_STAGES = ["WON", "LOST"];
+const taskPriority = ["URGENT","HIGH","MEDIUM","LOW"];
 const OPEN_TASK = "OPEN";
 
 function projectLink(row: Row) {
@@ -239,7 +243,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           readCompleteRows((from, to) => ctx.supabase.from("invoices")
             .select("id, invoice_number, status, total, due_date", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("payments")
-            .select("id, amount, payment_date, project_id", { count: "exact" }).order("id").range(from, to)),
+            .select("id, invoice_id, amount, payment_date, project_id", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("tasks")
             .select("id, title, status, due_at, priority, assigned_to, related_type, related_id, related_label", { count: "exact" }).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("leads")
@@ -251,8 +255,10 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const proposals = opps.filter((row) => row.stage === "PROPOSAL");
         const projRows = asRows(projects);
         const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
-        const invRows = asRows(invoices).filter(row => row.status !== "DRAFT" && row.status !== "VOID");
-        const unpaid = invRows.filter((row) => ["SENT", "OVERDUE"].includes(String(row.status)));
+        const ledger = reconcileInvoices(invoices,payments);
+        const today=new Date().toISOString().slice(0,10);
+        const overdue=ledger.issued.filter(i=>i.balance>0 && (i.status==="OVERDUE" || (i.due_date && i.due_date<today)))
+          .sort((a,b)=>(a.due_date??"9999").localeCompare(b.due_date??"9999") || b.balance-a.balance || a.id.localeCompare(b.id));
         const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
         const leadRows = asRows(leads);
 
@@ -269,10 +275,11 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             estimated_cost: total(active, "estimated_cost"),
           },
           money: {
-            invoiced: total(invRows, "total"),
-            collected: total(asRows(payments), "amount"),
-            outstanding: round(total(invRows, "total") - total(asRows(payments), "amount")),
-            overdue_invoices: unpaid.filter((row) => row.status === "OVERDUE" || isPast(row.due_date)).length,
+            invoiced: ledger.invoiced,
+            collected: ledger.collected,
+            outstanding: ledger.outstanding,
+            unallocated_payments: ledger.unallocated_payments,
+            overdue_invoices: overdue.length,
           },
           work: {
             open_tasks: taskRows.length,
@@ -283,22 +290,24 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           },
           reporting_scope: "Employee-visible records; totals use all returned pages. Active project values are base contract values. Reads are not a transactional snapshot.",
           attention: [
-            ...unpaid
-              .filter((row) => row.status === "OVERDUE" || isPast(row.due_date))
+            ...overdue
               .slice(0, 5)
               .map((row) => ({
                 kind: "invoice",
                 title: `Invoice ${row.invoice_number} is unpaid`,
-                detail: `$${num(row.total).toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
+                detail: `$${row.balance.toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
                 path: "/os/financials",
               })),
             ...taskRows
-              .filter((row) => isPast(row.due_at))
+              .filter((row) => isPast(row.due_at) || row.priority==="URGENT" || row.priority==="HIGH")
+              .sort((a,b)=>Number(isPast(b.due_at))-Number(isPast(a.due_at)) ||
+                taskPriority.indexOf(String(a.priority))-taskPriority.indexOf(String(b.priority)) ||
+                (a.due_at??"9999").localeCompare(b.due_at??"9999") || a.id.localeCompare(b.id))
               .slice(0, 5)
               .map((row) => ({
                 kind: "task",
                 title: short(row.title, 90),
-                detail: `Overdue since ${String(row.due_at ?? "").slice(0, 10)} · ${row.priority ?? "no priority"}`,
+                detail: `${row.due_at ? (isPast(row.due_at)?"Overdue since ":"Due ")+row.due_at.slice(0,10) : "No due date"} · ${row.priority ?? "no priority"}`,
                 path: "/os/tasks",
               })),
             ...proposals
@@ -306,6 +315,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
                 const since = daysSince(row.last_activity_at);
                 return since === null || since >= 14;
               })
+              .sort((a,b)=>(a.last_activity_at??"").localeCompare(b.last_activity_at??"") || a.id.localeCompare(b.id))
               .slice(0, 5)
               .map((row) => ({
                 kind: "opportunity",
@@ -471,7 +481,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         }
         const row = matches[0];
         if (!row) return { found: false, message: "That project could not be loaded." };
-        const [budgetResult, invoices, payments, expenses, changeOrders] = await Promise.all([
+        const [budgetResult, invoices, allocated, unallocated, expenses, changeOrders] = await Promise.all([
           ctx.supabase.from("project_original_budgets")
             .select("id, selling_price, projected_cost, created_at")
             .eq("project_id", row.id).order("created_at", { ascending: false }).limit(1),
@@ -479,8 +489,11 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             .select("id, invoice_number, status, total, issue_date, due_date", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("payments")
-            .select("id, amount, payment_date, method", { count: "exact" })
-            .eq("project_id", row.id).order("id").range(from, to)),
+            .select("id, invoice_id, amount, invoices!inner(project_id)", { count: "exact" })
+            .eq("invoices.project_id", row.id).order("id").range(from, to)),
+          readCompleteRows((from, to) => ctx.supabase.from("payments")
+            .select("id, invoice_id, amount", { count: "exact" })
+            .is("invoice_id", null).eq("project_id", row.id).order("id").range(from, to)),
           readCompleteRows((from, to) => ctx.supabase.from("expenses")
             .select("id, vendor, category, amount, expense_date", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
@@ -489,9 +502,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             .eq("project_id", row.id).order("id").range(from, to)),
         ]);
         const awarded = requireQuery(budgetResult)[0];
-        const issued = invoices.filter(i => i.status !== "DRAFT" && i.status !== "VOID");
-        const invoiced = total(asRows(issued), "total");
-        const collected = total(asRows(payments), "amount");
+        const ledger=reconcileInvoices(invoices,[...allocated,...unallocated]);
+        const {issued,invoiced,collected,outstanding,unallocated_payments}=ledger;
         const costs = total(asRows(expenses), "amount");
         const current = calcProjectBudget({
           id: row.id,
@@ -515,13 +527,15 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           missing_change_order_cost_count: current.missingCostCount,
           invoiced,
           collected,
-          outstanding: round(invoiced - collected),
+          outstanding,
+          unallocated_payments,
           invoice_count: issued.length,
           invoices_truncated: issued.length > 100,
           invoices: issued.slice(0, 100).map(inv => ({
             number: inv.invoice_number,
             status: inv.status,
             total: num(inv.total),
+            balance: inv.balance,
             due: String(inv.due_date ?? "").slice(0, 10) || null,
           })),
           costs_recorded: costs,
@@ -756,25 +770,37 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         if (!/^[0-9a-f-]{36}$/i.test(version_id)) return { found: false, message: "That is not a valid version id." };
         const { data: version } = await ctx.supabase.from("estimate_versions").select("id, estimate_id, status, version_number, selling_price, updated_at").eq("id", version_id).maybeSingle();
         if (!version) return { found: false, message: "That version was not found or you cannot see it." };
-        const { data: scopes } = await ctx.supabase.from("estimate_scopes").select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at").eq("version_id", version_id).order("sort_order");
+        const scopes=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_scopes")
+          .select("id, name, quantity, unit_code, commercial_class, execution_method, customer_description, updated_at",{count:"exact"})
+          .eq("version_id",version_id).order("sort_order").order("id").range(from,to));
         const { data: canCost } = await ctx.supabase.rpc("can_write", { _module: "estimating" });
-        const { loadProposal } = await import("@/lib/proposals/documents.server");
+        const { loadProposal } = await import("../proposals/documents.server");
         let proposal: Awaited<ReturnType<typeof loadProposal>>["proposal"] | null = null;
         try { proposal = (await loadProposal(ctx.supabase, version_id)).proposal; } catch { proposal = null; }
-        const scopeIds = (scopes ?? []).map((x) => x.id);
-        const { data: lines } = scopeIds.length ? await ctx.supabase.from("estimate_cost_lines").select("scope_id, unit_cost, line_type").in("scope_id", scopeIds) : { data: [] };
-        const { data: questions } = await ctx.supabase.from("estimate_open_questions").select("question, status, answer, blocks_pricing").eq("version_id", version_id).limit(50);
+        const lines=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_cost_lines")
+          .select("id,scope_id,unit_cost,line_type,estimate_scopes!inner(version_id)",{count:"exact"})
+          .eq("estimate_scopes.version_id",version_id).order("id").range(from,to));
+        const questions=await readCompleteRows((from,to)=>ctx.supabase.from("estimate_open_questions")
+          .select("id,question,status,answer,blocks_pricing",{count:"exact"}).eq("version_id",version_id).order("id").range(from,to));
+        const unpricedByScope = new Map<string, number>();
+        for (const line of lines) {
+          const unpriced = line.line_type !== "ALLOWANCE" && Number(line.unit_cost) === 0;
+          unpricedByScope.set(line.scope_id, (unpricedByScope.get(line.scope_id) ?? 0) + Number(unpriced));
+        }
         return {
+          bidStudio: studioProgress({status:version.status,scopeCount:scopes.length,lineCount:lines.length,sellingPrice:version.selling_price}),
+          proposalPath: `/os/proposal/${version.id}`,
+          pricingQuestions: questions.filter(q=>q.status==="OPEN" && q.blocks_pricing).length,
           found: true,
-          openQuestions: (questions ?? []).filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
-          answeredQuestions: (questions ?? []).filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
+          openQuestions: questions.filter((q) => q.status === "OPEN").map((q) => ({ question: q.question, blocksPricing: q.blocks_pricing })),
+          answeredQuestions: questions.filter((q) => q.status === "ANSWERED").map((q) => ({ question: q.question, answer: q.answer })),
           estimateId: version.estimate_id,
           status: version.status,
           editable: ["DRAFT", "IN_REVIEW"].includes(version.status),
           version: version.version_number,
           basePrice: proposal?.baseContractPrice ?? null,
           ...(canCost ? { sellingPrice: Number(version.selling_price) } : {}),
-          scopes: (scopes ?? []).map((x) => ({
+          scopes: scopes.map((x) => ({
             id: x.id,
             name: x.name,
             quantity: Number(x.quantity),
@@ -783,8 +809,8 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
             method: x.execution_method,
             revision: x.updated_at,
             hasCustomerDescription: Boolean(x.customer_description),
-            unpricedLines: (lines ?? []).filter((l) => l.scope_id === x.id && l.line_type !== "ALLOWANCE" && Number(l.unit_cost) === 0).length,
-            hasLines: (lines ?? []).some((l) => l.scope_id === x.id),
+            unpricedLines: unpricedByScope.get(x.id) ?? 0,
+            hasLines: unpricedByScope.has(x.id),
           })),
           note: "Prices come only from DPG's pricing engine and price lists. If a scope has no lines or unpriced lines, ask the person to choose the rate in the estimate workspace; never invent a price.",
         };
@@ -946,6 +972,12 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
         const pick = (x: typeof r.base) => ({ projectedCost: x.projectedCost, sellingPrice: x.sellingPrice, profit: x.projectedProfit, marginPercent: x.marginPercent });
         return { ok: true, saved: pick(r.base), whatIf: pick(r.scenario), costChange: r.costDelta, priceChange: r.priceDelta, profitChange: r.profitDelta, note: "Nothing was saved. This is a what-if." };
       },
+    }),
+
+    find_trade_rates: defineOperation({
+      description: "Look up saved current labor rates by labor class, or subcontractor rates by trade. Results include the source rate ID, unit and effective date for an estimator to review in Bid Studio. This lookup does not price or change a saved version.",
+      inputSchema: z.object({kind:z.enum(["LABOR","SUBCONTRACT"]),search:z.string()}).strict(),
+      execute: async ({kind,search})=>findTradeRates(ctx,kind,search),
     }),
 
     find_vendor_prices: defineOperation({
@@ -1516,6 +1548,7 @@ export const TOOL_LABELS: Record<string, string> = {
   proposal_status: "Check proposals",
   review_estimate: "Review estimate",
   change_draft_scope: "Change draft estimate",
+  find_trade_rates: "Find labor or subcontract rates",
   find_vendor_prices: "Vendor prices",
   what_if_estimate: "What-if pricing",
   search_bid_documents: "Search project documents",

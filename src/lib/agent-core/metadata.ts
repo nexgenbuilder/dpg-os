@@ -14,6 +14,7 @@ export const OPERATION_METADATA = {
   add_open_question: { module: "estimating", risk: "approval", scopes: ["estimating.write"] },
   search_bid_documents: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","documents.read"] },
   what_if_estimate: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","finance.read"] },
+  find_trade_rates: { module: "estimating", risk: "sensitive", scopes: ["estimating.read","finance.read"] },
   find_vendor_prices: { module: "materials", risk: "sensitive", scopes: ["materials.read","estimating.read"] },
   add_cost_line: { module: "estimating", risk: "approval", scopes: ["estimating.write","materials.read"] },
   proposal_status: { module: "proposals", risk: "sensitive", scopes: ["estimating.read","crm.read"] },

@@ -23,6 +23,7 @@ export type AgentCenterConnection = {
 export type AgentCenterActivity = { executionId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed"; createdAt: string };
 export type AgentCenterTool = { name: string; module: string; scopes: readonly string[]; risk: string };
 export type AgentCenterSnapshot = {
+  externalReadsEnabled: boolean;
   connections: AgentCenterConnection[]; activity: AgentCenterActivity[];
   tools: AgentCenterTool[];
 };
