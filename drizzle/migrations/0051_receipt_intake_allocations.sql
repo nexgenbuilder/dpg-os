@@ -5,9 +5,8 @@ CREATE FUNCTION public.guard_intake_assignments() RETURNS trigger LANGUAGE plpgs
 BEGIN
  IF NEW.intake_assignments IS NULL THEN RETURN NEW; END IF;
  IF NEW.project_id IS NOT NULL OR NOT NEW.attribution_chosen THEN RAISE EXCEPTION 'Split attribution must replace the whole-expense choice'; END IF;
- IF TG_OP='UPDATE' AND NEW.review->'items' IS DISTINCT FROM OLD.review->'items' AND NEW.intake_assignments IS NOT DISTINCT FROM OLD.intake_assignments THEN
-  RAISE EXCEPTION 'Clear and review allocations after changing receipt items';
- END IF;
+ -- The UI clears assignments on line edits; the saved revision and full review
+ -- are rechecked at posting. Identical reassignment after editing is allowed.
  PERFORM public.calculate_receipt_project_totals(NEW.review,NEW.intake_assignments);
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(NEW.intake_assignments) a WHERE a->>'project_id' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.projects p WHERE p.id=(a->>'project_id')::uuid))
  THEN RAISE EXCEPTION 'Allocation project unavailable'; END IF;
@@ -62,3 +61,25 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.post_reviewed_split_expense(uuid,text,text,jsonb,text,boolean,jsonb,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.post_reviewed_split_expense(uuid,text,text,jsonb,text,boolean,jsonb,integer) TO authenticated;
+
+--> statement-breakpoint
+-- Even the legacy single-project RPC must not silently discard a saved split.
+-- Deferral allows the new split RPC to insert its publication in the same
+-- transaction before the receipt's commit-time invariant is checked.
+CREATE FUNCTION public.guard_initial_split_publication() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE d public.expense_receipt_drafts%ROWTYPE;
+BEGIN
+ SELECT * INTO d FROM public.expense_receipt_drafts WHERE id=NEW.expense_id AND owner_id=NEW.created_by;
+ IF FOUND AND d.intake_assignments IS NOT NULL THEN
+  IF d.review IS DISTINCT FROM NEW.reviewed OR NOT EXISTS(
+   SELECT 1 FROM public.expense_receipt_allocation_plans p
+   JOIN public.expense_allocation_publications a ON a.plan_id=p.id
+   WHERE p.expense_id=NEW.expense_id AND p.revision=1 AND p.assignments=d.intake_assignments
+   AND p.created_by=NEW.created_by AND p.note='Reviewed at initial receipt posting')
+  THEN RAISE EXCEPTION 'Saved split draft requires its matching initial publication; save a new attribution before posting'; END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_initial_split_publication() FROM PUBLIC,anon;
+CREATE CONSTRAINT TRIGGER guard_initial_split_publication AFTER INSERT ON public.expense_receipts
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.guard_initial_split_publication();

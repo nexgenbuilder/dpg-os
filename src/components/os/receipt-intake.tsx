@@ -32,7 +32,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  const [confirmed,setConfirmed]=useState(false),[duplicateAck,setDuplicateAck]=useState(false),[savedId,setSavedId]=useState<string|null>(null);
  const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[retained,setRetained]=useState(false),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
  const [batchBusy,setBatchBusy]=useState(false),[recognitionBusy,setRecognitionBusy]=useState(false);
- const [splitChoices,setSplitChoices]=useState<string[]>([]),[savedSplitKey,setSavedSplitKey]=useState<string|null>(null);
+ const [splitChoices,setSplitChoices]=useState<string[]>([]),[savedSplitKey,setSavedSplitKey]=useState<string|null>(null),[hasSavedSplit,setHasSavedSplit]=useState(false);
  const review=reviewReceipt(draft);
  const release=useQuery({queryKey:["receipt-allocation-release",userId],retry:false,queryFn:async()=>{const r=await supabase.from("receipt_allocation_release").select("enabled").eq("singleton",true).single();if(r.error)throw r.error;return r.data.enabled;}});
  const splitMode=project==="split";
@@ -75,7 +75,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
    }catch{originalRetained=false;warning="Draft fields saved, but original retention could not be verified. Retry Save draft changes while the original is attached.";}
   }
   return {revision:nextRevision,retained:originalRetained,warning,splitKey};
- },onSuccess:r=>{setRevision(r.revision);setSavedSplitKey(r.splitKey);setRetained(r.retained);setNotice(r.warning||(r.retained?"Draft and original saved privately.":"Draft fields saved. Attach the original to retain it."));void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});}});
+ },onSuccess:r=>{setRevision(r.revision);setSavedSplitKey(r.splitKey);setHasSavedSplit(r.splitKey!==null);setRetained(r.retained);setNotice(r.warning||(r.retained?"Draft and original saved privately.":"Draft fields saved. Attach the original to retain it."));void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});}});
  const archive=useMutation({mutationFn:async(row:QueueRow)=>{
   const r=await supabase.from("expense_receipt_drafts").update({archived:true,revision:row.revision+1}).eq("id",row.id).eq("owner_id",userId).eq("revision",row.revision).select("id").maybeSingle();
   if(r.error||!r.data)throw Error(r.error?.message??"Draft changed; refresh.");
@@ -84,12 +84,12 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  useEffect(()=>{if(!file){setSourceUrl(null);return;}const url=URL.createObjectURL(file);setSourceUrl(url);return()=>URL.revokeObjectURL(url);},[file]);
  useEffect(()=>{setConfirmed(false);setDuplicateAck(false);},[draft,project,category,file,splitChoices]);
  const posting=useMutation({mutationFn:async()=>{
-   if(!confirmed||!review.valid||!source||!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true||!category.trim()||!project||!projects.data||(splitMode?!splitReady:project!=="company"&&!projects.data.some(p=>p.id===project)))throw Error("Review the original, amounts, category and project before posting.");
+   if(!confirmed||!review.valid||!source||!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true||!category.trim()||!project||!projects.data||(splitMode?!splitReady:hasSavedSplit||project!=="company"&&!projects.data.some(p=>p.id===project)))throw Error("Review the original, amounts, category and project before posting.");
    if(!sameReceiptSource(source,await fingerprintReceipt(file)))throw Error("Original image mismatch.");
    const {data}=await supabase.auth.getSession();if(data.session?.user.id!==userId)throw Error("Sign in again.");
    return post({data:{id,mime:file.type as ReceiptMime,base64:await encode(file),review:draft,projectId:project==="company"||splitMode?null:project,category:category.trim(),duplicateAcknowledged:duplicateAck,...(splitMode&&splitAssignments&&revision!==null?{split:{assignments:splitAssignments,draftRevision:revision}}:{})},headers:{Authorization:"Bearer "+data.session.access_token}});
  },onSuccess:r=>{setSavedId(r.expenseId);void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});for(const key of ["os-financials","os-financial-record","os-project","os-projects","os-reports","os-command-center","os-accounting-workspace"])void qc.invalidateQueries({queryKey:[key]});}});
- const reset=()=>{clearSplitLines();setRetained(false);setSource(null);setRevision(null);setNotice("");attach.reset();saveDraft.reset();setId(crypto.randomUUID());setFile(null);setDraft(blank());setProject("");setCategory("");setSavedId(null);setConfirmed(false);setDuplicateAck(false);posting.reset();scan.reset();};
+ const reset=()=>{setHasSavedSplit(false);clearSplitLines();setRetained(false);setSource(null);setRevision(null);setNotice("");attach.reset();saveDraft.reset();setId(crypto.randomUUID());setFile(null);setDraft(blank());setProject("");setCategory("");setSavedId(null);setConfirmed(false);setDuplicateAck(false);posting.reset();scan.reset();};
 
  const scan=useMutation({mutationFn:async()=>{
    if(!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true)throw Error("Choose a JPEG, PNG, WebP or PDF document up to 4 MB.");
@@ -123,6 +123,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  },onSuccess:({row,draft,fingerprint,original})=>{
   reset();setId(row.id);setRevision(row.revision);setSource(fingerprint);setFile(original);setRetained(!!original);
   setDraft(draft);setProject(row.intake_assignments!==null?"split":row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);
+  setHasSavedSplit(row.intake_assignments!==null);
   if(row.intake_assignments!==null){try{const choices=restoreIntakeChoices(row.intake_assignments,draft.items.length);setSplitChoices(choices);setSavedSplitKey(intakeReviewKey(draft,choices.map((p,line)=>({line,project_id:p==="company"?null:p})),row.category));}catch{setSplitChoices([]);setSavedSplitKey(null);}}
   setNotice(original?"Draft reopened with its verified original.":"Draft reopened. Reattach the matching original file before posting.");
  }});
@@ -183,8 +184,9 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  {savedId?<div role="status" className="space-y-2"><p className="font-medium">Expense posted with original receipt and reviewed purchase lines{splitMode?" and published project allocations":""}.</p><OsButton onClick={reset}>Start another receipt</OsButton></div>:<div className="space-y-3">
  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I compared every purchase line and total to the original file, resolved any recognition warnings, and confirmed the category and project attribution.</span></label>
  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={duplicateAck} disabled={busy} onChange={e=>setDuplicateAck(e.target.checked)}/><span>I reviewed any matching vendor/date/amount expenses and confirmed this is a distinct purchase. Leave unchecked unless that review was performed.</span></label>
+ {!splitMode&&hasSavedSplit&&<p role="status" className="text-sm">Save the new whole-expense attribution before posting; the saved draft still contains split assignments.</p>}
  {posting.error&&<p role="alert" className="text-sm text-destructive">{posting.error.message}</p>}
- <OsButton disabled={!confirmed||!review.valid||!file||!project||!category.trim()||!projects.data||busy||splitMode&&!splitReady||source?.mime==="application/pdf"&&pdfRelease.data!==true} onClick={()=>posting.mutate()}>{posting.isPending?"Posting expense…":"Confirm and post expense"}</OsButton>
+ <OsButton disabled={!confirmed||!review.valid||!file||!project||!category.trim()||!projects.data||busy||(splitMode?!splitReady:hasSavedSplit)||source?.mime==="application/pdf"&&pdfRelease.data!==true} onClick={()=>posting.mutate()}>{posting.isPending?"Posting expense…":"Confirm and post expense"}</OsButton>
  <p className="text-xs text-muted-foreground">No expense is saved until posting succeeds. If a request fails, retry the unchanged draft. An original file may already be retained; exact duplicates are blocked. Save review draft to retain entered fields. Unsaved edits are discarded when leaving. Saved drafts retain the original when storage succeeds. Reopen and verify the original; posting approvals are never saved. If retention fails, reattach the matching original and save again.</p></div>}
  </OsCard>;
 }

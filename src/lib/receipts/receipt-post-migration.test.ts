@@ -224,6 +224,8 @@ it("posts initial split atomically only after release and saved revision review;
  const submit=(revision:number,a=assignments)=>pg.query("select public.post_reviewed_split_expense($1,$2,$3,$4::jsonb,'Materials',false,$5::jsonb,$6)",[id(10),path(10,hash(1)),hash(1),JSON.stringify(split),JSON.stringify(a),revision]);
  await expect(submit(1)).rejects.toThrow();expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
  await pg.exec("reset role;update public.receipt_allocation_release set enabled=true");await asUser(actor);
+ await expect(pg.query("select public.post_reviewed_expense($1,$2,$3,$4::jsonb,NULL,\u0027Materials\u0027,false)",[id(10),path(10,hash(1)),hash(1),JSON.stringify(split)])).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:0,receipts:0,audits:0});
  await expect(submit(2)).rejects.toThrow();await expect(submit(1,[{line:0,project_id:second},{line:1,project_id:project}])).rejects.toThrow();
  await submit(1);await submit(1);
  expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
