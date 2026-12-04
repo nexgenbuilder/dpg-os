@@ -26,6 +26,7 @@ import { isVersionLocked, VERSION_STATUS_LABELS } from "@/lib/estimating/types";
 import logoAsset from "@/assets/dpg-logo-black.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/os/proposal/$versionId")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Proposal preparation — DPG OS" },

@@ -42,3 +42,29 @@ export function pairVersionScopes(a: ComparedScope[], b: ComparedScope[]) {
       })),
   ];
 }
+
+export type DiffScope = { name: string; quantity: number; unit: string; commercialClass: string };
+export type ScopeDiff =
+  | { kind: "added"; name: string; after: string }
+  | { kind: "removed"; name: string; before: string }
+  | { kind: "changed"; name: string; before: string; after: string };
+
+const describe = (s: DiffScope) => `${s.quantity} ${s.unit} · ${s.commercialClass}`;
+
+/** Plain-language scope differences between two versions (older → newer). */
+export function summarizeScopeDiff(older: DiffScope[], newer: DiffScope[]): ScopeDiff[] {
+  const asCompared = (list: DiffScope[]) =>
+    list.map((s, i) => ({ id: String(i), name: s.name, commercialClass: s.commercialClass as CommercialClass, selected: true, dpgCost: 0, src: s }));
+  const a = asCompared(older);
+  const b = asCompared(newer);
+  const out: ScopeDiff[] = [];
+  for (const pair of pairVersionScopes(a, b)) {
+    const before = pair.a ? older[Number(pair.a.id)] : undefined;
+    const after = pair.b ? newer[Number(pair.b.id)] : undefined;
+    if (before && !after) out.push({ kind: "removed", name: pair.name, before: describe(before) });
+    else if (!before && after) out.push({ kind: "added", name: pair.name, after: describe(after) });
+    else if (before && after && describe(before) !== describe(after))
+      out.push({ kind: "changed", name: pair.name, before: describe(before), after: describe(after) });
+  }
+  return out;
+}

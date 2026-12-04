@@ -125,6 +125,14 @@ export async function handleChat(request: Request): Promise<Response> {
       .object({
         conversationId: z.string().uuid(),
         messages: z.array(z.unknown()).min(1),
+        openWorkspace: z
+          .object({
+            kind: z.enum(["estimate", "proposal", "invoice", "change_order", "work_order"]),
+            id: z.string().min(1),
+            label: z.string().optional(),
+          })
+          .nullable()
+          .optional(),
       })
       .safeParse(body);
     if (!parsed.success) {
@@ -132,6 +140,11 @@ export async function handleChat(request: Request): Promise<Response> {
     }
 
     const { conversationId } = parsed.data;
+    if (parsed.data.openWorkspace) {
+      ctx.openWorkspace = parsed.data.openWorkspace.label
+        ? { kind: parsed.data.openWorkspace.kind, id: parsed.data.openWorkspace.id, label: parsed.data.openWorkspace.label }
+        : { kind: parsed.data.openWorkspace.kind, id: parsed.data.openWorkspace.id };
+    }
     const conversation = await loadConversation(ctx.supabase, conversationId);
     const bidNote = await bidConversationNote(ctx, conversation);
     const messages = (parsed.data.messages as UIMessage[]).slice(-MAX_TURNS);
@@ -170,6 +183,7 @@ export async function handleChat(request: Request): Promise<Response> {
         roles: ctx.roles,
         recordKind: conversation.context_type,
         recordLabel: conversation.context_id ? "a record opened from this page" : null,
+        openWorkspace: ctx.openWorkspace ?? null,
       })}\n\n${bidNote}`,
       messages: modelMessages,
       tools,

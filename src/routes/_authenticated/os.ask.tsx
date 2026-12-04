@@ -15,6 +15,7 @@ const EXAMPLES = [
 ];
 
 export const Route = createFileRoute("/_authenticated/os/ask")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Ask DPG · DPG OS" },

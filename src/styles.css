@@ -673,18 +673,19 @@ button[class*="bg-accent"]:active {
   --os-hero-end: color-mix(in oklab, var(--background) 35%, transparent);
   --os-hero-foreground: var(--foreground);
   --os-hero-muted: var(--muted-foreground);
-  --background: oklch(0.11 0 0);
-  --foreground: oklch(1 0 0);
-  --muted-foreground: oklch(0.78 0 0);
-  --card: oklch(0.21 0 0);
-  --card-foreground: oklch(1 0 0);
-  --popover: oklch(0.21 0 0);
-  --border: oklch(0.27 0 0);
-  --input: oklch(0.27 0 0);
-  --os-panel: oklch(0.155 0 0);
-  --os-surface: oklch(0.185 0 0);
-  --os-card: oklch(0.21 0 0);
-  --os-border: oklch(0.27 0 0);
+  --background: oklch(0.985 0.002 90);
+  --foreground: oklch(0.15 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0 0);
+  --border: oklch(0.89 0.003 90);
+  --input: oklch(0.89 0.003 90);
+  --os-panel: oklch(0.965 0.003 90);
+  --os-surface: oklch(0.945 0.004 90);
+  --os-card: oklch(1 0 0);
+  --os-border: oklch(0.89 0.003 90);
 }
 
 /* Keep keyboard navigation clear across the internal workspace. */

@@ -1,10 +1,12 @@
 import { ProposalBrandingSettings } from "@/components/os/proposal-branding-settings";
 import { AiUsageCard } from "@/components/os/ai-usage-card";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { createTeamMember } from "@/lib/admin/team-admin.functions";
 import { ROLE_LABELS, type AppRole } from "@/lib/os-nav";
 import { useOsSession } from "@/lib/os-session";
 import {
@@ -19,6 +21,7 @@ import {
 } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/admin")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Admin — DPG OS" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
 });
@@ -93,21 +96,59 @@ function useAdminData() {
 
 function AdminPage() {
   const { data: session } = useOsSession();
-  const isAdmin = (session?.roles ?? []).includes("owner_admin");
+  const isAdmin = Boolean(session?.isAdmin);
+  const isOwner = Boolean(session?.isOwner);
   const [tab, setTab] = useState("users");
   const { data, isLoading } = useAdminData();
   const queryClient = useQueryClient();
   const [newOption, setNewOption] = useState<Record<string, string>>({});
+  const [newUser, setNewUser] = useState({
+    fullName: "",
+    email: "",
+    title: "",
+    phone: "",
+    password: "",
+    role: "project_manager" as AppRole,
+  });
+  const [userError, setUserError] = useState<string | null>(null);
+  const runCreateMember = useServerFn(createTeamMember);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["os-admin"] });
 
-  const setRole = useMutation({
-    mutationFn: async ({ userId, role }: { userId: string; role: AppRole }) => {
-      await supabase.from("user_roles").delete().eq("user_id", userId);
-      const { error } = await supabase.from("user_roles").insert({ user_id: userId, role });
+  const setRoles = useMutation({
+    mutationFn: async ({ userId, roles }: { userId: string; roles: AppRole[] }) => {
+      const { error } = await supabase.rpc("set_user_roles", {
+        _target_user_id: userId,
+        _roles: roles,
+      });
       if (error) throw error;
     },
-    onSuccess: invalidate,
+    onSuccess: () => {
+      setUserError(null);
+      invalidate();
+    },
+    onError: (err) => setUserError(err instanceof Error ? err.message : "Could not update roles."),
+  });
+
+  const addMember = useMutation({
+    mutationFn: async () => {
+      return runCreateMember({
+        data: {
+          fullName: newUser.fullName,
+          email: newUser.email,
+          title: newUser.title,
+          phone: newUser.phone,
+          password: newUser.password,
+          roles: [newUser.role],
+        },
+      });
+    },
+    onSuccess: () => {
+      setUserError(null);
+      setNewUser({ fullName: "", email: "", title: "", phone: "", password: "", role: "project_manager" });
+      invalidate();
+    },
+    onError: (err) => setUserError(err instanceof Error ? err.message : "Could not add team member."),
   });
 
   const toggleActive = useMutation({
@@ -184,6 +225,12 @@ function AdminPage() {
           <OsEmpty message="Loading…" />
         </OsCard>
       ) : tab === "users" ? (
+        <div className="space-y-4">
+          {userError ? (
+            <div className="rounded-sm border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {userError}
+            </div>
+          ) : null}
         <OsCard className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -200,6 +247,8 @@ function AdminPage() {
               <tbody>
                 {data.profiles.map((p) => {
                   const userRoles = rolesFor(p.id);
+                  const targetIsOwner = userRoles.includes("owner_admin");
+                  const locked = targetIsOwner && !isOwner;
                   return (
                     <tr key={p.id} className="border-t border-[var(--os-border)]">
                       <td className="px-5 py-3 text-foreground">
@@ -212,13 +261,14 @@ function AdminPage() {
                       <td className="px-5 py-3">
                         <select
                           value={userRoles[0] ?? ""}
+                          disabled={locked || setRoles.isPending}
                           onChange={(e) =>
-                            setRole.mutate({ userId: p.id, role: e.target.value as AppRole })
+                            setRoles.mutate({ userId: p.id, roles: [e.target.value as AppRole] })
                           }
-                          className="rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-2 py-1.5 text-xs text-foreground"
+                          className="rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-2 py-1.5 text-xs text-foreground disabled:opacity-50"
                         >
                           <option value="">No role</option>
-                          {ROLES.map((r) => (
+                          {ROLES.filter((r) => isOwner || r !== "owner_admin" || targetIsOwner).map((r) => (
                             <option key={r} value={r}>
                               {ROLE_LABELS[r]}
                             </option>
@@ -236,10 +286,11 @@ function AdminPage() {
                       </td>
                       <td className="px-5 py-3 text-right">
                         <button
+                          disabled={locked}
                           onClick={() =>
                             toggleActive.mutate({ userId: p.id, isActive: !p.is_active })
                           }
-                          className="rounded-sm border border-[var(--os-border)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                          className="rounded-sm border border-[var(--os-border)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-40"
                         >
                           {p.is_active ? "Deactivate" : "Activate"}
                         </button>
@@ -250,10 +301,74 @@ function AdminPage() {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-[var(--os-border)] px-5 py-3 text-xs text-muted-foreground">
-            New accounts are created through the sign-in screen, then given a role here.
-          </p>
         </OsCard>
+
+        <OsCard>
+          <OsSectionTitle>Add team member</OsSectionTitle>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              addMember.mutate();
+            }}
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            <input
+              required
+              placeholder="Full name"
+              value={newUser.fullName}
+              onChange={(e) => setNewUser((s) => ({ ...s, fullName: e.target.value }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            />
+            <input
+              required
+              type="email"
+              placeholder="Email (name@dpgdesign.com)"
+              value={newUser.email}
+              onChange={(e) => setNewUser((s) => ({ ...s, email: e.target.value }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            />
+            <input
+              placeholder="Title"
+              value={newUser.title}
+              onChange={(e) => setNewUser((s) => ({ ...s, title: e.target.value }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            />
+            <input
+              placeholder="Phone"
+              value={newUser.phone}
+              onChange={(e) => setNewUser((s) => ({ ...s, phone: e.target.value }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            />
+            <input
+              required
+              type="password"
+              minLength={8}
+              placeholder="Temporary password (8+ chars)"
+              value={newUser.password}
+              onChange={(e) => setNewUser((s) => ({ ...s, password: e.target.value }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            />
+            <select
+              value={newUser.role}
+              onChange={(e) => setNewUser((s) => ({ ...s, role: e.target.value as AppRole }))}
+              className="h-10 rounded-sm border border-[var(--os-border)] bg-background px-3 text-sm"
+            >
+              {ROLES.filter((r) => isOwner || r !== "owner_admin").map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              disabled={addMember.isPending}
+              className="h-10 rounded-sm bg-accent px-4 text-xs font-bold uppercase tracking-[0.14em] text-accent-foreground disabled:opacity-50 sm:col-span-2 lg:col-span-3 lg:justify-self-start"
+            >
+              {addMember.isPending ? "Creating account…" : "Create team account"}
+            </button>
+          </form>
+        </OsCard>
+        </div>
       ) : tab === "configuration" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {SETTING_GROUPS.map((group) => {

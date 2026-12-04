@@ -9,6 +9,10 @@ export type OsSession = {
   title: string | null;
   roles: AppRole[];
   primaryRole: AppRole;
+  isOwner: boolean;
+  isAdmin: boolean;
+  mustChangePassword: boolean;
+  tourCompletedAt: string | null;
 };
 
 export function useOsSession() {
@@ -21,7 +25,11 @@ export function useOsSession() {
       if (!user) return null;
 
       const [{ data: profile }, { data: roleRows }] = await Promise.all([
-        supabase.from("profiles").select("full_name, title, email").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("full_name, title, email, must_change_password, tour_completed_at")
+          .eq("id", user.id)
+          .maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", user.id),
       ]);
 
@@ -33,6 +41,10 @@ export function useOsSession() {
         title: profile?.title ?? null,
         roles,
         primaryRole: roles[0] ?? "field",
+        isOwner: roles.includes("owner_admin"),
+        isAdmin: roles.includes("owner_admin") || roles.includes("admin"),
+        mustChangePassword: Boolean(profile?.must_change_password),
+        tourCompletedAt: profile?.tour_completed_at ?? null,
       };
     },
   });

@@ -1,3 +1,4 @@
+import { TeamChatButton } from "@/components/os/team-chat-button";
 import { EstimateAward } from "@/components/os/estimate-award";
 import { BidStudioProgress } from "@/components/os/bid-studio-progress";
 import { BidSessionPanel } from "@/components/os/bid-session-panel";
@@ -6,6 +7,7 @@ import { BidOpenQuestions } from "@/components/os/bid-open-questions";
 import { BidDocuments } from "@/components/os/bid-documents";
 import { BidWhatIf } from "@/components/os/bid-what-if";
 import { InternalPdfButton } from "@/components/os/internal-pdf-button";
+import { RecordMediaPanel } from "@/components/os/record-media-panel";
 import { BASIS, BASIS_LABELS, basisError, basisOf, basisSummary } from "@/lib/estimating/bid-changes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -57,6 +59,7 @@ import {
 import { EstimateVersionHistory, ProposalLink } from "@/components/os/estimate-version-history";
 
 export const Route = createFileRoute("/_authenticated/os/estimating/$id")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { version?: string | undefined; bid?: boolean | undefined; view?: "estimate" | "chat" | undefined } => ({
     version: typeof search["version"] === "string" ? search["version"] : undefined,
     view: search["view"] === "chat" || search["view"] === "estimate" ? search["view"] : undefined,
@@ -582,6 +585,7 @@ function BidWorkspace() {
           .join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
+            <TeamChatButton type="estimate" id={estimate.id} label={`${estimate.name} (${estimate.estimate_code})`} />
             <OsButton variant="ghost" onClick={() => setShowMath((v) => !v)}>
               {showMath ? "Hide math" : "Show math"}
             </OsButton>
@@ -1318,6 +1322,17 @@ function BidWorkspace() {
           </OsCard>
         </div>
       </div>
+
+      {version ? (
+        <div className="mt-6">
+          <RecordMediaPanel
+            recordType="estimate_version"
+            recordId={version.id}
+            projectId={null}
+            locked={versionLocked}
+          />
+        </div>
+      ) : null}
 
       {/* Dialogs */}
       {removal ? (

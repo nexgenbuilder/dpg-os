@@ -6,6 +6,7 @@ import { useOsSession } from "@/lib/os-session";
 import { labelize, OsCard, OsEmpty, OsPageHeader, OsPill, shortDate } from "@/components/os/os-ui";
 
 export const Route = createFileRoute("/_authenticated/os/notifications")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [{ title: "Notifications — DPG OS" }, { name: "robots", content: "noindex" }],
   }),

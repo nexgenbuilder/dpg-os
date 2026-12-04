@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
+  staticData: { sitemap: false },
   ssr: false,
   head: () => ({
     meta: [
@@ -18,19 +19,12 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const DEMO_ACCOUNTS = [
-  { email: "dave@dpgos.com", role: "Owner / Admin" },
-  { email: "ricardo@dpgos.com", role: "Sales Representative" },
-  { email: "monica@dpgos.com", role: "Business Development" },
-  { email: "carlos@dpgos.com", role: "Project Manager" },
-  { email: "janet@dpgos.com", role: "Accounting / Office" },
-  { email: "tyler@dpgos.com", role: "Field Employee" },
-];
-
 function AuthPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("dave@dpgos.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,6 +38,20 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
+    if (mode === "forgot") {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/reset-password` },
+      );
+      setBusy(false);
+      if (resetError) {
+        setError("Could not send a reset email right now. Please check your address or ask Dave or Silvia.");
+        return;
+      }
+      setNotice("If an account exists for that email, a password reset link has been sent.");
+      return;
+    }
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password: password.trim(),
@@ -57,24 +65,30 @@ function AuthPage() {
   }
 
   return (
-    <div className="os-root flex min-h-screen items-center justify-center bg-background px-4 py-16">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-16 text-foreground">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
           <div className="h-8 w-1.5 rounded-sm bg-accent" />
           <div>
-            <p className="display text-lg leading-none text-foreground">DPG OS</p>
+            <p className="display text-lg leading-none text-foreground">DPG OUTDOOR LIVING</p>
             <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-              Internal operating system
+              Team Portal
             </p>
           </div>
         </div>
 
         <form
           onSubmit={onSubmit}
-          className="rounded-sm border border-[var(--os-border)] bg-[var(--os-card)] p-6"
+          className="rounded-sm border border-border bg-card p-6 shadow-sm"
         >
-          <h1 className="display text-xl text-foreground">Sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Team access only.</p>
+          <h1 className="display text-xl text-foreground">
+            {mode === "signin" ? "Team sign in" : "Reset password"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {mode === "signin"
+              ? "Sign in with your DPG email and password."
+              : "Enter your DPG email to receive a reset link."}
+          </p>
 
           <label className="mt-6 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Email
@@ -83,61 +97,61 @@ function AuthPage() {
             type="email"
             autoCapitalize="none"
             autoCorrect="off"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-2 h-10 w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent"
+            placeholder="name@dpgdesign.com"
+            className="mt-2 h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-accent"
           />
 
-          <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Password
-          </label>
-          <input
-            type="password"
-            autoCapitalize="none"
-            autoCorrect="off"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-2 h-10 w-full rounded-sm border border-[var(--os-border)] bg-[var(--os-surface)] px-3 text-sm text-foreground outline-none focus:border-accent"
-          />
+          {mode === "signin" ? (
+            <>
+              <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Password
+              </label>
+              <input
+                type="password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-2 h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-accent"
+              />
+            </>
+          ) : null}
 
           {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
+          {notice ? <p className="mt-4 text-sm text-foreground">{notice}</p> : null}
 
           <button
             type="submit"
             disabled={busy}
             className="mt-6 h-10 w-full rounded-sm bg-accent text-xs font-bold uppercase tracking-[0.16em] text-accent-foreground disabled:opacity-60"
           >
-            {busy ? "Signing in…" : "Sign in"}
+            {busy
+              ? mode === "signin"
+                ? "Signing in…"
+                : "Sending…"
+              : mode === "signin"
+                ? "Sign in"
+                : "Send reset link"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === "signin" ? "forgot" : "signin");
+              setError(null);
+              setNotice(null);
+            }}
+            className="mt-4 block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {mode === "signin" ? "Forgot password?" : "Back to sign in"}
           </button>
         </form>
-
-        <div className="mt-6 rounded-sm border border-[var(--os-border)] bg-[var(--os-panel)] p-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Demo accounts
-          </p>
-          <ul className="mt-3 space-y-1.5">
-            {DEMO_ACCOUNTS.map((a) => (
-              <li key={a.email} className="flex justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail(a.email);
-                    setPassword("DPGdemo2026!");
-                  }}
-                  className="truncate text-foreground underline-offset-4 hover:underline"
-                >
-                  {a.email}
-                </button>
-                <span className="shrink-0 text-muted-foreground">{a.role}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Shared demo password: <span className="text-foreground">DPGdemo2026!</span>
-          </p>
-        </div>
       </div>
     </div>
   );
