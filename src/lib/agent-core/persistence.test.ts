@@ -1,3 +1,4 @@
+import {createDurableConsentStore} from "./durable-consent-store.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
 import {readAssistantContext} from "../assistant/context.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
@@ -23,6 +24,7 @@ beforeEach(async () => {
   await pg.exec(schema);
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0033_agent_connection_contacts.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0034_agent_company_admin.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0035_agent_durable_consent.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -358,4 +360,42 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   }
+});
+
+describe("durable consent persistence",()=>{
+ it("records one exact reviewed grant, retains original timestamp on retry, and rejects scope or owner mismatch",async()=>{
+  const {issued}=await provision();
+  const store=createDurableConsentStore(db);
+  const id=issued.connection.id;
+  const input={connectionId:id,employeeId:owner.userId,securityRevision:1,approvedScopes:["crm.read"],allowedScopes:["crm.read"]};
+  expect(await store.grant({...input,employeeId:randomUUID()})).toBe(false);
+  expect(await store.grant({...input,approvedScopes:["finance.read"],allowedScopes:["finance.read"]})).toBe(false);
+  expect(await store.grant({...input,allowedScopes:[]})).toBe(false);
+  expect(await store.grant({...input,securityRevision:2})).toBe(false);
+  expect(await store.grant(input)).toBe(true);
+  const saved=await store.findCurrent(id,owner.userId);
+  expect(saved).toMatchObject({connectionId:id,employeeId:owner.userId,securityRevision:1,scopes:["crm.read"],revokedAt:null});
+  expect(Number.isSafeInteger(saved?.grantedAt)).toBe(true);
+  expect(await store.grant(input)).toBe(true);
+  expect(await store.findCurrent(id,owner.userId)).toEqual(saved);
+  expect(await store.findCurrent(id,randomUUID())).toBeNull();
+ });
+ it("invalidates consent atomically on rotation and disconnect without deleting grant history",async()=>{
+  const {issued,store:connections,now}=await provision();
+  const id=issued.connection.id,store=createDurableConsentStore(db);
+  const input={connectionId:id,employeeId:owner.userId,securityRevision:1,approvedScopes:["crm.read"],allowedScopes:["crm.read"]};
+  expect(await store.grant(input)).toBe(true);
+  await rotatePilotCredential(connections,owner,id,now+1800000,now);
+  expect(await store.findCurrent(id,owner.userId)).toBeNull();
+  expect(await store.grant(input)).toBe(false);
+  expect(await store.grant({...input,securityRevision:2})).toBe(true);
+  await revokePilotConnection(connections,owner,id,now);
+  expect(await store.findCurrent(id,owner.userId)).toBeNull();
+  const history=await db.query<{security_revision:number;revoked:boolean}>("select security_revision,revoked_at is not null as revoked from dpg_agent_private.durable_consents where connection_id=$1 order by security_revision",[id]);
+  expect(history).toEqual([{security_revision:1,revoked:true},{security_revision:2,revoked:true}]);
+  await expect(db.query("update dpg_agent_private.durable_consents set revoked_at=null where connection_id=$1 returning connection_id",[id])).resolves.toEqual([]);
+  await expect(db.query("delete from dpg_agent_private.durable_consents where connection_id=$1 returning connection_id",[id])).rejects.toThrow();
+  await pg.exec("reset role; set role authenticated;");
+  await expect(pg.query("select * from dpg_agent_private.durable_consents")).rejects.toThrow();
+ });
 });
