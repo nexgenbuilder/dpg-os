@@ -32,7 +32,7 @@ export function WorkforceWeek({userId,anchor,roster,projects,onDay}:Props){
   const r=await supabase.rpc("schedule_workforce_week",{_employees:employees,_dates:selectedDates,_project_id:project==="company"?null:project,_minutes:hoursToMinutes(duration)});
   if(r.error)throw r.error;if(r.data!==expected)throw Error("Schedule result could not be confirmed. Refresh before retrying.");
   return expected;
- },onSuccess:n=>{setNotice(n+" daily assignments saved.");setEmployees([]);setSelectedDates([]);for(const k of ["workforce-week","workforce-days","workforce-project-cost"])void qc.invalidateQueries({queryKey:[k]});}});
+ },onSuccess:n=>{setNotice(n+" daily assignments saved.");setEmployees([]);setSelectedDates([]);for(const k of ["workforce-week","workforce-days","workforce-project-cost","workforce-pay-period"])void qc.invalidateQueries({queryKey:[k]});}});
  const busy=batch.isPending;
  function navigate(days:number){setWeek(w=>shiftWorkDate(w,days));setSelectedDates([]);setNotice("");batch.reset();}
  return <OsCard className="space-y-4">

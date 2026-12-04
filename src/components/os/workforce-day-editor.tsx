@@ -23,7 +23,7 @@ export function WorkforceDayEditor({day,employee,projects,today,onClose}:Props){
   const allocations=validateAllocations(rows.map(r=>({project_id:r.project_id==="company"?null:r.project_id,scheduled_minutes:minutes(r.scheduled),actual_minutes:confirmed?minutes(r.actual):null})));
   const result=await supabase.from("workforce_day_revisions").insert({day_id:day.id,revision:day.revision+1,expected_original_actual_minutes:day.original_actual_minutes,allocations:allocations as unknown as Json,reason:reason.trim()}).select("id").single();
   if(result.error)throw result.error;if(!result.data)throw Error("Unable to verify saved revision.");
- },onSuccess:()=>{for(const k of ["workforce-days","workforce-week","workforce-project-cost","workforce-history"])void qc.invalidateQueries({queryKey:[k]});onClose();}});
+ },onSuccess:()=>{for(const k of ["workforce-days","workforce-week","workforce-project-cost","workforce-history","workforce-pay-period"])void qc.invalidateQueries({queryKey:[k]});onClose();}});
  const change=(i:number,key:keyof Draft,value:string)=>setRows(r=>r.map((a,j)=>i===j?{...a,[key]:value}:a));
  const locked=summary.actual_minutes!==null&&!summary.cancelled;
  return <OsDialog title={"Review workday · "+employee} onClose={()=>{if(!save.isPending)onClose();}}>
