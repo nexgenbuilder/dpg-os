@@ -118,6 +118,7 @@ export const navGroups: NavGroup[] = [
     collapsible: true,
     items: [
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
+      { label: "Agent Center", to: "/os/agents", icon: Network, roles: ["owner_admin"] },
       { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {
         label: "Communications",

@@ -1,0 +1,28 @@
+export const AGENT_CENTER_PATH = "/api/agent/admin";
+export const PROVIDERS = [
+  { id:"muse", name:"Muse", description:"Personal agent workflows" },
+  { id:"dots", name:"Dots", description:"Ongoing assistance and briefings" },
+  { id:"claude", name:"Claude", description:"Analysis and operational workflows" },
+  { id:"other", name:"Other", description:"Compatible custom agent client" },
+] as const;
+export type ProviderId = typeof PROVIDERS[number]["id"];
+export const PILOT_SCOPE_OPTIONS = [
+  { id:"crm.read", label:"Sales and customers" },
+  { id:"projects.read", label:"Projects" },
+  { id:"finance.read", label:"Financial intelligence" },
+  { id:"work.read", label:"Tasks and workload" },
+  { id:"estimating.read", label:"Estimating" },
+  { id:"materials.read", label:"Materials and rates" },
+  { id:"documents.read", label:"Bid documents" },
+  { id:"media.read", label:"Media records" },
+] as const;
+export type AgentCenterConnection = {
+  id: string; label: string; provider: ProviderId; scopes: string[];
+  status: "active" | "suspended" | "revoked"; expiresAt: number; delegationExpiresAt: number | null;
+};
+export type AgentCenterActivity = { executionId: string; connectionId: string; operation: string; phase: "started" | "completed" | "failed"; createdAt: string };
+export type AgentCenterTool = { name: string; module: string; scopes: readonly string[]; risk: string };
+export type AgentCenterSnapshot = {
+  connections: AgentCenterConnection[]; activity: AgentCenterActivity[];
+  tools: AgentCenterTool[];
+};
