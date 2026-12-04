@@ -274,6 +274,13 @@
       "version": "7",
       "when": 1796342400038,
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "tag": "0039_agent_oauth_pending",
+      "version": "7",
+      "when": 1796342400039,
+      "breakpoints": true
     }
   ]
 }

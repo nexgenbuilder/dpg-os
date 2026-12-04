@@ -1,3 +1,4 @@
+import {createPendingAuthorizationStore} from "./oauth-pending.server";
 import {createOAuthCodeStore} from "./oauth-code-store.server";
 import {createDurableWorkBridge,createDurableEmployeeLookup} from "./durable-work-bridge.server";
 import {createRenewableCredentialStore} from "./renewable-credentials.server";
@@ -30,6 +31,7 @@ beforeEach(async () => {
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0035_agent_durable_consent.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0036_agent_renewable_credentials.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0038_agent_oauth_codes.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0039_agent_oauth_pending.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -559,5 +561,51 @@ describe("OAuth code storage and credential binding",()=>{
   expect(await db.query("select consumed_at,connection_id from dpg_agent_private.oauth_authorization_codes",[])).toEqual([{consumed_at:null,connection_id:null}]);
   await pg.exec("reset role; set role authenticated");
   await expect(pg.query("select * from dpg_agent_private.oauth_authorization_codes")).rejects.toThrow();
+ });
+});
+
+describe("browser-bound OAuth pending authorization",()=>{
+ const resource="https://dpg.invalid/api/mcp/v2",clientId="fixture-client",redirect="https://client.invalid/callback";
+ const clients=[{id:clientId,redirectUris:[redirect]}];
+ const request=()=>new URLSearchParams({client_id:clientId,redirect_uri:redirect,resource,state:"original-state",code_challenge:"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",code_challenge_method:"S256",response_type:"code",scope:"work.read"});
+ const human={employeeId:owner.userId,sessionId:randomUUID()};
+ function fixture(){
+  const store=createPendingAuthorizationStore(db,{clients,resource,approve:(tx,params,employee)=>{
+   const scoped:MetadataDatabase={query:(statement,parameters)=>tx.query(statement,parameters),transaction:run=>run(tx)};
+   return createOAuthCodeStore(scoped,{clients,resource,issue:async()=>null}).approve(params,employee);
+  }});
+  return store;
+ }
+ it("binds the original browser and employee session, preserves exact redirect and consumes once",async()=>{
+  const store=fixture(),pending=(await store.begin(request()))!;
+  expect(await store.review(pending.id,"A".repeat(43),human)).toBeNull();
+  expect(await store.decide(pending.id,pending.browserSecret,human,"approved")).toBeNull();
+  expect(await store.review(pending.id,pending.browserSecret,human)).toEqual({clientId,resource,redirectUri:redirect,scope:"work.read"});
+  expect(await store.review(pending.id,pending.browserSecret,{...human,sessionId:randomUUID()})).toBeNull();
+  expect(await store.decide(pending.id,pending.browserSecret,{...human,employeeId:randomUUID()},"approved")).toBeNull();
+  const approved=await store.decide(pending.id,pending.browserSecret,human,"approved");
+  const callback=new URL(approved!.redirectTo);
+  expect(callback.origin+callback.pathname).toBe(redirect);
+  expect(callback.searchParams.get("state")).toBe("original-state");
+  expect(callback.searchParams.get("code")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(await store.decide(pending.id,pending.browserSecret,human,"approved")).toBeNull();
+  expect(await db.query("select digest from dpg_agent_private.oauth_authorization_codes",[])).toHaveLength(1);
+  expect(JSON.stringify(await db.query("select browser_digest from dpg_agent_private.oauth_pending_authorizations",[]))).not.toContain(pending.browserSecret);
+ });
+ it("denial creates no code; expired requests and other clients are rejected",async()=>{
+  const store=fixture(),pending=(await store.begin(request()))!;
+  await store.review(pending.id,pending.browserSecret,human);
+  const denied=await store.decide(pending.id,pending.browserSecret,human,"denied");
+  expect(new URL(denied!.redirectTo).searchParams.get("error")).toBe("access_denied");
+  expect(await db.query("select digest from dpg_agent_private.oauth_authorization_codes",[])).toEqual([]);
+  const changed=request();changed.set("redirect_uri","https://wrong.invalid/");
+  expect(await store.begin(changed)).toBeNull();
+  const expired=(await store.begin(request()))!;
+  await pg.exec("reset role");
+  await pg.query("update dpg_agent_private.oauth_pending_authorizations set created_at=now()-interval '11 minutes',expires_at=now()-interval '1 minute' where id=$1",[expired.id]);
+  await pg.exec("set role dpg_agent_metadata");
+  expect(await store.review(expired.id,expired.browserSecret,human)).toBeNull();
+  await pg.exec("reset role; set role authenticated");
+  await expect(pg.query("select * from dpg_agent_private.oauth_pending_authorizations")).rejects.toThrow();
  });
 });
