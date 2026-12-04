@@ -1,8 +1,8 @@
-import {fingerprintReceipt,sameReceiptSource,RECEIPT_DOCUMENT_TYPES,type ReceiptMime,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
+import {fingerprintReceipt,sameReceiptSource,receiptOriginalPath,RECEIPT_DOCUMENT_TYPES,type ReceiptMime,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
 import type {Json,Database} from "@/integrations/supabase/types";
 import {useEffect,useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
-import {postReviewedReceiptFn} from "@/lib/receipts/receipt-post.functions";
+import {postReviewedReceiptFn,retainDraftOriginalFn} from "@/lib/receipts/receipt-post.functions";
 import {useServerFn} from "@tanstack/react-start";
 import {supabase} from "@/integrations/supabase/client";
 import {useCanWrite} from "@/lib/os-permissions";
@@ -23,10 +23,10 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  const extract=useServerFn(extractReceiptFn);
  const projects=useQuery({queryKey:["expense-projects",userId],queryFn:()=>loadExpenseProjects(supabase)});
  const [file,setFile]=useState<File|null>(null),[draft,setDraft]=useState<ReceiptDraft>(blank),[project,setProject]=useState(""),[category,setCategory]=useState("");
- const qc=useQueryClient(),post=useServerFn(postReviewedReceiptFn);
+ const qc=useQueryClient(),post=useServerFn(postReviewedReceiptFn),retain=useServerFn(retainDraftOriginalFn);
  const [id,setId]=useState(()=>crypto.randomUUID()),[sourceUrl,setSourceUrl]=useState<string|null>(null);
  const [confirmed,setConfirmed]=useState(false),[duplicateAck,setDuplicateAck]=useState(false),[savedId,setSavedId]=useState<string|null>(null);
- const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
+ const [source,setSource]=useState<ReceiptSource|null>(null),[revision,setRevision]=useState<number|null>(null),[retained,setRetained]=useState(false),[zoom,setZoom]=useState("fit"),[notice,setNotice]=useState("");
  const review=reviewReceipt(draft);
  const pdfRelease=useQuery({queryKey:["receipt-pdf-release",userId],retry:false,queryFn:async()=>{const r=await supabase.from("receipt_pdf_release").select("enabled").eq("singleton",true).single();if(r.error)throw r.error;return r.data.enabled;}});
  const queue=useQuery({queryKey:["receipt-draft-queue",userId],retry:false,queryFn:async()=>{
@@ -47,8 +47,19 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
   const values={review:parsed.data as unknown as Json,project_id:project&&project!=="company"?project:null,attribution_chosen:!!project,category};
   const r=revision===null?await supabase.from("expense_receipt_drafts").insert({id,source_sha256:source.sha256,source_mime:source.mime,source_size:source.size,...values}).select("revision").single():await supabase.from("expense_receipt_drafts").update({...values,revision:revision+1}).eq("id",id).eq("owner_id",userId).eq("revision",revision).select("revision").maybeSingle();
   if(r.error||!r.data)throw Error(r.error?.message??"Draft changed; reopen the latest saved version.");
-  return r.data.revision;
- },onSuccess:r=>{setRevision(r);setNotice("Draft saved. Original image must be reattached when reopened.");void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});}});
+  const nextRevision=r.data.revision;
+  // Save review metadata first. Storage failure must not discard the saved work.
+  let originalRetained=retained,warning="";
+  if(file){
+   try{
+    if(!sameReceiptSource(source,await fingerprintReceipt(file)))throw Error("Original changed.");
+    const {data}=await supabase.auth.getSession();if(data.session?.user.id!==userId)throw Error("Sign in again.");
+    await retain({data:{id,revision:nextRevision,mime:source.mime,base64:await encode(file)},headers:{Authorization:"Bearer "+data.session.access_token}});
+    originalRetained=true;
+   }catch{originalRetained=false;warning="Draft fields saved, but original retention could not be verified. Retry Save draft changes while the original is attached.";}
+  }
+  return {revision:nextRevision,retained:originalRetained,warning};
+ },onSuccess:r=>{setRevision(r.revision);setRetained(r.retained);setNotice(r.warning||(r.retained?"Draft and original saved privately.":"Draft fields saved. Attach the original to retain it."));void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});}});
  const archive=useMutation({mutationFn:async(row:QueueRow)=>{
   const r=await supabase.from("expense_receipt_drafts").update({archived:true,revision:row.revision+1}).eq("id",row.id).eq("owner_id",userId).eq("revision",row.revision).select("id").maybeSingle();
   if(r.error||!r.data)throw Error(r.error?.message??"Draft changed; refresh.");
@@ -62,7 +73,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
    const {data}=await supabase.auth.getSession();if(data.session?.user.id!==userId)throw Error("Sign in again.");
    return post({data:{id,mime:file.type as ReceiptMime,base64:await encode(file),review:draft,projectId:project==="company"?null:project,category:category.trim(),duplicateAcknowledged:duplicateAck},headers:{Authorization:"Bearer "+data.session.access_token}});
  },onSuccess:r=>{setSavedId(r.expenseId);void qc.invalidateQueries({queryKey:["receipt-draft-queue",userId]});for(const key of ["os-financials","os-financial-record","os-project","os-projects","os-reports","os-command-center","os-accounting-workspace"])void qc.invalidateQueries({queryKey:[key]});}});
- const reset=()=>{setSource(null);setRevision(null);setNotice("");attach.reset();saveDraft.reset();setId(crypto.randomUUID());setFile(null);setDraft(blank());setProject("");setCategory("");setSavedId(null);setConfirmed(false);setDuplicateAck(false);posting.reset();scan.reset();};
+ const reset=()=>{setRetained(false);setSource(null);setRevision(null);setNotice("");attach.reset();saveDraft.reset();setId(crypto.randomUUID());setFile(null);setDraft(blank());setProject("");setCategory("");setSavedId(null);setConfirmed(false);setDuplicateAck(false);posting.reset();scan.reset();};
 
  const scan=useMutation({mutationFn:async()=>{
    if(!file||file.size>4*1024*1024||!RECEIPT_DOCUMENT_TYPES.some(t=>t===file.type)||file.type==="application/pdf"&&pdfRelease.data!==true)throw Error("Choose a JPEG, PNG, WebP or PDF document up to 4 MB.");
@@ -71,21 +82,45 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  },onSuccess:setDraft});
  const updateItem=(index:number,key:keyof ReceiptItem,value:string)=>setDraft(d=>({...d,items:d.items.map((i,n)=>n===index?{...i,[key]:key==="description"?value:value||null}:i)}));
  const set=(key:"vendor"|"date"|"receiptNumber"|"currency"|"subtotal"|"tax"|"discount"|"otherCharges"|"total",value:string)=>setDraft(d=>({...d,[key]:value||null}));
- const busy=scan.isPending||posting.isPending||attach.isPending||saveDraft.isPending||archive.isPending;
+ const restore=useMutation({mutationFn:async(draftId:string)=>{
+  const {data:auth}=await supabase.auth.getUser();if(auth.user?.id!==userId)throw Error("Sign in again.");
+  const r=await supabase.from("expense_receipt_draft_queue").select("*").eq("id",draftId).eq("owner_id",userId).eq("status","draft").maybeSingle();
+  if(r.error||!r.data)throw Error("Draft unavailable; refresh the queue.");
+  const row=r.data,parsed=receiptSchema.safeParse(row.review);
+  if(!parsed.success)throw Error("Saved review format is invalid.");
+  const fingerprint:ReceiptSource={sha256:row.source_sha256,mime:row.source_mime as ReceiptMime,size:row.source_size};
+  let original:File|null=null;
+  if(row.original_retained){
+   try{
+    const path=receiptOriginalPath(userId,row.id,fingerprint);
+    const downloaded=await supabase.storage.from("expense-receipts").download(path);
+    if(downloaded.error||!downloaded.data)throw Error("Original unavailable.");
+    const file=new File([downloaded.data],path.split("/").pop()!,{type:fingerprint.mime});
+    if(!sameReceiptSource(fingerprint,await fingerprintReceipt(file)))throw Error("Original mismatch.");
+    original=file;
+   }catch{/* Preserve draft fields; user can reattach the verified source. */}
+  }
+  const {data:currentAuth}=await supabase.auth.getUser();if(currentAuth.user?.id!==userId)throw Error("Sign in again.");
+  const current=await supabase.from("expense_receipt_draft_queue").select("revision,status").eq("id",draftId).eq("owner_id",userId).maybeSingle();
+  if(current.error||current.data?.status!=="draft"||current.data.revision!==row.revision)throw Error("Draft changed during restore; reopen the latest revision.");
+  return {row,draft:parsed.data,fingerprint,original};
+ },onSuccess:({row,draft,fingerprint,original})=>{
+  reset();setId(row.id);setRevision(row.revision);setSource(fingerprint);setFile(original);setRetained(!!original);
+  setDraft(draft);setProject(row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);
+  setNotice(original?"Draft reopened with its verified original.":"Draft reopened. Reattach the matching original file before posting.");
+ }});
+ const busy=scan.isPending||posting.isPending||attach.isPending||saveDraft.isPending||archive.isPending||restore.isPending;
  const resume=(row:QueueRow)=>{
-  const parsed=receiptSchema.safeParse(row.review);
-  if(!parsed.success){setNotice("Saved review format is invalid; no draft opened.");return;}
   if((source||draft.vendor)&&!savedId&&!window.confirm("Open another saved draft? Unsaved edits in the current review will be discarded."))return;
-  reset();setId(row.id);setRevision(row.revision);setSource({sha256:row.source_sha256,mime:row.source_mime as ReceiptSource["mime"],size:row.source_size});
-  setDraft(parsed.data);setProject(row.attribution_chosen?row.project_id??"company":"");setCategory(row.category);setNotice("Draft reopened. Select the matching original file before posting.");
+  restore.mutate(row.id);
  };
  return <OsCard className="mb-5 space-y-4">
  <OsSectionTitle>Itemized receipt intake</OsSectionTitle>
  <p className="text-sm text-muted-foreground">Scan a receipt photo or enter every purchase line manually. AI output is editable and must be checked against the original. Confirm all lines and choose a project or company expense. Posting retains the original privately and creates one expense.</p>
  <section className="rounded border p-3 space-y-2"><div className="flex items-center justify-between gap-2"><h3 className="font-medium">Your saved receipt review queue</h3><OsButton variant="ghost" disabled={busy||queue.isFetching} onClick={()=>void queue.refetch()}>Refresh</OsButton></div>
- {queue.error?<p role="alert">Saved drafts unavailable. Verify migration 0046. Manual intake is still available.</p>:queue.isLoading?<p>Loading drafts…</p>:!queue.data?.length?<p className="text-sm text-muted-foreground">No outstanding saved drafts.</p>:<div className="space-y-2">{queue.data.slice(0,50).map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 border-b pb-2"><div className="mr-auto text-sm"><p className="font-medium">{(row.review as {vendor?:string|null})?.vendor||"Untitled receipt"}</p><p className="text-xs text-muted-foreground">Revision {row.revision} · {new Date(row.updated_at).toLocaleString()}</p></div><OsButton variant="ghost" disabled={busy} onClick={()=>resume(row)}>Resume</OsButton><OsButton variant="ghost" disabled={busy||row.id===id} onClick={()=>{if(window.confirm("Archive this saved draft? It will no longer appear in your review queue."))archive.mutate(row);}}>Archive</OsButton></div>)}</div>}
+ {queue.error?<p role="alert">Saved drafts unavailable. Verify receipt migrations 0046–0048. Manual intake is still available.</p>:queue.isLoading?<p>Loading drafts…</p>:!queue.data?.length?<p className="text-sm text-muted-foreground">No outstanding saved drafts.</p>:<div className="space-y-2">{queue.data.slice(0,50).map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 border-b pb-2"><div className="mr-auto text-sm"><p className="font-medium">{(row.review as {vendor?:string|null})?.vendor||"Untitled receipt"}</p><p className="text-xs text-muted-foreground">Revision {row.revision} · {row.original_retained?"Original retained":"Original needs attachment"} · {new Date(row.updated_at).toLocaleString()}</p></div><OsButton variant="ghost" disabled={busy} onClick={()=>resume(row)}>Resume</OsButton><OsButton variant="ghost" disabled={busy||row.id===id} onClick={()=>{if(window.confirm("Archive this saved draft? It will no longer appear in your review queue."))archive.mutate(row);}}>Archive</OsButton></div>)}</div>}
  {queue.data&&queue.data.length>50&&<p className="text-xs">Showing latest 50 outstanding drafts. Archive completed or unwanted drafts to reveal older ones.</p>}
- {archive.error&&<p role="alert">{archive.error.message}</p>}</section>
+ {archive.error&&<p role="alert">{archive.error.message}</p>}{restore.error&&<p role="alert">{restore.error.message}</p>}</section>
  <div className="flex flex-wrap items-end gap-3"><OsInput key={id} label={source&&!file?"Reattach matching original":"Receipt image"} type="file" accept={pdfRelease.data===true?"image/jpeg,image/png,image/webp,application/pdf":"image/jpeg,image/png,image/webp"} disabled={busy||!!savedId} onChange={e=>{const next=e.target.files?.[0];if(next)attach.mutate(next);e.target.value="";}}/><OsButton variant="ghost" disabled={busy} onClick={()=>{if(savedId||!source||window.confirm("Start a new receipt? Unsaved edits will be discarded."))reset();}}>New receipt</OsButton><OsButton disabled={!file||busy||!!savedId} onClick={()=>{if(!revision||window.confirm("Replace current extracted review with a new scan?"))scan.mutate();}}>{scan.isPending?"Reading receipt…":"Extract itemized receipt"}</OsButton></div>
  {scan.error&&<p role="alert" className="text-sm text-destructive">{scan.error.message}</p>}
  {draft.warnings.length>0&&<div className="text-sm text-accent">{draft.warnings.map((w,i)=><p key={i}>{w}</p>)}</div>}
@@ -94,7 +129,7 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.6fr)]">
  <aside className="self-start rounded border p-3 xl:sticky xl:top-3"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-medium">Original receipt</h3><OsSelect aria-label="Receipt zoom" value={zoom} onChange={e=>setZoom(e.target.value)}><option value="fit">Fit</option><option value="100%">100%</option><option value="150%">150%</option><option value="200%">200%</option></OsSelect></div>
  {sourceUrl&&source?.mime==="application/pdf"?<div className="space-y-2"><p className="text-sm">PDF document · review every page in your device PDF viewer before posting.</p><a className="text-sm underline" href={sourceUrl} download="original-receipt.pdf">Open original PDF in your PDF viewer (save file)</a></div>:sourceUrl?<div className="max-h-[70vh] overflow-auto bg-muted"><img src={sourceUrl} alt="Uploaded original receipt" style={zoom==="fit"?{width:"100%",height:"auto"}:{width:zoom,maxWidth:"none",height:"auto"}}/></div>:<p className="text-sm text-muted-foreground">{source?"Reattach the matching original to review it.":"Attach a receipt document to review alongside extracted fields."}</p>}
- {source&&<p className="mt-2 text-xs text-muted-foreground">{file?"Original attached":"Original not attached"} · {Math.ceil(source.size/1024)} KB</p>}</aside>
+ {source&&<p className="mt-2 text-xs text-muted-foreground">{file?"Original attached":"Original not attached"} · {retained?"Saved privately":"Not verified in storage"} · {Math.ceil(source.size/1024)} KB</p>}</aside>
  <fieldset disabled={busy||!!savedId} className="min-w-0 space-y-4">
  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
  <OsInput label="Vendor" value={draft.vendor??""} onChange={e=>set("vendor",e.target.value)}/>
@@ -124,6 +159,6 @@ function ReceiptIntakeWorkspace({userId}:{userId:string}){
  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={duplicateAck} disabled={busy} onChange={e=>setDuplicateAck(e.target.checked)}/><span>I reviewed any matching vendor/date/amount expenses and confirmed this is a distinct purchase. Leave unchecked unless that review was performed.</span></label>
  {posting.error&&<p role="alert" className="text-sm text-destructive">{posting.error.message}</p>}
  <OsButton disabled={!confirmed||!review.valid||!file||!project||!category.trim()||!projects.data||busy||source?.mime==="application/pdf"&&pdfRelease.data!==true} onClick={()=>posting.mutate()}>{posting.isPending?"Posting expense…":"Confirm and post expense"}</OsButton>
- <p className="text-xs text-muted-foreground">No expense is saved until posting succeeds. If a request fails, retry the unchanged draft. An original file may already be retained; exact duplicates are blocked. Save review draft to retain entered fields. Unsaved edits are discarded when leaving. Saved drafts do not retain original files or posting approvals; reattach the matching original and confirm again before posting.</p></div>}
+ <p className="text-xs text-muted-foreground">No expense is saved until posting succeeds. If a request fails, retry the unchanged draft. An original file may already be retained; exact duplicates are blocked. Save review draft to retain entered fields. Unsaved edits are discarded when leaving. Saved drafts retain the original when storage succeeds. Reopen and verify the original; posting approvals are never saved. If retention fails, reattach the matching original and save again.</p></div>}
  </OsCard>;
 }

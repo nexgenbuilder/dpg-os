@@ -6,3 +6,8 @@ export const postReviewedReceiptFn=createServerFn({method:"POST"}).middleware([r
  const {postReviewedReceipt}=await import("./receipt-post.server");
  return postReviewedReceipt(context.supabase,context.userId,data);
 });
+
+export const retainDraftOriginalFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),revision:z.number().int().positive(),mime:z.enum(["image/jpeg","image/png","image/webp","application/pdf"]),base64:z.string().min(16).max(5592410).regex(/^[A-Za-z0-9+/]+={0,2}$/)}).strict().parse(d)).handler(async({data,context})=>{
+ const {retainSavedDraftOriginal}=await import("./receipt-original.server");
+ return retainSavedDraftOriginal(context.supabase,context.userId,data);
+});

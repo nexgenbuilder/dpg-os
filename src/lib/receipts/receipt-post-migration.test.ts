@@ -33,6 +33,7 @@ beforeEach(async()=>{
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0045_receipt_cost_publications.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0046_receipt_review_drafts.sql",import.meta.url),"utf8"));
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0047_receipt_pdf_support.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0048_receipt_draft_originals.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -149,4 +150,21 @@ it("gates PDF paths independently while retaining one original receipt record",a
  await upload();await save();await save();
  expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
  expect((await pg.query("select storage_path from public.expense_receipts")).rows).toEqual([{storage_path:pdfPath}]);
+});
+
+it("retains draft original privately and makes the same path available to finance after posting",async()=>{
+ const peer=id(8);
+ await pg.exec("reset role");
+ await pg.query("insert into public.profiles values($1,true)",[peer]);
+ await pg.exec(`create or replace function public.can_write(text) returns boolean language sql stable as $$select $1='finance' and auth.uid() in ('${actor}'::uuid,'${peer}'::uuid,'${inactive}'::uuid)$$;`);
+ await asUser(actor);
+ await pg.query("insert into public.expense_receipt_drafts(id,source_sha256,source_mime,source_size,review) values($1,$2,'image/png',100,$3::jsonb)",[id(10),hash(1),JSON.stringify(draft)]);
+ expect((await pg.query("select original_retained from public.expense_receipt_draft_queue")).rows).toEqual([{original_retained:false}]);
+ await original(10,hash(1));
+ expect((await pg.query("select original_retained from public.expense_receipt_draft_queue")).rows).toEqual([{original_retained:true}]);
+ await asUser(peer);expect((await pg.query("select name from storage.objects")).rows).toEqual([]);
+ expect((await pg.query("select id from public.expense_receipt_draft_queue")).rows).toEqual([]);
+ await asUser(actor);await post(10,hash(1));expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+ await asUser(peer);expect((await pg.query("select name from storage.objects")).rows).toEqual([{name:path(10,hash(1))}]);
+ await asUser(inactive);expect((await pg.query("select name from storage.objects")).rows).toEqual([]);
 });

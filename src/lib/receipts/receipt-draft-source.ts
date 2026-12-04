@@ -19,3 +19,10 @@ export async function fingerprintReceipt(file:Blob):Promise<ReceiptSource>{
 export function sameReceiptSource(a:ReceiptSource,b:ReceiptSource){
  return a.sha256===b.sha256&&a.mime===b.mime&&a.size===b.size;
 }
+
+/** Same content-addressed path for a saved original and its eventual expense. */
+export function receiptOriginalPath(owner:string,id:string,source:ReceiptSource){
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+ if(!uuid.test(owner)||!uuid.test(id)||!(/^[0-9a-f]{64}$/).test(source.sha256)||!RECEIPT_DOCUMENT_TYPES.some(t=>t===source.mime)||!Number.isInteger(source.size)||source.size<12||source.size>4194304)throw Error("Invalid receipt original identity.");
+ return owner+"/"+id+"/"+source.sha256+"."+receiptExtension(source.mime);
+}

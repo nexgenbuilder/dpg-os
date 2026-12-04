@@ -4719,7 +4719,7 @@ export type Database = {
       }
     }
     Views: {
-      expense_receipt_draft_queue: {Row:{id:string;owner_id:string;source_sha256:string;source_mime:string;source_size:number;review:Json;project_id:string|null;attribution_chosen:boolean;category:string;revision:number;archived:boolean;created_at:string;updated_at:string;status:string};Relationships:[]}
+      expense_receipt_draft_queue: {Row:{id:string;owner_id:string;source_sha256:string;source_mime:string;source_size:number;review:Json;project_id:string|null;attribution_chosen:boolean;category:string;revision:number;archived:boolean;created_at:string;updated_at:string;status:string;original_retained:boolean};Relationships:[]}
       expense_project_cost_rows: {Row:{id:string;expense_id:string;project_id:string|null;amount:number;vendor:string;category:string;expense_date:string;receipt_url:string|null;allocation_revision:number};Relationships:[]}
       workforce_current_days: { Row:{id:string;employee_id:string;work_date:string;hourly_rate_cents:number;burden_bps:number;original_actual_minutes:number|null;revision:number;allocations:Json}; Relationships: [] }
       workforce_current_allocations: { Row:{id:string;day_id:string;employee_id:string;work_date:string;project_id:string|null;scheduled_minutes:number;actual_minutes:number|null;hourly_rate_cents:number;burden_bps:number}; Relationships: [] }
