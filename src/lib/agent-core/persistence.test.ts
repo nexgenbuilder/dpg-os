@@ -1,6 +1,7 @@
+import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
 import { createPilotRuntime } from "./pilot-runtime.server";
 import { createAgentDispatcher } from "./pilot-router.server";
-import { createStagingSessionVerifier } from "./staging-session.server";
+import { createPlatformSessionVerifier } from "./platform-session.server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { sealDelegation, unsealDelegation } from "./delegation-crypto.server";
 import { createPersistentConnectionStore, createPersistentAuditSink, createPersistentRequestBudget, createPersistentDelegationStore, purgeExpiredDelegations, type MetadataSql, type MetadataDatabase } from "./persistence.server";
 import { provisionPilotConnection, authenticatePilotConnection, rotatePilotCredential, revokePilotConnection } from "./connections.server";
 
-const schema = readFileSync(new URL("../../../docs/agent-os/agent-persistence-draft.sql", import.meta.url), "utf8");
+const schema = readFileSync(new URL("../../../drizzle/migrations/0023_agent_private.sql", import.meta.url), "utf8");
 const owner = { userId: randomUUID(), roles: ["owner_admin"], active: true };
 const lookup = async () => owner;
 let pg: PGlite;
@@ -124,8 +125,10 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     aal: "aal2",
     exp: Math.floor(Date.now() / 1000) + 600,
   };
-  const human =
-    "header." + Buffer.from(JSON.stringify(payload)).toString("base64url") + ".signature";
+  const fixtureToken = (aal:string) =>
+    "header." + Buffer.from(JSON.stringify({...payload,aal})).toString("base64url") + ".signature";
+  const human = fixtureToken("aal2");
+  const firstFactor = fixtureToken("aal1");
   await pg.exec(`reset role;
     create schema auth;
     create table auth.users(id uuid, deleted_at timestamptz, is_anonymous boolean, banned_until timestamptz);
@@ -137,7 +140,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
   await pg.query("insert into public.user_roles values ($1,'owner_admin')", [owner.userId]);
   await pg.exec(
     readFileSync(
-      new URL("../../../docs/agent-os/staging-session-grants-draft.sql", import.meta.url),
+      new URL("../../../drizzle/migrations/0024_agent_session_grants.sql", import.meta.url),
       "utf8",
     ),
   );
@@ -149,7 +152,7 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     const request = new Request(input, init);
     if (
       new URL(request.url).origin !== origin ||
-      request.headers.get("authorization") !== "Bearer " + human ||
+      !["Bearer " + human, "Bearer " + firstFactor].includes(request.headers.get("authorization") ?? "") ||
       request.method !== "GET"
     )
       throw new Error("Unexpected fixture request");
@@ -160,6 +163,18 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
         return Response.json({ full_name: "Fixture owner" });
       case "/rest/v1/user_roles":
         return Response.json([{ role: "owner_admin" }]);
+      case "/rest/v1/projects":
+        return Response.json([{id:"fixture-project",name:"Synthetic patio",status:"ACTIVE",contract_value:200,estimated_cost:100}],{headers:{"content-range":"0-0/1"}});
+      case "/rest/v1/invoices":
+        return Response.json([{id:"fixture-issued",status:"SENT",total:90},{id:"fixture-draft",status:"DRAFT",total:800}],{headers:{"content-range":"0-1/2"}});
+      case "/rest/v1/payments":
+        return Response.json([{id:"fixture-payment",amount:30}],{headers:{"content-range":"0-0/1"}});
+      case "/rest/v1/tasks":
+      case "/rest/v1/leads":
+      case "/rest/v1/project_original_budgets":
+      case "/rest/v1/expenses":
+      case "/rest/v1/change_orders":
+        return Response.json([],{headers:{"content-range":"*/0"}});
       case "/rest/v1/opportunities": {
         if (failBusinessRead)
           return Response.json({ message: "Fixture read failed" }, { status: 403 });
@@ -184,11 +199,11 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
       db,
       encryptionKey: randomBytes(32).toString("hex"),
       allowedOrigins: [origin],
-      reviewedTools: ["sales_pipeline"],
+      reviewedTools: EXECUTIVE_TOOLS.map(t=>t.name),
       allowRequest: async (r) => new URL(r.url).origin === origin,
-      ...createStagingSessionVerifier(db),
+      ...createPlatformSessionVerifier(db, owner.userId),
     });
-    const dispatch = createAgentDispatcher(async () => runtime);
+    const dispatch = createAgentDispatcher(async () => runtime,()=>true);
     const request = (path: string, token: string, body?: object) =>
       dispatch(
         new Request(origin + path, {
@@ -204,6 +219,9 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
         }),
       );
     const admin = (body?: object) => request("/api/agent/admin", human, body);
+    expect(await createPlatformSessionVerifier(db,randomUUID()).employeeLookup(owner.userId)).toBeNull();
+    expect((await request("/api/agent/admin",firstFactor)).status).toBe(200);
+    expect((await request("/api/agent/admin",firstFactor,{action:"create"})).status).toBe(403);
     const create = await admin({
       action: "create",
       provider: "other",
@@ -242,6 +260,20 @@ it("exercises the synthetic owner, Operator and MCP lifecycle through the dispat
     expect(snapshot.activity).toHaveLength(6);
     expect(JSON.stringify(snapshot)).not.toContain(human);
     expect(JSON.stringify(snapshot)).not.toContain(token);
+    failBusinessRead=false;
+    const packConnection=await admin({action:"create",provider:"other",label:"Synthetic executive briefing",
+      scopes:EXECUTIVE_SCOPES,days:1,consent:true});
+    expect(packConnection.status).toBe(201);
+    const pack=await packConnection.json();
+    expect((await admin({action:"authorize",connectionId:pack.connectionId,consent:true})).status).toBe(200);
+    const briefing=await request("/api/agent/v1/execute",pack.token,{name:"business_snapshot",input:{}});
+    expect(await briefing.json()).toMatchObject({status:"completed",result:{
+      projects:{active:1},pipeline:{open_value:12525},money:{invoiced:90,collected:30,outstanding:60}
+    }});
+    const project=await request("/api/agent/v1/execute",pack.token,{name:"project_financials",input:{project:"Synthetic patio"}});
+    expect(await project.json()).toMatchObject({status:"completed",result:{
+      found:true,current_contract:200,invoiced:90,collected:30,outstanding:60
+    }});
     const rotated = await manage("rotate");
     expect(rotated.status).toBe(200);
     const next = (await rotated.json()).token;

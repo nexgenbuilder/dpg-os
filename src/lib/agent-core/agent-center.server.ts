@@ -5,6 +5,7 @@ import { readDelegationClaims } from "./delegation-crypto.server";
 import { provisionPilotConnection, rotatePilotCredential, revokePilotConnection, type EmployeeLookup } from "./connections.server";
 import { AGENT_CENTER_PATH, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot } from "./agent-center-contract";
 import { OPERATION_METADATA } from "./metadata";
+import { externalReadsVerified } from "./pilot-gates.server";
 import { boundedBody, jsonResponse } from "./transport-utils";
 
 const uuid = z.string().uuid();
@@ -51,7 +52,7 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         const snapshot=await deps.reader(ctx.userId);
         const tools=Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name))
           .map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk}));
-        return jsonResponse(200,{...snapshot,tools} satisfies AgentCenterSnapshot);
+        return jsonResponse(200,{...snapshot,tools,externalReadsEnabled:externalReadsVerified()} satisfies AgentCenterSnapshot);
       }
       if(!(await deps.verifyHumanMutation(request,ctx.userId,claims.sessionId))) return error(403,"HUMAN_CONFIRMATION_REQUIRED");
       if(request.headers.get("content-type")?.split(";")[0]?.trim()!=="application/json") return error(415,"JSON_REQUIRED");
