@@ -1,3 +1,8 @@
+import { ReceiptIntake } from "@/components/os/receipt-intake";
+import { ExpenseProjectAssignment } from "@/components/os/expense-project-assignment";
+import { FinancialExceptionReview } from "@/components/os/financial-exception-review";
+import { reconcileInvoices, overdueInvoices } from "@/lib/agent-core/receivables";
+import { readCompleteRows } from "@/lib/agent-core/complete-rows";
 import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -51,12 +56,12 @@ function FinancialsPage() {
           .from("projects")
           .select("id, project_code, name, contract_value, estimated_cost, status"),
         loadChangeOrderBudgetRows(),
-        supabase.from("invoices").select("*").order("issue_date", { ascending: false }),
-        supabase.from("payments").select("*").order("payment_date", { ascending: false }),
+        readCompleteRows((from, to) => supabase.from("invoices").select("*", { count: "exact" }).order("issue_date", { ascending: false }).order("id").range(from, to)),
+        readCompleteRows((from, to) => supabase.from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false }).order("id").range(from, to)),
         supabase.from("expenses").select("*").order("expense_date", { ascending: false }),
         supabase.from("contacts").select("id, first_name, last_name"),
       ]);
-      for (const result of [projects, invoices, payments, expenses, contacts]) {
+      for (const result of [projects, expenses, contacts]) {
         if (result.error) throw result.error;
       }
       const projMap = new Map((projects.data ?? []).map((p) => [p.id, p]));
@@ -67,8 +72,8 @@ function FinancialsPage() {
         projects: projects.data ?? [],
         changeOrders: changeOrders.data,
         schemaReady: changeOrders.schemaReady,
-        invoices: invoices.data ?? [],
-        payments: payments.data ?? [],
+        invoices,
+        payments,
         expenses: expenses.data ?? [],
         projMap,
         people,
@@ -90,11 +95,10 @@ function FinancialsPage() {
     data?.expenses ?? [],
   );
   const contracted = portfolio.contracted;
-  const invoiced = (data?.invoices ?? [])
-    .filter((i) => i.status !== "DRAFT" && i.status !== "VOID")
-    .reduce((s, i) => s + Number(i.total ?? 0), 0);
-  const collected = (data?.payments ?? []).reduce((s, p) => s + Number(p.amount ?? 0), 0);
-  const outstanding = invoiced - collected;
+  const ledger = reconcileInvoices(data?.invoices ?? [], data?.payments ?? []);
+  const { invoiced, collected, outstanding } = ledger;
+  const balanceById = new Map(ledger.issued.map(i => [i.id, i.balance]));
+  const invoiceProject = new Map((data?.invoices ?? []).map(i => [i.id, i.project_id]));
   const expenseTotal = portfolio.recordedCost;
   const projectedProfit = portfolio.projectedProfit;
 
@@ -106,7 +110,7 @@ function FinancialsPage() {
   ).sort((a, b) => b[1] - a[1]);
   const maxCat = byCategory[0]?.[1] ?? 1;
 
-  const overdue = (data?.invoices ?? []).filter((i) => i.status === "OVERDUE");
+  const overdue = overdueInvoices(ledger.issued, new Date().toISOString().slice(0,10));
 
   return (
     <>
@@ -157,6 +161,8 @@ function FinancialsPage() {
         onChange={setTab}
       />
 
+      {tab === "overview" ? <FinancialExceptionReview/> : null}
+
       {tab === "overview" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <OsCard>
@@ -193,7 +199,7 @@ function FinancialsPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm text-accent">{money(Number(i.total ?? 0))}</span>
+                      <span className="text-sm text-accent">{money(i.balance)}</span>
                       <OsFinancialRecordButton kind="invoices" id={i.id} />
                     </div>
                   </li>
@@ -215,6 +221,7 @@ function FinancialsPage() {
               "Due",
               "Status",
               "Total",
+              "Balance",
               "Actions",
             ]}
           >
@@ -249,6 +256,9 @@ function FinancialsPage() {
                   </td>
                   <td className="px-4 py-3 text-right text-foreground">
                     {money(Number(i.total ?? 0))}
+                  </td>
+                  <td className="px-4 py-3 text-right text-foreground">
+                    {balanceById.has(i.id) ? money(balanceById.get(i.id)!) : "—"}
                   </td>
                   <td>
                     <OsFinancialRecordButton kind="invoices" id={i.id} />
@@ -286,6 +296,8 @@ function FinancialsPage() {
         </OsCard>
       ) : null}
 
+      {tab === "expenses" ? <ReceiptIntake/> : null}
+
       {tab === "expenses" ? (
         <OsCard className="overflow-x-auto p-0">
           <OsTable head={["Vendor", "Category", "Project", "Date", "Method", "Amount", "Actions"]}>
@@ -302,7 +314,7 @@ function FinancialsPage() {
                   {money(Number(e.amount ?? 0))}
                 </td>
                 <td>
-                  <OsFinancialRecordButton kind="expenses" id={e.id} />
+                  <div className="flex flex-wrap gap-2"><OsFinancialRecordButton kind="expenses" id={e.id} /><ExpenseProjectAssignment expenseId={e.id} currentProject={e.project_id}/></div>
                 </td>
               </tr>
             ))}
@@ -328,7 +340,7 @@ function FinancialsPage() {
               const summary = portfolio.rows.find((r) => r.projectId === p.id)!;
               const contract = summary.currentContract;
               const paid = (data?.payments ?? [])
-                .filter((x) => x.project_id === p.id)
+                .filter((x) => (x.invoice_id ? invoiceProject.get(x.invoice_id) : x.project_id) === p.id)
                 .reduce((s, x) => s + Number(x.amount ?? 0), 0);
               const cost = summary.recordedCost;
               const profit = summary.projectedProfit;

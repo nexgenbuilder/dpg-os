@@ -1079,6 +1079,12 @@ export type Database = {
           },
         ]
       }
+      communication_draft_reviews: {
+        Row: { communication_id: string; author_id: string; recipient_to: string; recipient_cc: string | null; subject: string; body: string; related_type: string; related_id: string; contact_id: string | null; reviewed_at: string }
+        Insert: { communication_id: string; author_id: string; recipient_to: string; recipient_cc?: string | null; subject: string; body: string; related_type: string; related_id: string; contact_id?: string | null; reviewed_at?: string }
+        Update: { communication_id?: string; author_id?: string; recipient_to?: string; recipient_cc?: string | null; subject?: string; body?: string; related_type?: string; related_id?: string; contact_id?: string | null; reviewed_at?: string }
+        Relationships: [{ foreignKeyName: "communication_draft_reviews_communication_id_fkey"; columns: ["communication_id"]; isOneToOne: true; referencedRelation: "communications"; referencedColumns: ["id"] }]
+      }
       communications: {
         Row: {
           actor_id: string | null
@@ -1890,6 +1896,12 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      expense_receipts: {
+        Row: { expense_id: string; storage_path: string; sha256: string; reviewed: Json; duplicate_acknowledged: boolean; created_by: string; created_at: string }
+        Insert: { expense_id: string; storage_path: string; sha256: string; reviewed: Json; duplicate_acknowledged?: boolean; created_by: string; created_at?: string }
+        Update: { expense_id?: string; storage_path?: string; sha256?: string; reviewed?: Json; duplicate_acknowledged?: boolean; created_by?: string; created_at?: string }
+        Relationships: [{ foreignKeyName: "expense_receipts_expense_id_fkey"; columns: ["expense_id"]; isOneToOne: true; referencedRelation: "expenses"; referencedColumns: ["id"] }]
       }
       expenses: {
         Row: {
@@ -4649,9 +4661,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_reviewed_communication_draft: {
+        Args: { _id: string; _type: string; _record_id: string; _contact_id: string | null; _to: string; _cc: string | null; _subject: string; _body: string }
+        Returns: string
+      }
+      post_reviewed_expense: {
+        Args: { _id: string; _path: string; _sha256: string; _review: Json; _project_id: string | null; _category: string; _duplicate_ack: boolean }
+        Returns: string
+      }
       add_communication_mentions: {
         Args: { _communication_id: string; _user_ids: string[] }
         Returns: number
+      }
+      apply_reviewed_catalog_rate: {
+        Args: { _version_id: string; _scope_id: string; _line_id: string; _version_revision: string; _scope_revision: string; _line_revision: string; _quote: Json; _review_state: Json }
+        Returns: string
       }
       assert_estimate_editable: {
         Args: { _version_id: string }

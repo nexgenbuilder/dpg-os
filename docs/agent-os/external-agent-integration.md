@@ -1,0 +1,5 @@
+# External-agent-first correction
+
+Objective: replace embedded AI as the main interaction layer with provider-independent DPG business operations exposed through authenticated Operator API and MCP. Preserve human portal workflows and saved records. Do not expand Ask DPG, native chat or voice features. Embedded AI retirement follows working external replacement and acceptance.
+
+Consolidated source candidates from PRs #9–13 into this branch. Reconciled operation definitions, metadata, labels, tests, receipt/financial dashboard, generated type additions and migration journal ordering 0026–0030. Retained native adapter restrictions as compatibility security, not new native features. Excluded Ask DPG landing redesign and native capability profile UI. Migration snapshots follow the repository's existing hand-written migration convention (empty schema snapshots); regenerate/verify real DB types and journal against a disposable schema. No full build or migration execution yet. Prior draft PRs remain untouched until this integration is validated.
