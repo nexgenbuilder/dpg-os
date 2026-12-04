@@ -1,3 +1,4 @@
+import {createOAuthCodeStore} from "./oauth-code-store.server";
 import {createDurableWorkBridge,createDurableEmployeeLookup} from "./durable-work-bridge.server";
 import {createRenewableCredentialStore} from "./renewable-credentials.server";
 import {createDurableConsentStore} from "./durable-consent-store.server";
@@ -28,6 +29,7 @@ beforeEach(async () => {
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0034_agent_company_admin.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0035_agent_durable_consent.sql",import.meta.url),"utf8"));
   await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0036_agent_renewable_credentials.sql",import.meta.url),"utf8"));
+  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0038_agent_oauth_codes.sql",import.meta.url),"utf8"));
   // Exercise the actual non-owner runtime role with RLS enabled.
   await pg.exec("set role dpg_agent_metadata;");
   const adapt = (client: Pick<PGlite, "query">): MetadataSql => ({
@@ -504,4 +506,58 @@ it("reads only employee-owned tasks using durable credentials without a browser 
  expect(await read(second.accessToken,{})).toBeNull();
  await pg.exec("reset role; set role authenticated");
  await expect(pg.query("select dpg_agent_private.read_durable_my_work($1,$2,$3)",[randomUUID(),"0".repeat(64),randomUUID()])).rejects.toThrow();
+});
+
+describe("OAuth code storage and credential binding",()=>{
+ const clientId="fixture-client",redirect="https://client.invalid/callback",resource="https://dpg.invalid/api/mcp/v2";
+ const verifier="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+ const challenge="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+ const request=()=>new URLSearchParams({client_id:clientId,redirect_uri:redirect,resource,state:"fixture-state",code_challenge:challenge,code_challenge_method:"S256",response_type:"code",scope:"work.read"});
+ const redeem=(code:string)=>new URLSearchParams({grant_type:"authorization_code",code,client_id:clientId,redirect_uri:redirect,resource,code_verifier:verifier});
+ const employeeLookup=async(_tx:MetadataSql,userId:string)=>({userId,active:true,enrolled:true,allowedScopes:["work.read"]});
+ function fixture(fail=false){
+  const keys=createRenewableCredentialStore(db,employeeLookup);
+  const codes=createOAuthCodeStore(db,{clients:[{id:clientId,redirectUris:[redirect]}],resource,issue:async(tx,employeeId)=>{
+   const scoped:MetadataDatabase={query:(statement,parameters)=>tx.query(statement,parameters),transaction:run=>run(tx)};
+   const id=randomUUID();
+   await tx.query("insert into dpg_agent_private.connections(id,employee_id,provider,label,scopes,status,expires_at) values($1::uuid,$2::uuid,'other','OAuth fixture',ARRAY['work.read'],'active',now()+interval '30 days') returning id",[id,employeeId]);
+   if(!await createDurableConsentStore(scoped).grant({employeeId,connectionId:id,securityRevision:1,approvedScopes:["work.read"],allowedScopes:["work.read"]}))throw Error("Grant failed");
+   const issued=await createRenewableCredentialStore(scoped,employeeLookup).provision(employeeId,id,1);
+   if(!issued||fail)throw Error("Fixture issuance failed");
+   return {connectionId:id,accessToken:issued.accessToken,refreshToken:issued.refreshToken,expiresAt:issued.expiresAt,generation:issued.generation};
+  }});
+  return {codes,keys};
+ }
+ it("consumes exactly once, restricts the audience/client and revokes verified code replay",async()=>{
+  const {codes,keys}=fixture();
+  const approval=(await codes.approve(request(),owner.userId))!;
+  const p=redeem(approval.code);
+  const bad=new URLSearchParams(p);bad.set("code_verifier","a".repeat(43));
+  expect(await codes.exchange(bad)).toBeNull();
+  const first=(await codes.exchange(p))!;
+  expect(first.generation).toBe(1);
+  expect(await keys.authenticate(first.accessToken)).toBeNull();
+  expect(await keys.authenticate(first.accessToken,resource+"/")).toBeNull();
+  expect(await keys.authenticate(first.accessToken,resource)).toMatchObject({employeeId:owner.userId,connectionId:first.connectionId});
+  expect(await keys.refresh(first.refreshToken)).toBeNull();
+  expect(await keys.refresh(first.refreshToken,{clientId:"other",resource})).toBeNull();
+  const next=(await keys.refresh(first.refreshToken,{clientId,resource}))!;
+  expect(next.generation).toBe(2);
+  expect(await codes.exchange(bad)).toBeNull();
+  expect(await keys.authenticate(next.accessToken,resource)).not.toBeNull();
+  expect(await codes.exchange(p)).toBeNull();
+  expect(await keys.authenticate(next.accessToken,resource)).toBeNull();
+  const rows=await db.query("select digest,consumed_at,connection_id from dpg_agent_private.oauth_authorization_codes",[]);
+  expect(rows).toHaveLength(1);expect(JSON.stringify(rows)).not.toContain(approval.code);
+  expect(await createPersistentConnectionStore(db).findByConnectionId(first.connectionId)).toMatchObject({status:"revoked",revision:2});
+ });
+ it("rolls back connection and code consumption when issuance fails",async()=>{
+  const {codes}=fixture(true);
+  const approval=(await codes.approve(request(),owner.userId))!;
+  await expect(codes.exchange(redeem(approval.code))).rejects.toThrow();
+  expect(await db.query("select id from dpg_agent_private.connections",[])).toEqual([]);
+  expect(await db.query("select consumed_at,connection_id from dpg_agent_private.oauth_authorization_codes",[])).toEqual([{consumed_at:null,connection_id:null}]);
+  await pg.exec("reset role; set role authenticated");
+  await expect(pg.query("select * from dpg_agent_private.oauth_authorization_codes")).rejects.toThrow();
+ });
 });

@@ -18,6 +18,7 @@ function pair(){
 type State={id:string;employee_id:string;revision:number;status:"active"|"suspended"|"revoked";connection_scopes:string[];consent_scopes:string[];granted_ms:string|number;now_ms:string|number};
 type Credential={id:string;connection_id:string;security_revision:number;generation:number;refresh_digest:string;access_digest:string;access_ms:string|number;consumed_at:string|Date|null;revoked_at:string|Date|null};
 type Lookup=(tx:MetadataSql,employeeId:string)=>Promise<CurrentEmployee|null>;
+type OAuthBinding={clientId:string;resource:string};
 type Issued={accessToken:string;refreshToken:string;expiresAt:number;generation:number;lease:DurableAccessLease};
 const credentialFields="id,connection_id,security_revision,generation,refresh_digest,access_digest,floor(extract(epoch from access_expires_at)*1000) as access_ms,consumed_at,revoked_at";
 /** Staging-only adapter. The caller must enforce authenticated human issuance,
@@ -46,6 +47,16 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
   const rows=await tx.query<Credential>(`select ${credentialFields} from dpg_agent_private.renewable_credentials where id=$1::uuid`,[id]);
   return rows[0]??null;
  }
+ /** The consumed code permanently binds this connection to its OAuth
+  * client/resource. Manual credentials have no binding; they cannot be
+  * substituted into the future OAuth resource path, or vice versa. */
+ async function bindingAllows(tx:MetadataSql,connectionId:string,resource?:string,clientId?:string){
+  const rows=await tx.query<{client_id:string;resource:string}>(`select client_id,resource from dpg_agent_private.oauth_authorization_codes
+   where connection_id=$1::uuid and consumed_at is not null`,[connectionId]);
+  const row=rows[0];
+  return row?typeof resource==="string"&&resource===row.resource&&(clientId===undefined||clientId===row.client_id)
+   :resource===undefined&&clientId===undefined;
+ }
  async function issue(tx:MetadataSql,grant:DurableAccessLease,generation:number):Promise<Issued>{
   const next=pair();
   const inserted=await tx.query<{id:string}>(`insert into dpg_agent_private.renewable_credentials
@@ -71,7 +82,8 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
   /** Strict single-use refresh. A valid replay revokes this security revision's
    * entire family. Lost responses/concurrent refreshes require human reconnect;
    * clients must serialize refresh and save replacement secrets atomically. */
-  async refresh(token:unknown):Promise<Issued|null>{
+  async refresh(token:unknown,binding?:OAuthBinding):Promise<Issued|null>{
+   if(binding&&(!binding.clientId||!binding.resource))return null;
    const parsed=parse(token,"refresh");
    if(!parsed)return null;
    return db.transaction(async tx=>{
@@ -81,6 +93,7 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
     if(!state)return null;
     const current=await read(tx,parsed.id);
     if(!current||!matchCredentialDigest(parsed.digest,current.refresh_digest)||current.revoked_at!==null)return null;
+    if(!await bindingAllows(tx,state.id,binding?.resource,binding?.clientId))return null;
     if(current.consumed_at!==null){
      await tx.query(`update dpg_agent_private.renewable_credentials set revoked_at=greatest(created_at,clock_timestamp())
       where connection_id=$1::uuid and security_revision=$2 and revoked_at is null returning id`,[state.id,state.revision]);
@@ -96,7 +109,7 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
   },
   /** Authenticate access and recompute scope ceiling; never return refresh
    * secrets, nor treat this lease as a Supabase JWT or human session. */
-  async authenticate(token:unknown):Promise<DurableAccessLease|null>{
+  async authenticate(token:unknown,resource?:string):Promise<DurableAccessLease|null>{
    const parsed=parse(token,"access");
    if(!parsed)return null;
    return db.transaction(async tx=>{
@@ -106,6 +119,7 @@ export function createRenewableCredentialStore(db:MetadataDatabase,lookup:Lookup
     if(!state)return null;
     const current=await read(tx,parsed.id);
     if(!current||current.consumed_at!==null||current.revoked_at!==null||!matchCredentialDigest(parsed.digest,current.access_digest))return null;
+    if(!await bindingAllows(tx,state.id,resource))return null;
     const grant=await lease(tx,state),expiresAt=Number(current.access_ms);
     if(!grant||!Number.isSafeInteger(expiresAt)||expiresAt<=grant.issuedAt)return null;
     return {...grant,expiresAt:Math.min(grant.expiresAt,expiresAt)};
