@@ -1897,6 +1897,12 @@ export type Database = {
           },
         ]
       }
+      expense_receipt_allocation_plans: {
+        Row:{id:string;expense_id:string;revision:number;expected_project_id:string|null;assignments:Json;note:string;created_by:string;created_at:string}
+        Insert:{expense_id:string;revision:number;expected_project_id:string|null;assignments:Json;note:string}
+        Update:never
+        Relationships:[]
+      }
       expense_receipts: {
         Row: { expense_id: string; storage_path: string; sha256: string; reviewed: Json; duplicate_acknowledged: boolean; created_by: string; created_at: string }
         Insert: { expense_id: string; storage_path: string; sha256: string; reviewed: Json; duplicate_acknowledged?: boolean; created_by: string; created_at?: string }

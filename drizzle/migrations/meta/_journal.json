@@ -309,6 +309,13 @@
       "when": 1796342400043,
       "tag": "0043_workforce_period_close",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796342400044,
+      "tag": "0044_receipt_allocation_plans",
+      "breakpoints": true
     }
   ]
 }

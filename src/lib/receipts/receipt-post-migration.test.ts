@@ -29,6 +29,7 @@ beforeEach(async()=>{
  insert into public.projects values('${project}');
  `);
  await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0029_receipt_intake.sql",import.meta.url),"utf8"));
+ await pg.exec(readFileSync(new URL("../../../drizzle/migrations/0044_receipt_allocation_plans.sql",import.meta.url),"utf8"));
  await asUser(actor);
 },30_000);
 afterEach(async()=>{await pg?.close();});
@@ -71,4 +72,21 @@ it("denies non-finance and inactive staff receipt evidence and posting",async()=
   expect((await pg.query("select * from storage.objects")).rows).toHaveLength(0);
   await expect(post(11,hash(2))).rejects.toThrow();
  }
+});
+
+it("saves immutable receipt allocation plans without changing the posted expense",async()=>{
+ await original(10,hash(1));await post(10,hash(1));
+ const save=(revision:number,assignments:object[],expected:string|null=project)=>pg.query("insert into public.expense_receipt_allocation_plans(expense_id,revision,expected_project_id,assignments,note) values($1,$2,$3,$4::jsonb,'Reviewed allocation') returning id",[id(10),revision,expected,JSON.stringify(assignments)]);
+ await expect(save(1,[])).rejects.toThrow();
+ await expect(save(1,[{line:1,project_id:project}])).rejects.toThrow();
+ await expect(save(1,[{line:0,project_id:id(99)}])).rejects.toThrow();
+ await save(1,[{line:0,project_id:null}]);
+ await expect(save(1,[{line:0,project_id:project}])).rejects.toThrow();
+ expect(await counts()).toEqual({expenses:1,receipts:1,audits:1});
+ expect((await pg.query("select project_id from public.expenses")).rows).toEqual([{project_id:project}]);
+ await expect(pg.exec("update public.expense_receipt_allocation_plans set note='Overwrite'")).rejects.toThrow();
+ await pg.exec("update public.expenses set project_id=null");
+ await expect(save(2,[{line:0,project_id:project}])).rejects.toThrow();
+ await save(2,[{line:0,project_id:project}],null);
+ await asUser(outsider);expect((await pg.query("select id from public.expense_receipt_allocation_plans")).rows).toEqual([]);
 });

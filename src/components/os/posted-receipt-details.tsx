@@ -1,3 +1,4 @@
+import {ReceiptAllocationPlan} from "./receipt-allocation-plan";
 import {useState,useEffect} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {supabase} from "@/integrations/supabase/client";
@@ -33,6 +34,7 @@ export function PostedReceiptDetails({expenseId}:{expenseId:string}){
  <OsButton variant="ghost" disabled={busy} onClick={()=>void open()}>{busy?"Loading original…":"View private original"}</OsButton>
  {url&&<img src={url} alt="Original saved receipt" className="max-h-[480px] max-w-full object-contain"/>}
  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+ {session?.userId&&<ReceiptAllocationPlan expenseId={expenseId} userId={session.userId} receipt={r}/>}
  <p className="text-xs text-muted-foreground">Original and reviewed lines are retained as evidence. The expense amount is counted once; item rows are not additional expenses.</p>
  </section>;
 }
