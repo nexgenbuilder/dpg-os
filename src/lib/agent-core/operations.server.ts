@@ -1,3 +1,4 @@
+import {loadEffectiveExpenseCosts} from "../effective-expense-costs";
 import {loadMyWork} from "./my-work";
 import { loadCommunicationHistory, loadFollowUpReview, findCommunicationRecords } from "../communication-intelligence-data";
 import {prepareCorrespondence} from "../correspondence-data";
@@ -561,9 +562,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           readCompleteRows((from, to) => ctx.supabase.from("payments")
             .select("id, invoice_id, amount", { count: "exact" })
             .is("invoice_id", null).eq("project_id", row.id).order("id").range(from, to)),
-          readCompleteRows((from, to) => ctx.supabase.from("expenses")
-            .select("id, vendor, category, amount, expense_date", { count: "exact" })
-            .eq("project_id", row.id).order("id").range(from, to)),
+          loadEffectiveExpenseCosts(ctx.supabase,row.id),
           readCompleteRows((from, to) => ctx.supabase.from("change_orders")
             .select("id, project_id, code, amount, status, cost_impact", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
@@ -607,6 +606,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext) {
           })),
           costs_recorded: costs,
           cost_lines: expenses.length,
+          expense_count: new Set(expenses.map(e=>e.expense_id)).size,
           approved_change_orders: current.approvedContractChange,
           reporting_scope: "Employee-visible records; totals use all returned pages. Forecast margin, not realized profit. Reads are not a transactional snapshot.",
         };

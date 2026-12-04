@@ -1,3 +1,4 @@
+import {loadEffectiveExpenseCosts} from "./effective-expense-costs";
 import type {BusinessOperationContext} from "./agent-core/context.server";
 import {readCompleteRows} from "./agent-core/complete-rows";
 import {constructionDate} from "./construction-brief";
@@ -27,7 +28,7 @@ export async function previewSavedChange(db:Db,id:string,code:string){
   if(!p.data||["COMPLETE","CANCELLED"].includes(p.data.status))throw Error("Choose an open project.");
   const [changes,expenses]=await Promise.all([
     readCompleteRows((from,to)=>db.from("change_orders").select("id,project_id,code,status,amount,cost_impact,revision",{count:"exact"}).eq("project_id",id).order("id").range(from,to)),
-    readCompleteRows((from,to)=>db.from("expenses").select("id,amount",{count:"exact"}).eq("project_id",id).order("id").range(from,to))
+    loadEffectiveExpenseCosts(db,id)
   ]);
   const matching=changes.filter(c=>c.code.toLowerCase()===code.trim().toLowerCase());
   if(matching.length!==1)throw Error("Choose an exact, unambiguous saved change-order code.");

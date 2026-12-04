@@ -1,3 +1,5 @@
+import {loadEffectiveExpenseCosts,assertExpenseCostCoverage} from "@/lib/effective-expense-costs";
+import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import { FinancialPeriodReport } from "@/components/os/financial-period-report";
 import { safeReportCsv } from "@/lib/financial-period";
 import { calcProjectPortfolio } from "@/lib/estimating/calc";
@@ -52,6 +54,7 @@ function useReportData(enabled: boolean) {
         profiles,
         materials,
         changeOrders,
+        effectiveCosts,
       ] = await Promise.all([
         supabase.from("leads").select("id, source, status, created_at, assigned_to"),
         supabase
@@ -66,13 +69,14 @@ function useReportData(enabled: boolean) {
           ),
         supabase.from("invoices").select("id, total, status, issue_date"),
         supabase.from("payments").select("id, amount, payment_date"),
-        supabase.from("expenses").select("id, amount, category, expense_date, project_id"),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("id, amount, category, expense_date, project_id, receipt_url",{count:"exact"}).order("id").range(from,to)),
         supabase.from("relationships").select("id, company_id, contact_id, tier"),
         supabase.from("companies").select("id, name"),
         supabase.from("contacts").select("id, first_name, last_name"),
         supabase.from("profiles").select("id, full_name"),
         loadProjectMaterials(),
         loadChangeOrderBudgetRows(),
+        loadEffectiveExpenseCosts(supabase),
       ]);
       for (const response of [
         leads,
@@ -80,7 +84,6 @@ function useReportData(enabled: boolean) {
         projects,
         invoices,
         payments,
-        expenses,
         relationships,
         companies,
         contacts,
@@ -88,7 +91,9 @@ function useReportData(enabled: boolean) {
       ]) {
         if (response.error) throw response.error;
       }
+      assertExpenseCostCoverage(expenses,effectiveCosts);
       return {
+        effectiveCosts,
         materials: materials.data,
         changeOrders: changeOrders.data,
         schemaReady: materials.schemaReady && changeOrders.schemaReady,
@@ -97,7 +102,7 @@ function useReportData(enabled: boolean) {
         projects: projects.data ?? [],
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
-        expenses: expenses.data ?? [],
+        expenses,
         relationships: relationships.data ?? [],
         companies: companies.data ?? [],
         contacts: contacts.data ?? [],
@@ -195,7 +200,7 @@ function ReportsPage() {
     const revenueByRep = group(
       won.map((o) => ({ key: nameOf(o.assigned_to), value: Number(o.estimated_value ?? 0) })),
     );
-    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.expenses);
+    const portfolio = calcProjectPortfolio(d.projects, d.changeOrders, d.effectiveCosts);
     const budgets = new Map(portfolio.rows.map((p) => [p.projectId, p]));
     const byRelationship = group(
       d.projects.map((p) => ({

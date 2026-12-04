@@ -313,7 +313,7 @@ function FinancialsPage() {
                 <td className="px-4 py-3 text-foreground">{e.vendor}</td>
                 <td className="px-4 py-3 text-muted-foreground">{e.category}</td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  {e.project_id ? (data?.projMap.get(e.project_id)?.name ?? "—") : "Company"}
+                  {data?.effectiveCosts.some(c=>c.expense_id===e.id&&c.allocation_revision>0)?data.effectiveCosts.filter(c=>c.expense_id===e.id).map(c=><div key={c.id}>{c.project_id?(data.projMap.get(c.project_id)?.name??"Unavailable project"):"Company"} · {money(c.amount)}</div>):e.project_id?(data?.projMap.get(e.project_id)?.name??"—"):"Company"}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{shortDate(e.expense_date)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{e.payment_method ?? "—"}</td>
@@ -321,7 +321,7 @@ function FinancialsPage() {
                   {money(Number(e.amount ?? 0))}
                 </td>
                 <td>
-                  <div className="flex flex-wrap gap-2"><OsFinancialRecordButton kind="expenses" id={e.id} /><ExpenseProjectAssignment expenseId={e.id} currentProject={e.project_id}/></div>
+                  <div className="flex flex-wrap gap-2"><OsFinancialRecordButton kind="expenses" id={e.id} />{!data?.effectiveCosts.some(c=>c.expense_id===e.id&&c.allocation_revision>0)&&<ExpenseProjectAssignment expenseId={e.id} currentProject={e.project_id}/>}</div>
                 </td>
               </tr>
             ))}

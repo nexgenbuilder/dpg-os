@@ -1,3 +1,4 @@
+import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
@@ -422,19 +423,16 @@ function AccountingWorkspace({
           .from("payments")
           .select("id, payment_code, amount, payment_date, method")
           .order("payment_date", { ascending: false }),
-        supabase
-          .from("expenses")
-          .select("id, vendor, category, amount, expense_date, project_id")
-          .order("expense_date", { ascending: false }),
+        readCompleteRows((from,to)=>supabase.from("expenses").select("id,vendor,category,amount,expense_date,project_id",{count:"exact"}).order("expense_date",{ascending:false}).order("id").range(from,to)),
         supabase.from("projects").select("id, name, contract_value, estimated_cost, status"),
       ]);
-      for (const result of [invoices, payments, expenses, projects]) {
+      for (const result of [invoices, payments, projects]) {
         if (result.error) throw result.error;
       }
       return {
         invoices: invoices.data ?? [],
         payments: payments.data ?? [],
-        expenses: expenses.data ?? [],
+        expenses,
         projects: projects.data ?? [],
       };
     },
@@ -479,7 +477,7 @@ function AccountingWorkspace({
         <OsMetric label="Outstanding" value={money(Math.max(0, invoiced - collected))} accent />
         <OsMetric label="Collected" value={money(collected)} />
         <OsMetric label="Overdue invoices" value={String(overdue.length)} />
-        <OsMetric label="Project expenses" value={money(expenseTotal)} />
+        <OsMetric label="All recorded expenses" value={money(expenseTotal)} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

@@ -18,3 +18,11 @@ it("preserves unknown approved costs and reports payment attribution mismatches"
  const r=reviewFinancials([p],[invoice("a",100,"SENT","2026-12-03")],[payment("1","a",10,"other"),payment("2","unseen",10)],[],[{project_id:"p",status:"APPROVED",amount:100,cost_impact:null}],now);
  expect(r.costs.projectedProfit).toBeNull();expect(r.costs.missingApprovedCosts.count).toBe(1);expect(r.receivables.paymentExceptions.count).toBe(2);
 });
+
+it("uses effective project costs without counting split receipts twice in exception review",()=>{
+ const second={...p,id:"q",name:"Pool",project_code:"P-2"};
+ const original=expense("receipt",250,"p","stored");
+ const costs=[{...original,id:"receipt:p",expense_id:"receipt",amount:100},{...original,id:"receipt:q",expense_id:"receipt",project_id:"q",amount:125},{...original,id:"receipt:company",expense_id:"receipt",project_id:null,amount:25}];
+ const r=reviewFinancials([p,second],[],[],[original],[],now,costs);
+ expect(r.costs).toMatchObject({recorded:250,companyExpenseTotal:25,missingReceiptReferences:{count:0},possibleDuplicateGroups:{count:0}});
+});
