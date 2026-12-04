@@ -64,7 +64,7 @@ grant usage on schema auth,storage to authenticated,anon; grant select,insert on
   const actor = "00000000-0000-4000-8000-000000000001",
     other = "00000000-0000-4000-8000-000000000002";
   await sql`insert into auth.users(id,email) values (${actor},'accounting@example.invalid'),(${other},'field@example.invalid')`;
-  await sql`insert into public.user_roles(user_id,role) values (${actor},'accounting') on conflict do nothing`;
+  await sql`insert into public.user_roles(user_id,role) values (${actor},'accounting'),(${other},'field') on conflict do nothing`;
   async function asEmployee(id, run, aal = "aal1") {
     return sql.begin(async (tx) => {
       await tx.unsafe("set local role authenticated");
