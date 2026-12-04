@@ -19,6 +19,9 @@ beforeEach(() => {
     DPG_AGENT_METADATA_DATABASE_URL: `postgresql://dpg_agent_runtime:fixture@db.${ref}.supabase.co/postgres`,
     DPG_AGENT_REVIEWED_TOOLS: "sales_pipeline",
     DPG_AGENT_EXTERNAL_READS: "",
+    DPG_AGENT_PILOT_MODE: "",
+    DPG_AGENT_OWNER_CATALOG: "",
+    DPG_AGENT_EMPLOYEE_ENROLLMENT: "",
   };
   for (const [key, value] of Object.entries(settings)) vi.stubEnv(key, value);
 });
@@ -46,6 +49,15 @@ describe("Lovable pilot configuration", () => {
     ],
   ])("rejects an invalid %s", (key, value) => {
     vi.stubEnv(key, value);
+    expect(readPlatformSettings).toThrow();
+  });
+  it("requires an explicit employee gate and rejects write names in expanded mode",()=>{
+    vi.stubEnv("DPG_AGENT_PILOT_MODE","employee-pilot");
+    vi.stubEnv("DPG_AGENT_REVIEWED_TOOLS","my_work_summary");
+    expect(readPlatformSettings).toThrow();
+    vi.stubEnv("DPG_AGENT_EMPLOYEE_ENROLLMENT","authorization-verified");
+    expect(readPlatformSettings().teamMode).toBe(true);
+    vi.stubEnv("DPG_AGENT_REVIEWED_TOOLS","create_task");
     expect(readPlatformSettings).toThrow();
   });
   it("provides scoped discovery while both business transports are locked", async () => {

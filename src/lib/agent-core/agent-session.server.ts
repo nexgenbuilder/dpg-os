@@ -28,9 +28,12 @@ export async function openPilotSession(deps: AgentSessionDependencies, credentia
   if (!(await deps.reserveRequest(grant.connectionId, grant.employeeId))) return null;
   const employee=await deps.employeeLookup(grant.employeeId);
   if(!employee?.active||employee.userId!==grant.employeeId)return null;
-  const registry = Object.fromEntries(Object.entries(buildBusinessOperations(context))
+  const roles=recognizedRoles(context.roles).filter(r=>employee.roles.includes(r));
+  if(!roles.length)return null;
+  const effectiveContext={...context,roles,isAdmin:roles.includes("owner_admin")};
+  const registry = Object.fromEntries(Object.entries(buildBusinessOperations(effectiveContext))
     .filter(([name, operation]) => deps.reviewedTools.includes(name) && hasEmployeeOperation(context.roles,name) && hasEmployeeOperation(employee.roles,name) && (!("needsApproval" in operation) || operation.needsApproval !== true)));
-  return { grant, registry };
+  return { grant, registry, roles };
 }
 export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
   const session = await openPilotSession(deps, credential);
@@ -56,5 +59,7 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   if (!finalContext || finalContext.userId !== current.employeeId || !(deps.teamMode?recognizedRoles(finalContext.roles).length>0:finalContext.isAdmin && finalContext.roles.includes("owner_admin")) || (result.status==="completed"&&!hasEmployeeOperation(finalContext.roles,name))) return null;
   const employee=await deps.employeeLookup(current.employeeId);
   if(!employee?.active||employee.userId!==current.employeeId||(result.status==="completed"&&!hasEmployeeOperation(employee.roles,name)))return null;
+  const finalRoles=recognizedRoles(finalContext.roles).filter(r=>employee.roles.includes(r));
+  if(finalRoles.join("|")!==session.roles.join("|"))return null;
   return result;
 }
