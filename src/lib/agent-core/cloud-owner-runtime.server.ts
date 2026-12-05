@@ -7,7 +7,7 @@ import { listPilotTools, runPilotTool, type AgentSessionDependencies } from "./a
 import { createMcpHandler } from "./mcp-http.server";
 import { createOperatorHandler } from "./operator-http.server";
 import { createHumanMutationVerifier } from "./platform-session.server";
-import { jsonResponse } from "./transport-utils";
+import { jsonResponse, MetadataBridgeError } from "./transport-utils";
 
 export type OwnerBridgeOperation =
   | "health" | "owner" | "session" | "snapshot" | "credential" | "connection"
@@ -39,14 +39,31 @@ export function createOwnerBridge(input: {
     ...(!input.serviceKey.startsWith("sb_secret_") ? { authorization: "Bearer " + input.serviceKey } : {}) };
   const send = input.fetcher ?? fetch;
   return async <T>(operation: OwnerBridgeOperation, args: Record<string, unknown> = {}): Promise<T> => {
-    const response = await send(endpoint, {
-      method: "POST", headers, redirect: "error", cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-      body: JSON.stringify({p_owner:input.ownerId,p_operation:operation,p_args:args}),
-    });
-    // Never expose provider error bodies (which may include private metadata).
-    if (!response.ok) throw new Error("Owner metadata RPC unavailable.");
-    return await response.json() as T;
+    let response:Response;
+    try {
+      response=await send(endpoint,{
+        method:"POST",headers,redirect:"error",cache:"no-store",
+        signal:AbortSignal.timeout(10000),
+        body:JSON.stringify({p_owner:input.ownerId,p_operation:operation,p_args:args}),
+      });
+    } catch {throw new MetadataBridgeError("AGENT_METADATA_NETWORK");}
+    if(!response.ok){
+      // Inspect only recognized error categories, never expose upstream text.
+      let code:unknown;
+      try{const data=await response.json();code=data?.code;}catch{}
+      if(response.status===401||response.status===403||code==="42501")
+        throw new MetadataBridgeError("AGENT_METADATA_AUTH");
+      if(response.status===404||code==="PGRST202"||code==="42883")
+        throw new MetadataBridgeError("AGENT_METADATA_SCHEMA");
+      throw new MetadataBridgeError("AGENT_METADATA_BACKEND");
+    }
+    let data:unknown;
+    try{data=await response.json();}catch{throw new MetadataBridgeError("AGENT_METADATA_RESPONSE");}
+    if(["health","owner","session","is_durable","create","revoke","rotate","delegation_save","budget","audit","contact"].includes(operation)&&typeof data!=="boolean")
+      throw new MetadataBridgeError("AGENT_METADATA_RESPONSE");
+    if(operation==="snapshot"&&(!data||typeof data!=="object"||!("connections" in data)||!Array.isArray(data.connections)||!("activity" in data)||!Array.isArray(data.activity)))
+      throw new MetadataBridgeError("AGENT_METADATA_RESPONSE");
+    return data as T;
   };
 }
 
