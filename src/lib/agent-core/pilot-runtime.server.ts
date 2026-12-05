@@ -1,3 +1,4 @@
+import {createAgentDiscoveryHandler,OWNER_MCP_INSTRUCTIONS} from "./agent-bootstrap.server";
 import {createOwnerPreviewStore,createOwnerPreviewAuthorizer,createOwnerPreviewRegistry} from "./owner-preview.server";
 import {isDurableConnection,type OAuthStatusConfig} from "./durable-status.server";
 import {createDurableRuntime} from "./durable-runtime.server";
@@ -38,12 +39,12 @@ export function createPilotRuntime(input: {
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
     recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
   const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
-  return { connections, delegation, sessions,...(durable ? {durable:durable.operator, durableMcp:durable.mcp} : {}),
+  return { connections, delegation, sessions,...(streamlined&&input.allowedOrigins[0]?{discovery:createAgentDiscoveryHandler({origin:input.allowedOrigins[0],sessions,allowRequest:input.allowRequest})}:{}),...(durable ? {durable:durable.operator, durableMcp:durable.mcp} : {}),
     center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db,input.oauthStatus,streamlined),
       ...(streamlined?{ownerPreviewAuthorize:createOwnerPreviewAuthorizer(input.db)}:{}), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
       ...(durable ? {durableRuntime:durable} : {}),nativeOAuthEnabled:!!input.oauthStatus,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,...(input.companyAdminOwnerId && input.teamMode ? {companyAdmin:createCompanyAgentAdmin(input.db,input.companyAdminOwnerId,input.oauthStatus)} : {}),teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
     mcp: createMcpHandler({ allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest,
-      list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) }) };
+      list: token => listPilotTools(sessions, token), call: (token, name, args) => runPilotTool(sessions, token, name, args) },streamlined?{instructions:OWNER_MCP_INSTRUCTIONS}:{}) };
 }
