@@ -49,7 +49,7 @@ export function createMcpHandler(deps: McpDependencies,options:McpTransportOptio
       if (!obj(message) || message["jsonrpc"] !== "2.0" || typeof message["method"] !== "string") return rpcError(null, -32600, "Invalid request", 400);
       const id = message["id"], method = message["method"], params = message["params"];
       const protocol = request.headers.get("mcp-protocol-version");
-      if (method !== "initialize" && protocol !== MCP_PROTOCOL_VERSION) return rpcError(idValid(id) ? id : null, -32600, "Unsupported protocol version", 400);
+      if (method !== "initialize" && protocol !== MCP_PROTOCOL_VERSION) return rpcError(idValid(id) ? id : null, -32600, "Unsupported protocol version. Use MCP-Protocol-Version: "+MCP_PROTOCOL_VERSION, 400);
       if (id === undefined) {
         if (method !== "notifications/initialized" && method !== "notifications/cancelled") return rpcError(null, -32600, "Unsupported notification", 400);
         if (await deps.list(token) === null) return unavailable();
