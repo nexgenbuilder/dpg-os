@@ -57,6 +57,9 @@ export function createAgentDiscoveryHandler(opts:Options){
     "Workforce days distinguish scheduled_minutes from confirmed actual_minutes."
    ];
    const workflows=[
+    {name:"Find records across the workspace",steps:["search_workspace"]},
+    {name:"Daily operational priorities",steps:["read_operational_priorities"]},
+    {name:"Locate and review a project",steps:["search_workspace","read_project_context"]},
     {name:"One-call project dossier",steps:["read_project_context"]},
     {name:"Multi-line invoice draft",steps:["read_project_context","create_invoice_bundle"]},
     {name:"Executive orientation",steps:["business_snapshot","sales_pipeline","read_project_workspace"]},
