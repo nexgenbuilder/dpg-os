@@ -1,0 +1,136 @@
+import type { AgentConnection, ConnectionRecord, ConnectionStore, EmployeeLookup } from "./connections.server";
+import { createDelegatedEmployeeContext, type DelegationStore } from "./delegation.server";
+import type { AuditSink } from "./executor.server";
+import type { AgentCenterSnapshot } from "./agent-center-contract";
+import { createAgentCenterHandler } from "./agent-center.server";
+import { listPilotTools, runPilotTool, type AgentSessionDependencies } from "./agent-session.server";
+import { createMcpHandler } from "./mcp-http.server";
+import { createOperatorHandler } from "./operator-http.server";
+import { createHumanMutationVerifier } from "./platform-session.server";
+
+export type OwnerBridgeOperation =
+  | "health" | "owner" | "session" | "snapshot" | "credential" | "connection"
+  | "is_durable" | "create" | "revoke" | "rotate" | "delegation_save"
+  | "delegation_get" | "budget" | "audit" | "contact";
+
+export type OwnerBridge = <T>(operation: OwnerBridgeOperation, args?: Record<string, unknown>) => Promise<T>;
+
+/** Only the built-in server credential may invoke the fixed metadata RPC.
+ * This is not a general service-role database client. Business reads continue
+ * through readAssistantContext and the owner's own delegated RLS session. */
+export function createOwnerBridge(input: {
+  apiUrl: string; serviceKey: string; ownerId: string; fetcher?: typeof fetch;
+}): OwnerBridge {
+  const api = new URL(input.apiUrl);
+  if (api.protocol !== "https:" || api.origin !== input.apiUrl || api.username || api.password ||
+      !/^c--[0-9a-f-]{36}-prod\.lovable\.cloud$/.test(api.hostname) || !input.serviceKey ||
+      input.serviceKey.startsWith("sb_publishable_")) throw new Error("Invalid cloud bridge configuration.");
+  const endpoint = api.origin + "/rest/v1/rpc/dpg_owner_agent_bridge";
+  const headers = { apikey: input.serviceKey, "content-type": "application/json",
+    ...(!input.serviceKey.startsWith("sb_secret_") ? { authorization: "Bearer " + input.serviceKey } : {}) };
+  const send = input.fetcher ?? fetch;
+  return async <T>(operation: OwnerBridgeOperation, args: Record<string, unknown> = {}): Promise<T> => {
+    const response = await send(endpoint, {
+      method: "POST", headers, redirect: "error", cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({p_owner:input.ownerId,p_operation:operation,p_args:args}),
+    });
+    // Never expose provider error bodies (which may include private metadata).
+    if (!response.ok) throw new Error("Owner metadata RPC unavailable.");
+    return await response.json() as T;
+  };
+}
+
+export function createCloudOwnerStores(bridge: OwnerBridge, ownerId: string) {
+  const owned = (employeeId: string) => employeeId === ownerId;
+  const date = (ms: number) => new Date(ms).toISOString();
+  const connections: ConnectionStore = {
+    async create({connection:c,credential:k}) {
+      if (!owned(c.employeeId) || c.status !== "active" || c.revision !== 1 ||
+          k.connectionId !== c.id || k.expiresAt !== c.expiresAt || k.revokedAt !== null)
+        throw new Error("Invalid owner connection.");
+      if (await bridge<boolean>("create", {connectionId:c.id,provider:c.provider,label:c.label,
+        scopes:c.scopes,expiresAt:date(c.expiresAt),credentialId:k.id,digest:k.digest}) !== true)
+        throw new Error("Owner connection was not created.");
+    },
+    findByCredentialId: id => bridge<ConnectionRecord|null>("credential", {id}),
+    findByConnectionId: connectionId => bridge<AgentConnection|null>("connection",{connectionId}),
+    async revoke(connectionId,employeeId,revision,_now) {
+      return owned(employeeId) && await bridge<boolean>("revoke",{connectionId,revision}) === true;
+    },
+    async rotate(connectionId,employeeId,revision,k,now) {
+      return owned(employeeId) && k.connectionId === connectionId && k.revokedAt === null &&
+        k.expiresAt > now && await bridge<boolean>("rotate",{connectionId,revision,
+          credentialId:k.id,digest:k.digest,expiresAt:date(k.expiresAt)}) === true;
+    },
+  };
+  const delegations: DelegationStore = {
+    async save(record,revision) {
+      return owned(record.employeeId) && await bridge<boolean>("delegation_save", {
+        connectionId:record.connectionId,sessionId:record.sessionId,ciphertext:record.ciphertext,
+        expiresAt:date(record.expiresAt),revision,
+      }) === true;
+    },
+    async find(connectionId,employeeId) {
+      if (!owned(employeeId)) return null;
+      return bridge<Awaited<ReturnType<DelegationStore["find"]>>>("delegation_get",{connectionId});
+    },
+  };
+  const employeeLookup: EmployeeLookup = async employeeId =>
+    owned(employeeId) && await bridge<boolean>("owner") === true ?
+      {userId:ownerId,roles:["owner_admin"],active:true} : null;
+  const isSessionActive = async (employeeId:string,sessionId:string) =>
+    owned(employeeId) && await bridge<boolean>("session",{sessionId}) === true;
+  const audit: AuditSink = async event => {
+    if (!owned(event.employeeId) || await bridge<boolean>("audit", {
+      executionId:event.executionId,connectionId:event.connectionId,operation:event.operation,phase:event.phase,
+    }) !== true) throw new Error("Owner audit event was not accepted.");
+  };
+  const reserveRequest = async (connectionId:string,employeeId:string) =>
+    owned(employeeId) && await bridge<boolean>("budget",{connectionId}) === true;
+  const recordContact = async (connectionId:string,employeeId:string,revision:number) => {
+    if (!owned(employeeId) || await bridge<boolean>("contact",{connectionId,revision}) !== true)
+      throw new Error("Owner contact was not accepted.");
+  };
+  const reader = async (employeeId:string) => {
+    if (!owned(employeeId)) throw new Error("Invalid owner.");
+    return bridge<Pick<AgentCenterSnapshot,"connections"|"activity">>("snapshot");
+  };
+  const isDurableConnection = async (connectionId:string,employeeId:string) =>
+    owned(employeeId) && await bridge<boolean>("is_durable",{connectionId}) === true;
+  return {connections,delegations,employeeLookup,isSessionActive,audit,reserveRequest,recordContact,reader,isDurableConnection};
+}
+
+let minute=-1,requests=0;
+/** Cloud pilot is deliberately owner-only and short-lived. Employee enrollment,
+ * durable credentials, OAuth and approved actions require their own reviewed
+ * bridge implementation. Never route them through an unrestricted SQL proxy. */
+export function createCloudOwnerPilotRuntime(input:{
+  apiUrl:string; serviceKey:string; ownerId:string; origin:string; encryptionKey:string;
+  reviewedTools:readonly string[];
+}) {
+  const bridge=createOwnerBridge(input);
+  const stores=createCloudOwnerStores(bridge,input.ownerId);
+  const allowedOrigins=[input.origin];
+  const allowRequest=async(request:Request)=>{
+    if(new URL(request.url).origin!==input.origin)return false;
+    const current=Math.floor(Date.now()/60000);
+    if(current!==minute){minute=current;requests=0;}
+    return ++requests<=120;
+  };
+  const delegation={connections:stores.connections,delegations:stores.delegations,
+    encryptionKey:input.encryptionKey,isSessionActive:stores.isSessionActive,teamMode:false};
+  const sessions:AgentSessionDependencies={store:stores.connections,employeeLookup:stores.employeeLookup,
+    employeeContext:createDelegatedEmployeeContext(delegation),audit:stores.audit,
+    reserveRequest:stores.reserveRequest,recordContact:stores.recordContact,
+    reviewedTools:input.reviewedTools,teamMode:false,taskActionsEnabled:false};
+  return {
+    center:createAgentCenterHandler({delegation,reader:stores.reader,employeeLookup:stores.employeeLookup,
+      allowedOrigins,reviewedTools:input.reviewedTools,teamMode:false,taskActionsEnabled:false,
+      isDurableConnection:stores.isDurableConnection,allowRequest,
+      verifyHumanMutation:createHumanMutationVerifier(stores.employeeLookup,stores.isSessionActive,false)}),
+    operator:createOperatorHandler({sessions,allowRequest}),
+    mcp:createMcpHandler({allowedOrigins,allowRequest,list:token=>listPilotTools(sessions,token),
+      call:(token,name,args)=>runPilotTool(sessions,token,name,args)}),
+  };
+}
