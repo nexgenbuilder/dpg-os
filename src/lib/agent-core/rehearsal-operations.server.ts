@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {previewSavedProposal,type ProposalPreviewSource} from "./proposal-preview";
 import {revisionEditSchema,revisionEditCommitSchema,calculateRevisionEdit,checkRevisionEdit} from "./revision-edit-calculation";
 import type {RevisionSnapshot} from "./revision-edit-plan";
 import {estimateBundleSchema,prepareEstimateBundle} from "./estimate-bundle-persistence";
@@ -6,7 +7,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -25,6 +26,12 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  preview_customer_proposal:defineOperation({description:"Prepare an internal customer-facing draft preview from the latest saved fictional estimate version. Reconciles saved financial totals, checks pricing questions and required scope descriptions, and excludes internal structured cost data. Does not approve, create a PDF, store or send a proposal. Customer-facing text and allowances need human review.",inputSchema:z.object({version_id:target}).strict(),execute:async({version_id})=>{
+    if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(version_id))throw Error("Invalid estimate version.");
+    const r=await db.query<{payload:ProposalPreviewSource|null}>("select dpg_agent_private.read_proposal_preview_source($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,version_id]);
+    if(!r[0]?.payload)throw Error("Proposal preview unavailable.");
+    return previewSavedProposal(r[0].payload);
+  }}),
   preview_estimate_revision_edits:defineOperation({description:"Preview targeted changes to an existing latest revision draft by exact scope or cost-line UUID. Explicit quantities, hourly crew duration/size, provisional unit costs and allowances; keep price, set price or target margin. Scope quantity never scales cost lines. Optional explicit same-unit catalog replacements use reviewed prices and labor burden, conditional on commit verification. No writes.",inputSchema:revisionEditSchema,execute:async input=>{
     checkRevisionEdit(input);
     const r=await db.query<{payload:RevisionSnapshot|null}>("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,input.source_version_id]);

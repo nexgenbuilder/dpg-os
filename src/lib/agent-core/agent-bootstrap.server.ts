@@ -69,6 +69,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Save a complete estimate draft with explicit catalog selections",steps:["find_estimate_rates","preview_estimate_bundle","create_estimate_bundle"]},
     {name:"Create a new revision without changing the source",steps:["read_estimate_revision_context","create_estimate_revision"]},
     {name:"Review and edit the latest revision draft",steps:["read_estimate_revision_context","preview_estimate_revision_edits","apply_estimate_revision_edits"]},
+    {name:"Prepare an internal customer-facing proposal preview",steps:["read_estimate_revision_context","preview_customer_proposal"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));
