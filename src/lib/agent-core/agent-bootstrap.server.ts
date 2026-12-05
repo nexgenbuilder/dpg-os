@@ -61,6 +61,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Daily operational priorities",steps:["read_operational_priorities"]},
     {name:"Locate and review a project",steps:["search_workspace","read_project_context"]},
     {name:"One-call project dossier",steps:["read_project_context"]},
+    {name:"Create a linked internal task plan",steps:["search_workspace","create_task_batch"]},
     {name:"Multi-line invoice draft",steps:["read_project_context","create_invoice_bundle"]},
     {name:"Executive orientation",steps:["business_snapshot","sales_pipeline","read_project_workspace"]},
     {name:"Invoice draft",steps:["read_project_workspace","read_invoice_workspace","create_invoice_draft"]},

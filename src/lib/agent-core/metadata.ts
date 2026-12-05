@@ -5,6 +5,7 @@ export const OPERATION_METADATA = {
   search_workspace:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_operational_priorities:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_project_context:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
+  create_task_batch:{module:"work",risk:"draft",scopes:["work.read","work.write"]},
   create_invoice_bundle:{module:"finance",risk:"draft",scopes:["finance.draft","finance.read","projects.read"]},
   read_customer_workspace:{module:"crm",risk:"sensitive",scopes:["crm.read"]},
   read_project_workspace:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
