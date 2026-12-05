@@ -12,7 +12,7 @@ import { provisionPilotConnection, rotatePilotCredential, revokePilotConnection,
 import { AGENT_CENTER_PATH, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot } from "./agent-center-contract";
 import { OPERATION_METADATA } from "./metadata";
 import { externalReadsVerified } from "./pilot-gates.server";
-import { boundedBody, jsonResponse, MetadataBridgeError } from "./transport-utils";
+import { boundedBody, jsonResponse, MetadataBridgeError, classifyPilotFailure } from "./transport-utils";
 
 const uuid = z.string().uuid();
 const consent = z.literal(true);
@@ -134,7 +134,9 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       return await revokePilotConnection(store,employee,connection.id,now,deps.teamMode===true)?jsonResponse(200,{ok:true}):error(409,"REVOCATION_FAILED");
     } catch (failure) {
       if(failure instanceof MetadataBridgeError)return error(503,failure.code);
-      return error(503,"AGENT_CENTER_UNAVAILABLE");
+      const code=classifyPilotFailure(failure)??"AGENT_CENTER_UNAVAILABLE";
+      console.error("[DPG Agent Center]",code);
+      return error(503,code);
     }
   };
 }
