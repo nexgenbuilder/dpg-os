@@ -1,3 +1,4 @@
+import {DISCOVERY_PATHS} from "./agent-bootstrap.server";
 import {OAUTH_PATHS,isOAuthPath} from "./oauth-transport-contract";
 import {DURABLE_MCP_PATH,DURABLE_OPERATOR_PATHS,isDurableOperatorPath} from "./durable-operator-contract";
 import { externalReadsVerified } from "./pilot-gates.server";
@@ -8,6 +9,7 @@ const paths = new Set([
   "/api/agent/v1/tools",
   "/api/agent/v1/execute",
   "/api/agent/admin",
+  ...DISCOVERY_PATHS,
   ...Object.values(DURABLE_OPERATOR_PATHS),DURABLE_MCP_PATH,...OAUTH_PATHS,
 ]);
 export function isAgentRoute(path: string) {
@@ -15,6 +17,7 @@ export function isAgentRoute(path: string) {
 }
 type Handlers = {
   close?: () => Promise<void>;
+  discovery?: (request:Request)=>Promise<Response>;
   mcp: (request: Request) => Promise<Response>;
   operator: (request: Request) => Promise<Response>;
   center: (request: Request) => Promise<Response>;
@@ -32,9 +35,10 @@ export function createAgentDispatcher(
     let runtime: Handlers | null = null;
     try {
       runtime = await load();
-      if (!runtime) return jsonResponse(503, { error: { code: "PILOT_DISABLED" } });
+      if (!runtime) return jsonResponse(503, { error: { code: "PILOT_DISABLED",message:"Agent runtime disabled.",next_step:"Contact your workspace administrator." } });
       if (path !== "/api/agent/admin" && path !== "/api/agent/v1/tools" && !readsVerified())
-        return jsonResponse(503, { error: { code: "EXTERNAL_READS_DISABLED" } });
+        return jsonResponse(503, { error: { code: "EXTERNAL_READS_DISABLED",message:"External agent execution disabled.",next_step:"Contact your workspace administrator." } });
+      if(DISCOVERY_PATHS.some(p=>p===path))return runtime.discovery?await runtime.discovery(request):jsonResponse(503,{error:{code:"DISCOVERY_NOT_ENABLED",message:"Discovery is not enabled for this runtime.",next_step:"Use GET /api/agent/v1/tools for the existing scoped registry."}});
       if(isOAuthPath(path))return runtime.oauth?await runtime.oauth(request):jsonResponse(503,{error:{code:"OAUTH_DISABLED"}});
       if(path===DURABLE_MCP_PATH)return runtime.durableMcp?await runtime.durableMcp(request):jsonResponse(503,{error:{code:"DURABLE_AUTHORIZATION_DISABLED"}});
       if(isDurableOperatorPath(path))return runtime.durable?await runtime.durable(request):jsonResponse(503,{error:{code:"DURABLE_AUTHORIZATION_DISABLED"}});
