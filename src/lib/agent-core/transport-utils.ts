@@ -18,3 +18,14 @@ export async function boundedBody(request: Request): Promise<unknown> {
     return JSON.parse(body + decoder.decode());
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
 }
+
+/** Safe, bounded diagnosis for a verified human. Never relay upstream text,
+ * credentials, SQL, response bodies, or provider URLs to a browser. */
+export type MetadataFailureCode="AGENT_METADATA_NETWORK"|"AGENT_METADATA_AUTH"|
+  "AGENT_METADATA_SCHEMA"|"AGENT_METADATA_RESPONSE"|"AGENT_METADATA_BACKEND";
+export class MetadataBridgeError extends Error {
+  constructor(readonly code:MetadataFailureCode) {
+    super("Owner metadata RPC unavailable.");
+    this.name="MetadataBridgeError";
+  }
+}
