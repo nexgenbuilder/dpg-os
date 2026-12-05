@@ -29,7 +29,8 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
  const [keys,setKeys]=useState<Record<string,Issued>>({});
  const [revealed,setRevealed]=useState<Record<string,boolean>>({});
  const scopes=[...new Set(data.tools.flatMap(t=>[...t.scopes]))];
- const selected=custom?chosen.filter(s=>scopes.includes(s)):scopes;
+ const readScopes=scopes.filter(s=>s.endsWith(".read"));
+ const selected=custom?chosen.filter(s=>scopes.includes(s)):readScopes;
  const eligible=data.tools.filter(t=>t.scopes.every(s=>selected.includes(s)));
  const connected=data.connections.filter(c=>connectionState(c,data.externalReadsEnabled)==="Connected").length;
  const pending=Object.values(keys).filter(k=>!data.connections.some(c=>c.id===k.connectionId));
@@ -113,19 +114,19 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
  return <div className="space-y-5">
   <OsPageHeader eyebrow="DPG OS / Intelligence" title="Your AI agents" subtitle="One agent. One operator key. Connect once and collaborate from your AI app." actions={<button className={primary} disabled={!available} onClick={()=>setAdding(v=>!v)}><Plus className="mr-2 inline h-4 w-4"/>{adding?"Cancel":"Add agent"}</button>}/>
   {!available&&<OsCard><p className="text-sm">{error??"Connection settings are temporarily unavailable."}</p><button className={secondary+" mt-3"} onClick={()=>void refresh()}>Refresh</button></OsCard>}
-  <div className="flex flex-wrap gap-2 text-sm"><OsPill label={data.connections.filter(c=>c.status==="active").length+" registered"}/><OsPill label={connected+" verified connections"} tone={connected?"good":"muted"}/><OsPill label="Persistent read access"/></div>
+  <div className="flex flex-wrap gap-2 text-sm"><OsPill label={data.connections.filter(c=>c.status==="active").length+" registered"}/><OsPill label={connected+" verified connections"} tone={connected?"good":"muted"}/><OsPill label="Persistent scoped access"/></div>
   {notice&&<p role="status" className="rounded-lg border border-[var(--os-border)] p-3 text-sm">{notice}</p>}
   {(adding||(!data.connections.length&&!pending.length))&&<OsCard><OsSectionTitle>Add an AI agent</OsSectionTitle>
    <form onSubmit={create} className="space-y-4">
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{PROVIDERS.map(p=><button key={p.id} type="button" aria-pressed={provider===p.id} onClick={()=>{setProvider(p.id);}} className={secondary+(provider===p.id?" border-accent bg-accent/10 text-accent":"")}>{p.name}</button>)}</div>
     <label className="block space-y-1 text-sm font-medium">Agent name<input className={field} value={label} placeholder={providerName(provider)+" executive assistant"} maxLength={100} required onChange={e=>setLabel(e.target.value)}/></label>
     <div className="rounded-lg border border-[var(--os-border)] p-3">
-     <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{custom?"Custom permissions":"All currently available read capabilities"}</strong><button type="button" className={secondary} onClick={()=>{setChosen(scopes);setCustom(!custom);}}><Settings2 className="mr-1 inline h-4 w-4"/>{custom?"Use defaults":"Customize"}</button></div>
-     <div className="mt-3 space-y-2">{PILOT_SCOPE_OPTIONS.filter(s=>scopes.includes(s.id)).map(s=>custom?<label key={s.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setChosen(old=>e.target.checked?[...old,s.id]:old.filter(v=>v!==s.id))}/>{s.label}</label>:<OsPill key={s.id} label={s.label}/>)}</div>
-     <p className="mt-3 text-xs text-muted-foreground">{eligible.length} available operations. Direct business writes are not enabled.</p>
+     <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{custom?"Custom permissions":"All currently available read capabilities"}</strong><button type="button" className={secondary} onClick={()=>{setChosen(readScopes);setCustom(!custom);}}><Settings2 className="mr-1 inline h-4 w-4"/>{custom?"Use defaults":"Customize"}</button></div>
+     <div className="mt-3 space-y-2">{PILOT_SCOPE_OPTIONS.filter(s=>(custom?scopes:readScopes).includes(s.id)).map(s=>custom?<label key={s.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setChosen(old=>e.target.checked?[...old,s.id]:old.filter(v=>v!==s.id))}/>{s.label}</label>:<OsPill key={s.id} label={s.label}/>)}</div>
+     <p className="mt-3 text-xs text-muted-foreground">{eligible.length} available operations. Enable draft permissions with Customize to create internal rehearsal invoices and bids. No external sends or payments.</p>
     </div>
     <label className="block space-y-1 text-sm font-medium">Key validity<select className={field} value={days} onChange={e=>setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={7}>7 days</option><option value={1}>1 day</option></select></label>
-    <p className="text-xs text-muted-foreground">Generating a key authorizes the named agent to use the selected permissions even when you are logged out, until expiry or disconnection.</p>
+    <p className="text-xs text-muted-foreground">Generating a key authorizes the named agent to use the selected read and rehearsal draft permissions even when you are logged out, until expiry or disconnection.</p>
     <button className={primary} type="submit" disabled={!available||busy!==null||!label.trim()||!eligible.length}><KeyRound className="mr-2 inline h-4 w-4"/>{busy==="new"?"Generating…":"Generate operator key"}</button>
    </form>
   </OsCard>}
