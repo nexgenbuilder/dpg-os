@@ -129,7 +129,9 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   expect(await count()).toBe(0);
  },30000);
  it("creates a new draft revision, remaps children, retains evidence, and replays the receipt",async()=>{
-  const original=await save();
+  const selection={scope_index:0,line_index:0,kind:"MATERIAL" as const,rate_id:"30000000-0000-4000-8000-000000000001",entity_id:"10000000-0000-4000-8000-000000000001"};
+  const linked={...input,rate_selections:[selection],bundle:{...input.bundle,scopes:[{...scope,lines:[{...line,unit_cost:12}]},input.bundle.scopes[1]!]}};
+  const original=await save(linked,execution,"fixture-digest",prepareEstimateBundle(linked).totals);
   const source=original.version_id;
   await db.query("update public.estimate_versions set proposal_branding=$1::jsonb where id=$2::uuid",['{"company_name":"Frozen"}',source]);
   const ctx=await payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",source]);
@@ -148,6 +150,9 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   const oldCost=calcEstimate(buildEstimateInput(ctx.scopes,ctx.lines,ctx.factors,Number(ctx.version.selling_price)));
   const newCost=calcEstimate(buildEstimateInput(cloned.scopes,cloned.lines,cloned.factors,Number(cloned.version.selling_price)));
   expect(newCost.projectedCost).toBe(oldCost.projectedCost);
+  const sourceEvidence=ctx.lines.find((l:any)=>l.basis==="VERIFIED");
+  expect(sourceEvidence.rate_snapshot).toMatchObject({vendor_rate_id:selection.rate_id,cost_per_unit:12});
+  expect(cloned.lines.find((l:any)=>l.basis==="VERIFIED")).toMatchObject({material_id:selection.entity_id,rate_snapshot:sourceEvidence.rate_snapshot,basis_source_ref:sourceEvidence.basis_source_ref});
   expect(cloned.lines.every((l:any)=>cloned.scopes.some((s:any)=>s.id===l.scope_id))).toBe(true);
   expect(cloned.factors.every((f:any)=>!f.cost_line_id||cloned.lines.some((l:any)=>l.id===f.cost_line_id))).toBe(true);
   expect(await revise()).toMatchObject({version_id:result.version_id,replayed:true});
@@ -170,10 +175,12 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   expect(await revise()).toBeNull();
   expect((await db.query<{n:number}>("select count(*)::int as n from public.estimate_versions")).rows[0]?.n).toBe(1);
  },30000);
- it("does not allow ordinary API roles to execute either private function",async()=>{
-  for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)"]){
+ it("does not allow ordinary API roles to execute private estimating functions",async()=>{
+  for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)","dpg_agent_private.read_estimate_revision_context(uuid,text,uuid)","dpg_agent_private.create_estimate_revision(uuid,text,uuid,jsonb)"]){
    const r=await db.query<{metadata:boolean;anon:boolean;authenticated:boolean}>("select has_function_privilege('dpg_agent_metadata',$1,'EXECUTE') as metadata,has_function_privilege('anon',$1,'EXECUTE') as anon,has_function_privilege('authenticated',$1,'EXECUTE') as authenticated",[signature]);
    expect(r.rows[0]).toEqual({metadata:true,anon:false,authenticated:false});
   }
+  const helper=await db.query<{metadata:boolean;anon:boolean;authenticated:boolean}>("select has_function_privilege('dpg_agent_metadata','dpg_agent_private.estimate_revision_snapshot(uuid)','EXECUTE') as metadata,has_function_privilege('anon','dpg_agent_private.estimate_revision_snapshot(uuid)','EXECUTE') as anon,has_function_privilege('authenticated','dpg_agent_private.estimate_revision_snapshot(uuid)','EXECUTE') as authenticated");
+  expect(helper.rows[0]).toEqual({metadata:false,anon:false,authenticated:false});
  },30000);
 });

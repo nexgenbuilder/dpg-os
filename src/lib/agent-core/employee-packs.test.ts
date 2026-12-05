@@ -1,5 +1,6 @@
 import {expect,it,vi} from "vitest";
 import {allowedEmployeeOperations,recognizedRoles,hasEmployeeOperation} from "./employee-packs";
+import {REHEARSAL_READ_NAMES,REHEARSAL_DRAFT_NAMES} from "./rehearsal-operations.server";
 import {assertEmployeeOperation} from "./employee-pack-auth.server";
 import {buildBusinessTools,buildVoiceProposalTools} from "../assistant/tools.server";
 import {buildBusinessOperations} from "./operations.server";
@@ -17,7 +18,9 @@ it("explicitly restricts role capabilities and denies missing/unknown roles",()=
  expect(hasEmployeeOperation(["sales_rep"],"update_record_status")).toBe(false);
  expect(hasEmployeeOperation(["field","accounting"],"project_financials")).toBe(true);
  expect(hasEmployeeOperation(["owner_admin"],"not_registered")).toBe(false);
- expect(new Set(allowedEmployeeOperations(["owner_admin"]))).toEqual(new Set(Object.keys(buildBusinessOperations(ctx(["owner_admin"])))));
+ const rehearsal=new Set<string>([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES]);
+ expect(new Set(allowedEmployeeOperations(["owner_admin"]).filter(n=>!rehearsal.has(n)))).toEqual(new Set(Object.keys(buildBusinessOperations(ctx(["owner_admin"])))));
+ for(const name of rehearsal){expect(hasEmployeeOperation(["owner_admin"],name)).toBe(true);expect(hasEmployeeOperation(["estimator"],name)).toBe(false);expect(Object.hasOwn(buildBusinessOperations(ctx(["owner_admin"])),name)).toBe(false);}
 });
 it("filters actual SDK chat and voice definitions rather than only prompting",()=>{
  expect(Object.keys(buildBusinessTools(ctx(["field"]))).sort()).toEqual(["my_communication_brief","my_work_summary"]);
