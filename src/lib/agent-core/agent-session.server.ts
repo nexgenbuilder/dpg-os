@@ -4,7 +4,8 @@ import {hasEmployeeOperation,recognizedRoles} from "./employee-packs";
 import { authenticatePilotConnection, type ConnectionStore, type EmployeeLookup } from "./connections.server";
 import type { BusinessOperationContext } from "./context.server";
 import { buildBusinessOperations } from "./operations.server";
-import { discoverGrantedReads, executeGrantedRead, type AuditSink } from "./executor.server";
+import { discoverGrantedReads,discoverGrantedDrafts,executeGrantedDraft, executeGrantedRead, type AuditSink } from "./executor.server";
+import {isRehearsalDraft} from "./rehearsal-operations.server";
 import type {createOwnerPreviewRegistry} from "./owner-preview.server";
 import { operationInputSchema } from "./tool-schema";
 
@@ -53,7 +54,7 @@ export async function openPilotSession(deps: AgentSessionDependencies, credentia
 export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
   const session = await openPilotSession(deps, credential);
   if (!session) return null;
-  const tools = discoverGrantedReads(session.registry, session.grant.scopes).map(tool => {
+  const tools = [...discoverGrantedReads(session.registry, session.grant.scopes),...(deps.ownerPreviewRegistry?discoverGrantedDrafts(session.registry,session.grant.scopes):[])].map(tool => {
     const operation = session.registry[tool.name];
     if (!operation) throw new Error("Missing operation definition.");
     return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
@@ -68,7 +69,7 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   if (!session) return null;
   const taskAction=!!session.context&&deps.taskActionsEnabled===true&&TASK_ACTION_TOOLS.some(t=>t.name===name);
   const policyName=taskAction?"create_task":name;
-  const result = taskAction&&session.context?await executeExternalTaskTool(session.context,session.grant,name,input,deps.audit):await executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
+  const result = taskAction&&session.context?await executeExternalTaskTool(session.context,session.grant,name,input,deps.audit):deps.ownerPreviewRegistry&&isRehearsalDraft(name)?await executeGrantedDraft(session.registry,session.grant,name,input,deps.audit):await executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
   // A credential revoked, rotated or demoted during an in-flight read must not
   // receive the result. This cannot cancel an already executed database read.
   const current = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential,Date.now(),deps.teamMode===true);
