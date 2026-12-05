@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {rehearsalOperations} from "./rehearsal-operations.server";
 import {parseAgentCredential} from "./credentials.server";
 import {createPersistentConnectionStore,type MetadataDatabase,type MetadataSql} from "./persistence.server";
 import type {ConnectionStore} from "./connections.server";
@@ -83,10 +84,11 @@ export function createOwnerPreviewRegistry(db:MetadataSql,reviewedTools:readonly
    return summarizeExecutiveProject(matches[0]!,award as ExecutiveAward|null,rows<ExecutiveInvoice>(payload,"invoices"),rows<ExecutivePayment>(payload,"payments"),rows<ExecutiveExpense>(payload,"expenses"),rows<ChangeOrderImpact>(payload,"changeOrders"));
   };
   const registry:OperationRegistry={
+    ...rehearsalOperations(db,credential),
     business_snapshot:defineOperation({description:"Company-wide snapshot for today: pipeline, projects, invoiced and collected amounts, overdue invoices and tasks.",inputSchema:z.object({}).strict(),execute:()=>execute("business_snapshot")}),
     sales_pipeline:defineOperation({description:"Sales pipeline by stage with counts, values, weighted value and quiet opportunities.",inputSchema:z.object({}).strict(),execute:()=>execute("sales_pipeline")}),
     project_financials:defineOperation({description:"Money on one project: awarded budget, costs, invoiced, collected, outstanding, change orders and margin.",inputSchema:z.object({project:z.string().min(1).max(200)}).strict(),execute:({project})=>execute("project_financials",project.trim())})
   };
-  return Object.fromEntries(operations.filter(name=>reviewedTools.includes(name)&&OPERATION_METADATA[name].scopes.every(scope=>grant.scopes.includes(scope))).map(name=>[name,registry[name]!]));
+  return Object.fromEntries(Object.entries(registry).filter(([name])=>reviewedTools.includes(name)&&Object.hasOwn(OPERATION_METADATA,name)&&OPERATION_METADATA[name as keyof typeof OPERATION_METADATA].scopes.every(scope=>grant.scopes.includes(scope))));
  };
 }
