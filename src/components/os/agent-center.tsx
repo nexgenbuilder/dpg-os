@@ -20,10 +20,21 @@ async function requestCenter<T>(body?: object):Promise<T> {
     if(failure?.error?.code==="PILOT_UNAVAILABLE")throw new Error("Pilot startup failed. Ask the platform administrator to check the project, database login and private migrations.");
     if(failure?.error?.code==="HUMAN_CONFIRMATION_REQUIRED")throw new Error("Verify your authenticator before changing a connection. Sign in again if the session is older than 15 minutes.");
     if(failure?.error?.code==="FORBIDDEN_ORIGIN")throw new Error("Agent Center is not authorized on this domain. Open DPG's official domain or its approved Lovable preview.");
+    if(failure?.error?.code==="FRESH_SESSION_REQUIRED")throw new Error("Your owner session is too old or no longer active. Sign out and back in, then open Agent Center within 15 minutes.");
+    const metadataMessages:Record<string,string>={
+      AGENT_METADATA_NETWORK:"HTTPS backend connection failed [AGENT_METADATA_NETWORK].",
+      AGENT_METADATA_AUTH:"The backend rejected the server credential or function permissions [AGENT_METADATA_AUTH].",
+      AGENT_METADATA_SCHEMA:"The HTTPS backend cannot find the installed agent bridge [AGENT_METADATA_SCHEMA].",
+      AGENT_METADATA_RESPONSE:"The backend returned an unexpected bridge response [AGENT_METADATA_RESPONSE].",
+      AGENT_METADATA_BACKEND:"The agent bridge returned a database or backend error [AGENT_METADATA_BACKEND].",
+      AGENT_CENTER_UNAVAILABLE:"Agent Center encountered an unexpected server error [AGENT_CENTER_UNAVAILABLE]."
+    };
+    if(typeof failure?.error?.code==="string"&&Object.hasOwn(metadataMessages,failure.error.code))
+      throw new Error(metadataMessages[failure.error.code]);
     if(r.status===429)throw new Error("The pilot request budget is full. Try again in a minute.");
     if(r.status===401||r.status===403)throw new Error("Sign in with your enrolled employee account and verify your authenticator.");
     if(r.status===409)throw new Error("The connection or selected capabilities are not available. Refresh and retry.");
-    throw new Error("Agent infrastructure has not been activated or is unavailable.");
+    throw new Error("Agent Center request failed [HTTP "+r.status+"].");
   }
   return await r.json() as T;
 }
