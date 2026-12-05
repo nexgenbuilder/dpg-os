@@ -16,10 +16,10 @@ async function requestCenter<T>(body?: object):Promise<T> {
     authorization:`Bearer ${data.session.access_token}`,...(body?{"content-type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
   if(!r.ok) {
     const failure=await r.json().catch(()=>null);
-    if(failure?.error?.code==="PILOT_DISABLED")throw new Error("External agent access is switched off in Lovable Cloud.");
+    if(failure?.error?.code==="PILOT_DISABLED")throw new Error("External agent access is not enabled in this environment.");
     if(failure?.error?.code==="PILOT_UNAVAILABLE")throw new Error("Pilot startup failed. Ask the platform administrator to check the project, database login and private migrations.");
     if(failure?.error?.code==="HUMAN_CONFIRMATION_REQUIRED")throw new Error("Verify your authenticator before changing a connection. Sign in again if the session is older than 15 minutes.");
-    if(failure?.error?.code==="FORBIDDEN_ORIGIN")throw new Error("Agent Center is not authorized on this domain. Open DPG's official domain or its approved Lovable preview.");
+    if(failure?.error?.code==="FORBIDDEN_ORIGIN")throw new Error("Agent Center is not authorized on this domain. Open DPG's approved application URL.");
     if(failure?.error?.code==="FRESH_SESSION_REQUIRED")throw new Error("Your owner session is too old or no longer active. Sign out and back in, then open Agent Center within 15 minutes.");
     const metadataMessages:Record<string,string>={
       AGENT_METADATA_NETWORK:"HTTPS backend connection failed [AGENT_METADATA_NETWORK].",
