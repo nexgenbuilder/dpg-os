@@ -1,0 +1,114 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { prepareEstimateBundle } from "./estimate-bundle-persistence";
+import { calcEstimate } from "../estimating/calc";
+import { buildEstimateInput } from "../estimating/input";
+
+const key="11111111-1111-4111-8111-111111111111";
+const actor="22222222-2222-4222-8222-222222222222";
+const connection="33333333-3333-4333-8333-333333333333";
+const opportunity="44444444-4444-4444-8444-444444444444";
+const execution="55555555-5555-4555-8555-555555555555";
+const retry="66666666-6666-4666-8666-666666666666";
+const nonDemo="77777777-7777-4777-8777-777777777777";
+const readSQL=(name:string)=>readFileSync(new URL("../../../docs/agent-os/"+name,import.meta.url),"utf8");
+// Minimal synthetic contract; actual production triggers/roles/concurrency require native integration.
+const fixture=`
+CREATE SCHEMA dpg_agent_private;
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE dpg_agent_metadata;
+CREATE TABLE dpg_agent_private.credentials(id uuid PRIMARY KEY,connection_id uuid);
+CREATE TABLE dpg_agent_private.fixture_grants(id uuid PRIMARY KEY,actor uuid,digest text,scopes text[]);
+CREATE TABLE dpg_agent_private.execution_events(execution_id uuid,connection_id uuid,employee_id uuid,operation text,phase text);
+CREATE TABLE dpg_agent_private.rehearsal_command_receipts(connection_id uuid,request_id text,execution_id uuid,employee_id uuid,operation text,input jsonb,result jsonb,PRIMARY KEY(connection_id,request_id));
+CREATE FUNCTION dpg_agent_private.rehearsal_actor(p_key uuid,p_digest text,p_scopes text[]) RETURNS uuid LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT actor FROM dpg_agent_private.fixture_grants WHERE id=p_key AND digest=p_digest AND scopes @> p_scopes
+$$;
+CREATE TABLE public.opportunities(id uuid PRIMARY KEY,opportunity_code text,stage text,contact_id uuid,property_id uuid);
+CREATE TABLE public.measurement_units(code text PRIMARY KEY,is_active boolean);
+CREATE TABLE public.estimates(id uuid PRIMARY KEY,estimate_code text UNIQUE,name text,opportunity_id uuid REFERENCES public.opportunities(id),contact_id uuid,property_id uuid,description text,created_by uuid);
+CREATE TABLE public.estimate_versions(id uuid PRIMARY KEY,estimate_id uuid REFERENCES public.estimates(id),version_number int,status text CHECK(status='DRAFT'),selling_price numeric,projected_cost numeric,projected_profit numeric,projected_margin numeric,projected_markup numeric,notes text,created_by uuid);
+CREATE TABLE public.estimate_scopes(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),name text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),execution_method text,commercial_class text,is_selected boolean,sort_order int);
+CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric);
+CREATE TABLE public.estimate_factor_applications(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),scope_id uuid REFERENCES public.estimate_scopes(id),cost_line_id uuid REFERENCES public.estimate_cost_lines(id),name text,factor_type text,value numeric,calculation_mode text,applies_to text,sort_order int,CHECK(factor_type<>'UNIT_BASED' OR scope_id IS NOT NULL OR cost_line_id IS NOT NULL));
+CREATE TABLE public.materials(id uuid PRIMARY KEY,name text,sku text,is_active boolean);
+CREATE TABLE public.vendors(id uuid PRIMARY KEY,name text,is_active boolean);
+CREATE TABLE public.vendor_material_rates(id uuid PRIMARY KEY,material_id uuid,vendor_id uuid,unit_code text,cost_per_unit numeric,effective_date date,expiration_date date,is_current boolean);
+CREATE TABLE public.labor_classes(id uuid PRIMARY KEY,name text,is_active boolean);
+CREATE TABLE public.labor_rates(id uuid PRIMARY KEY,labor_class_id uuid,unit_code text,rate numeric,burden_factor numeric,cost_method text,effective_date date,expiration_date date,is_current boolean);
+CREATE TABLE public.subcontractors(id uuid PRIMARY KEY,name text,status text);
+CREATE TABLE public.subcontractor_rates(id uuid PRIMARY KEY,subcontractor_id uuid,trade text,unit_code text,rate numeric,effective_date date,is_current boolean);
+INSERT INTO public.measurement_units VALUES ('SQFT',true),('HOUR',true),('EA',true),('RETIRED',false);
+INSERT INTO public.opportunities VALUES ('${opportunity}','DEMO-O-1','OPEN',NULL,NULL),('${nonDemo}','LIVE-O-1','OPEN',NULL,NULL);
+INSERT INTO dpg_agent_private.credentials VALUES ('${key}','${connection}');
+INSERT INTO dpg_agent_private.fixture_grants VALUES ('${key}','${actor}','fixture-digest',ARRAY['estimating.draft','estimating.read','finance.read','crm.read','materials.read']);
+INSERT INTO dpg_agent_private.execution_events VALUES ('${execution}','${connection}','${actor}','create_estimate_bundle','started'),('${retry}','${connection}','${actor}','create_estimate_bundle','started');
+INSERT INTO public.materials VALUES ('10000000-0000-4000-8000-000000000001','Pavers','PAV-1',true);
+INSERT INTO public.vendors VALUES ('20000000-0000-4000-8000-000000000001','Supplier',true),('20000000-0000-4000-8000-000000000002','Inactive',false);
+INSERT INTO public.vendor_material_rates VALUES
+ ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','SQFT',12,current_date-1,null,true),
+ ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','SQFT',9,current_date-3,current_date-1,true),
+ ('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','EA',4,current_date-1,null,true),
+ ('30000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','SQFT',5,current_date-1,null,true),
+ ('30000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','SQFT',7,current_date+1,null,true),
+ ('30000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','SQFT',6,current_date-1,null,false);
+INSERT INTO public.labor_classes VALUES ('40000000-0000-4000-8000-000000000001','Crew',true);
+INSERT INTO public.labor_rates VALUES ('50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','HOUR',25,.2,'HOURLY',current_date-1,null,true);
+INSERT INTO public.subcontractors VALUES ('60000000-0000-4000-8000-000000000001','Masonry Co','ACTIVE');
+INSERT INTO public.subcontractor_rates VALUES ('70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','Masonry','SQFT',18,current_date-1,true);
+`;
+const factor=(name:string,value:number)=>({name,factor_type:"FLAT" as const,value,calculation_mode:"ADDITIVE" as const});
+const line={line_type:"MATERIAL" as const,responsibility:"DPG" as const,description:"Pavers",quantity:100,unit_code:"SQFT",unit_cost:10,waste_factor:.1,burden_factor:0,crew_size:1,duration:1,allowance_amount:null,basis:"ESTIMATED" as const,source_ref:"Fixture quote",factors:[factor("Handling",50)]};
+const scope={name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_PERFORM" as const,commercial_class:"BASE" as const,selection:"INCLUDED" as const,lines:[line],factors:[factor("Access",100)]};
+const input={opportunity_id:opportunity,request_id:"fixture-estimate-001",name:"Patio",bundle:{scopes:[scope,{...scope,name:"Unselected option",commercial_class:"OPTIONAL" as const,selection:"NOT_INCLUDED" as const,lines:[{...line,unit_cost:null,basis:"UNKNOWN" as const}]}],project_factors:[factor("Mobilization",250)],selling_price:2500,targets:{materials:33.33,labor:33.33,profit:33.33}}};
+describe("Estimate transaction and catalog SQL — disposable database",()=>{
+ let db:PGlite;
+ beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));},30000);
+ afterEach(async()=>{await db?.close();});
+ const payload=async(sql:string,args:unknown[])=> (await db.query<{payload:any}>(sql,args)).rows[0]?.payload;
+ const save=async(value:unknown=input,call=execution,digest="fixture-digest",totals=prepareEstimateBundle(input).totals)=>payload("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key,digest,call,JSON.stringify(value),JSON.stringify(totals)]);
+ const lookup=async(requests:unknown,digest="fixture-digest")=>payload("select dpg_agent_private.find_estimate_rates($1::uuid,$2,$3::jsonb) as payload",[key,digest,JSON.stringify(requests)]);
+ const count=async()=> (await db.query<{n:number}>("select count(*)::int as n from public.estimates")).rows[0]?.n;
+ it("finds current exact-unit rates across three categories and omits expired/future/inactive/superseded rates",async()=>{
+  const r=await lookup([{kind:"MATERIAL",query:"PAV-1",unit_code:"SQFT"},{kind:"LABOR",query:"Crew",unit_code:"HOUR"},{kind:"SUBCONTRACT",query:"Masonry",unit_code:"SQFT"},{kind:"MATERIAL",query:"Pavers",unit_code:"HOUR"}]);
+  expect(r.requests.map((x:any)=>x.candidates.length)).toEqual([1,1,1,0]);
+  expect(r.requests[0].candidates[0]).toMatchObject({rate_id:"30000000-0000-4000-8000-000000000001",rate:12});
+  expect(r.requests[1].candidates[0]).toMatchObject({rate:25,burden_factor:.2,cost_method:"HOURLY"});
+  expect(r.requests[3].status).toBe("not_found");
+ },30000);
+ it("persists and recalculates exactly the same totals through the portal engine, including factors and optional scopes",async()=>{
+  const result=await save();expect(result).toMatchObject({status:"DRAFT",pricing_status:"PROVISIONAL",scope_count:2,line_count:2,verified:false,approved:false,sent:false});
+  const prepared=prepareEstimateBundle(input);expect(prepared.totals.projected_cost).toBe(1500);
+  const scopes=(await db.query<any>("select * from public.estimate_scopes order by sort_order")).rows;
+  const lines=(await db.query<any>("select * from public.estimate_cost_lines order by sort_order")).rows;
+  const factors=(await db.query<any>("select * from public.estimate_factor_applications order by sort_order")).rows;
+  const recomputed=calcEstimate(buildEstimateInput(scopes,lines,factors,2500));
+  expect(recomputed.projectedCost).toBe(prepared.totals.projected_cost);
+  expect(recomputed.projectedProfit).toBe(prepared.totals.projected_profit);
+  expect(scopes[1].is_selected).toBe(false);expect(lines.some(l=>l.basis===null)).toBe(true);
+  expect(await save(input,retry)).toMatchObject({id:result.id,replayed:true});
+  await expect(save({...input,name:"Changed"},retry)).rejects.toThrow(/different input/);
+  expect(await count()).toBe(1);
+ },30000);
+ it("rolls back all records and receipts if the second scope contains an invalid unit",async()=>{
+  const value={...input,bundle:{...input.bundle,scopes:[scope,{...scope,name:"Invalid",unit_code:"RETIRED"}]}};
+  await expect(save(value)).rejects.toThrow(/Invalid scope or unit/);
+  for(const table of ["public.estimates","public.estimate_versions","public.estimate_scopes","public.estimate_cost_lines","public.estimate_factor_applications","dpg_agent_private.rehearsal_command_receipts"]){
+   expect((await db.query<{n:number}>("select count(*)::int as n from "+table)).rows[0]?.n).toBe(0);
+  }
+ },30000);
+ it("denies missing audit, non-demo records, invalid key and missing scopes",async()=>{
+  expect(await save(input,execution,"wrong")).toBeNull();
+  await expect(save(input,"88888888-8888-4888-8888-888888888888")).rejects.toThrow(/Missing execution audit/);
+  await expect(save({...input,opportunity_id:nonDemo})).rejects.toThrow(/open rehearsal opportunity/);
+  await db.exec("update dpg_agent_private.fixture_grants set scopes=ARRAY['estimating.read','finance.read','crm.read']");
+  expect(await save()).toBeNull();expect(await lookup([{kind:"MATERIAL",query:"Pavers",unit_code:"SQFT"}])).toBeNull();
+  expect(await count()).toBe(0);
+ },30000);
+ it("does not allow ordinary API roles to execute either private function",async()=>{
+  for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)"]){
+   const r=await db.query<{metadata:boolean;anon:boolean;authenticated:boolean}>("select has_function_privilege('dpg_agent_metadata',$1,'EXECUTE') as metadata,has_function_privilege('anon',$1,'EXECUTE') as anon,has_function_privilege('authenticated',$1,'EXECUTE') as authenticated",[signature]);
+   expect(r.rows[0]).toEqual({metadata:true,anon:false,authenticated:false});
+  }
+ },30000);
+});

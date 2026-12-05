@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
 // Only the known seed-only preview host; changes require explicit source review.
-export const STAGING_ORIGIN = 'https://dpg-agent-staging-gr74wtfpx-nexgen-c282.vercel.app';
+export const STAGING_ORIGIN = 'https://dpg-agent-staging-git-migration-independent-c6fe8a-nexgen-c282.vercel.app';
 const PROTOCOL = '2025-11-25';
 const required = ['business_snapshot','sales_pipeline','read_project_context','search_workspace','read_operational_priorities'];
 const draftTools = new Set(['create_bid_draft','create_invoice_draft','create_invoice_bundle','create_task_batch','create_estimate_bundle']);

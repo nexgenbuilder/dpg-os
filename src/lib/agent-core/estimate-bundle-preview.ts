@@ -39,11 +39,14 @@ export function previewEstimateBundle(input:Preview){
   projectFactors:mapFactors(checked.project_factors,"project-factor"),sellingPrice:checked.selling_price??0
  };
  const blockers:{scope:string;line:string|null;reason:string}[]=[];
+ if(!model.scopes.some(s=>isScopePriced(s,model.includedOptionalScopeIds!)))blockers.push({scope:"Project",line:null,reason:"No selected scope"});
+ if(checked.project_factors.some(f=>f.factor_type==="UNIT_BASED"))blockers.push({scope:"Project",line:null,reason:"Project factors cannot be unit-based"});
  for(const [i,s] of checked.scopes.entries()){
   if(!isScopePriced(model.scopes[i]!,model.includedOptionalScopeIds!))continue;
   if(!s.lines.length)blockers.push({scope:s.name,line:null,reason:"Scope has no cost lines"});
   for(const l of s.lines){
    if(l.responsibility!=="DPG")continue;
+   if(l.line_type==="LABOR"&&l.unit_code!=="HOUR")blockers.push({scope:s.name,line:l.description,reason:"Labor requires hourly units"});
    const price=l.line_type==="ALLOWANCE"?l.allowance_amount:l.unit_cost;
    if(price===null||price<=0||l.basis==="UNKNOWN")blockers.push({scope:s.name,line:l.description,reason:"Missing or unresolved cost basis"});
    if(l.line_type!=="ALLOWANCE"&&(l.line_type==="LABOR"?l.crew_size*l.duration:l.quantity)<=0)blockers.push({scope:s.name,line:l.description,reason:"Missing positive quantity or labor duration"});
@@ -51,15 +54,15 @@ export function previewEstimateBundle(input:Preview){
  }
  const result=calcEstimate(model);
  const complete=blockers.length===0;
- const priced=checked.selling_price!==null&&checked.selling_price>0;
+ const priced=checked.selling_price!==null&&result.sellingPrice>0;
  const totals=complete?{
   by_category:result.byCategory,projected_cost:result.projectedCost,
-  selling_price:checked.selling_price,projected_profit:priced?result.projectedProfit:null,
+  selling_price:checked.selling_price===null?null:result.sellingPrice,projected_profit:priced?result.projectedProfit:null,
   margin_percent:priced?result.marginPercent:null,markup_percent:priced?result.markupPercent:null,
   target_comparison:priced?compareTargets(result,checked.targets):null
  }:null;
  return {status:complete?"provisional":"incomplete",blockers,totals,scope_count:checked.scopes.length,
   scope_breakdown:result.scopes.map((s,i)=>({name:s.scope.name,commercial_class:s.scope.commercialClass,selected:isScopePriced(s.scope,model.includedOptionalScopeIds!),
-   lines:checked.scopes[i]!.lines.map(l=>({description:l.description,basis:l.basis,source_ref:l.source_ref}))})),
+   lines:checked.scopes[i]!.lines.map((l,j)=>{const calculated=s.lines[j]!;const known=l.basis!=="UNKNOWN"&&(l.line_type==="ALLOWANCE"?(l.allowance_amount??0)>0:(l.unit_cost??0)>0&&(l.line_type==="LABOR"?l.unit_code==="HOUR"&&l.crew_size*l.duration>0:l.quantity>0));return {description:l.description,basis:l.basis,source_ref:l.source_ref,line_cost:known?calculated.totalAmount:null,dpg_cost:known?calculated.dpgCost:l.responsibility!=="DPG"?0:null};})})),
   verified:false,approved:false,saved:false,note:"Hypothetical calculation using DPG's existing financial engine. Supplied rates are not verified; no estimate records or approvals were created."};
 }

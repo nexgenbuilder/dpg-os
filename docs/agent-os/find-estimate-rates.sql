@@ -22,7 +22,7 @@ BEGIN
     SELECT r.id AS rate_id,c.id AS entity_id,c.name AS entity_name,r.unit_code,r.rate,r.burden_factor,r.cost_method,r.effective_date,r.expiration_date,
     (lower(c.name)=term OR c.id::text=term OR r.id::text=term) AS exact_match
     FROM public.labor_rates r JOIN public.labor_classes c ON c.id=r.labor_class_id
-    WHERE c.is_active AND r.is_current AND r.effective_date<=CURRENT_DATE AND (r.expiration_date IS NULL OR r.expiration_date>=CURRENT_DATE) AND r.rate>0 AND r.burden_factor>=0 AND r.unit_code=unit
+    WHERE c.is_active AND r.is_current AND r.effective_date<=CURRENT_DATE AND (r.expiration_date IS NULL OR r.expiration_date>=CURRENT_DATE) AND r.rate>0 AND r.burden_factor>=0 AND r.cost_method='HOURLY' AND r.unit_code='HOUR' AND r.unit_code=unit
     AND (strpos(lower(c.name),term)>0 OR c.id::text=term OR r.id::text=term)
     ORDER BY exact_match DESC,r.effective_date DESC,r.id LIMIT 11)t;
   ELSE

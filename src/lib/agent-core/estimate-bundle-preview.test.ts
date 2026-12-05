@@ -27,3 +27,15 @@ describe("Estimate bundle preview",()=>{
   expect(()=>estimatePreviewSchema.parse({...input,approved:true})).toThrow();
  });
 });
+
+it("withholds totals for no selected scopes, invalid project factors and nonhourly labor",()=>{
+ expect(previewEstimateBundle({...input,scopes:[{...scope,commercial_class:"EXCLUDED"}]}).totals).toBeNull();
+ expect(previewEstimateBundle({...input,project_factors:[{name:"Invalid",factor_type:"UNIT_BASED",value:10,calculation_mode:"ADDITIVE"}]}).totals).toBeNull();
+ expect(previewEstimateBundle({...input,scopes:[{...scope,lines:[{...line,line_type:"LABOR",unit_code:"DAY"}]}]}).totals).toBeNull();
+});
+it("exposes resolved line amounts and keeps missing prices null",()=>{
+ const r=previewEstimateBundle({...input,scopes:[{...scope,lines:[line,{...line,description:"Unknown",unit_cost:null,basis:"UNKNOWN"}]}]});
+ expect(r.scope_breakdown[0]!.lines[0]).toMatchObject({line_cost:1100,dpg_cost:1100});
+ expect(r.scope_breakdown[0]!.lines[1]).toMatchObject({line_cost:null,dpg_cost:null});
+ expect(r.totals).toBeNull();
+});
