@@ -1,0 +1,34 @@
+import {z} from "zod";
+import {parseAgentCredential} from "./credentials.server";
+import type {MetadataSql} from "./persistence.server";
+import {defineOperation,type OperationRegistry} from "./registry";
+export const REHEARSAL_READ_NAMES=["read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_DRAFT_NAMES=["create_invoice_draft","create_bid_draft"] as const;
+export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
+export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
+ const key=parseAgentCredential(credential);if(!key)return {};
+ const read=(module:string,description:string)=>defineOperation({description,inputSchema:z.object({offset:z.number().int().min(0).max(100000)}).strict(),execute:async({offset})=>{
+  const result=await db.query<{payload:unknown}>("select dpg_agent_private.read_rehearsal_workspace($1::uuid,$2,$3,$4::integer) as payload",[key.credentialId,key.digest,module,offset]);
+  if(!result[0]?.payload)throw new Error("Workspace permission unavailable.");
+  return result[0].payload;
+ }});
+ const draft=async(operation:string,input:object)=>{
+  const result=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_draft($1::uuid,$2,$3,$4::jsonb) as payload",[key.credentialId,key.digest,operation,JSON.stringify(input)]);
+  if(!result[0]?.payload)throw new Error("Draft permission unavailable.");
+  return result[0].payload;
+ };
+ const requestId=z.string().min(8).max(100).describe("Unique request identifier; reuse only for retries of the exact same draft");
+ const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
+ const description=z.string().min(1).max(500);
+ return {
+  read_customer_workspace:read("customers","List customers, identifiers, city and notes. Start offset 0, advance 50 when has_more."),
+  read_project_workspace:read("projects","List projects, customer and opportunity links, contract values, progress and deadlines. Start offset 0."),
+  read_invoice_workspace:read("invoices","List invoices, payments collected and up to 100 line items per invoice; 50 invoices per page."),
+  read_estimate_workspace:read("estimates","List estimate versions, scope and up to 100 cost lines per scope; 50 versions per page. Draft prices may be incomplete."),
+  read_material_workspace:read("materials","List material catalog entries, units, cost and up to 30 vendor rates per material."),
+  read_payroll_workspace:read("payroll","List scheduled and confirmed employee workdays, project assignments, wage rates and burden; no payroll disbursement."),
+  read_task_workspace:read("tasks","List work tasks, related record, assigned employee, deadline and status."),
+  create_invoice_draft:defineOperation({description:"Create an internal one-line invoice draft for an active fictional rehearsal project, with net 30 due date and zero provisional tax. Never sends or collects money.",inputSchema:z.object({record_id:target,request_id:requestId,description,quantity:z.number().min(0.01).max(100000),unit_price:z.number().min(0).max(1000000)}).strict(),execute:input=>draft("create_invoice_draft",input)}),
+  create_bid_draft:defineOperation({description:"Create a new unpriced draft estimate and version for an open fictional rehearsal opportunity. No contract acceptance, proposal delivery, or pricing approval.",inputSchema:z.object({record_id:target,request_id:requestId,description}).strict(),execute:input=>draft("create_bid_draft",input)})
+ };
+}
