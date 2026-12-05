@@ -66,7 +66,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Executive orientation",steps:["business_snapshot","sales_pipeline","read_project_workspace"]},
     {name:"Invoice draft",steps:["read_project_workspace","read_invoice_workspace","create_invoice_draft"]},
     {name:"Discover rates and preview a provisional estimate",steps:["find_estimate_rates","preview_estimate_bundle"]},
-    {name:"Save a complete provisional estimate",steps:["preview_estimate_bundle","create_estimate_bundle"]},
+    {name:"Save a complete estimate draft with explicit catalog selections",steps:["find_estimate_rates","preview_estimate_bundle","create_estimate_bundle"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));

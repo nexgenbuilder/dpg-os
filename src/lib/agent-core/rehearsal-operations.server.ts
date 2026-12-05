@@ -40,7 +40,7 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_project_context($1::uuid,$2,$3) as payload",[key.credentialId,key.digest,project]);
     if(!r[0]?.payload)throw Error("Project context unavailable.");return r[0].payload;
   }}),
-  create_estimate_bundle:defineOperation({description:"Save one complete provisional estimate with scopes, cost lines, factors and calculated totals for a fictional open opportunity. Requires resolved selected costs and explicit selling price; no verified catalog pricing, approval or delivery.",inputSchema:estimateBundleSchema,execute:async(input,call)=>{
+  create_estimate_bundle:defineOperation({description:"Save one complete draft estimate with scopes, cost lines, factors and calculated totals for a fictional open opportunity. Optional catalog selections reference explicit rate and entity IDs by zero-based line position; the reviewed price and hourly burden must match the current catalog at commit. Unlinked costs remain provisional. No approval or delivery.",inputSchema:estimateBundleSchema,execute:async(input,call)=>{
     const prepared=prepareEstimateBundle(input);
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(prepared.input),JSON.stringify(prepared.totals)]);
     if(!r[0]?.payload)throw Error("Estimate draft permission unavailable.");return r[0].payload;

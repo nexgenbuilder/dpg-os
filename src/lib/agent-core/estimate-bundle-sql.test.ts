@@ -29,7 +29,7 @@ CREATE TABLE public.measurement_units(code text PRIMARY KEY,is_active boolean);
 CREATE TABLE public.estimates(id uuid PRIMARY KEY,estimate_code text UNIQUE,name text,opportunity_id uuid REFERENCES public.opportunities(id),contact_id uuid,property_id uuid,description text,created_by uuid);
 CREATE TABLE public.estimate_versions(id uuid PRIMARY KEY,estimate_id uuid REFERENCES public.estimates(id),version_number int,status text CHECK(status='DRAFT'),selling_price numeric,projected_cost numeric,projected_profit numeric,projected_margin numeric,projected_markup numeric,notes text,created_by uuid);
 CREATE TABLE public.estimate_scopes(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),name text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),execution_method text,commercial_class text,is_selected boolean,sort_order int);
-CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric);
+CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric,material_id uuid,vendor_id uuid,labor_class_id uuid,subcontractor_id uuid,rate_snapshot jsonb);
 CREATE TABLE public.estimate_factor_applications(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),scope_id uuid REFERENCES public.estimate_scopes(id),cost_line_id uuid REFERENCES public.estimate_cost_lines(id),name text,factor_type text,value numeric,calculation_mode text,applies_to text,sort_order int,CHECK(factor_type<>'UNIT_BASED' OR scope_id IS NOT NULL OR cost_line_id IS NOT NULL));
 CREATE TABLE public.materials(id uuid PRIMARY KEY,name text,sku text,is_active boolean);
 CREATE TABLE public.vendors(id uuid PRIMARY KEY,name text,is_active boolean);
@@ -60,7 +60,7 @@ INSERT INTO public.subcontractor_rates VALUES ('70000000-0000-4000-8000-00000000
 const factor=(name:string,value:number)=>({name,factor_type:"FLAT" as const,value,calculation_mode:"ADDITIVE" as const});
 const line={line_type:"MATERIAL" as const,responsibility:"DPG" as const,description:"Pavers",quantity:100,unit_code:"SQFT",unit_cost:10,waste_factor:.1,burden_factor:0,crew_size:1,duration:1,allowance_amount:null,basis:"ESTIMATED" as const,source_ref:"Fixture quote",factors:[factor("Handling",50)]};
 const scope={name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_PERFORM" as const,commercial_class:"BASE" as const,selection:"INCLUDED" as const,lines:[line],factors:[factor("Access",100)]};
-const input={opportunity_id:opportunity,request_id:"fixture-estimate-001",name:"Patio",bundle:{scopes:[scope,{...scope,name:"Unselected option",commercial_class:"OPTIONAL" as const,selection:"NOT_INCLUDED" as const,lines:[{...line,unit_cost:null,basis:"UNKNOWN" as const}]}],project_factors:[factor("Mobilization",250)],selling_price:2500,targets:{materials:33.33,labor:33.33,profit:33.33}}};
+const input={opportunity_id:opportunity,request_id:"fixture-estimate-001",name:"Patio",rate_selections:[],bundle:{scopes:[scope,{...scope,name:"Unselected option",commercial_class:"OPTIONAL" as const,selection:"NOT_INCLUDED" as const,lines:[{...line,unit_cost:null,basis:"UNKNOWN" as const}]}],project_factors:[factor("Mobilization",250)],selling_price:2500,targets:{materials:33.33,labor:33.33,profit:33.33}}};
 describe("Estimate transaction and catalog SQL — disposable database",()=>{
  let db:PGlite;
  beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));},30000);
@@ -103,6 +103,28 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   await expect(save({...input,opportunity_id:nonDemo})).rejects.toThrow(/open rehearsal opportunity/);
   await db.exec("update dpg_agent_private.fixture_grants set scopes=ARRAY['estimating.read','finance.read','crm.read']");
   expect(await save()).toBeNull();expect(await lookup([{kind:"MATERIAL",query:"Pavers",unit_code:"SQFT"}])).toBeNull();
+  expect(await count()).toBe(0);
+ },30000);
+ it("validates explicit current catalog evidence, saves snapshot and rejects changed pricing without duplicate writes",async()=>{
+  const selection={scope_index:0,line_index:0,kind:"MATERIAL" as const,rate_id:"30000000-0000-4000-8000-000000000001",entity_id:"10000000-0000-4000-8000-000000000001"};
+  const value={...input,rate_selections:[selection],bundle:{...input.bundle,scopes:[{...scope,lines:[{...line,unit_cost:12}]}]}};
+  const totals=prepareEstimateBundle(value).totals;
+  const result=await save(value,execution,"fixture-digest",totals);
+  expect(result).toMatchObject({catalog_verified_line_count:1,pricing_status:"CATALOG_LINKED_DRAFT",verified:false,approved:false});
+  const row=(await db.query<any>("select basis,material_id,vendor_id,rate_snapshot from public.estimate_cost_lines")).rows[0];
+  expect(row).toMatchObject({basis:"VERIFIED",material_id:selection.entity_id,rate_snapshot:{vendor_rate_id:selection.rate_id,cost_per_unit:12}});
+  await db.exec("update public.vendor_material_rates set cost_per_unit=13 where id='30000000-0000-4000-8000-000000000001'");
+  expect(await save(value,retry,"fixture-digest",totals)).toMatchObject({id:result.id,replayed:true});
+  await expect(save({...value,request_id:"fixture-estimate-002"},retry,"fixture-digest",totals)).rejects.toThrow(/Catalog rate unavailable or changed/);
+  expect(await count()).toBe(1);
+ },30000);
+ it("rejects wrong entity, expired rate and incorrect labor burden",async()=>{
+  const selection={scope_index:0,line_index:0,kind:"MATERIAL" as const,rate_id:"30000000-0000-4000-8000-000000000001",entity_id:"10000000-0000-4000-8000-000000000001"};
+  const value={...input,rate_selections:[selection],bundle:{...input.bundle,scopes:[{...scope,lines:[{...line,unit_cost:12}]}]}};
+  await expect(save({...value,rate_selections:[{...selection,entity_id:nonDemo}]},execution,"fixture-digest",prepareEstimateBundle(value).totals)).rejects.toThrow(/Catalog rate unavailable or changed/);
+  await expect(save({...value,rate_selections:[{...selection,rate_id:"30000000-0000-4000-8000-000000000002"}]},execution,"fixture-digest",prepareEstimateBundle(value).totals)).rejects.toThrow(/Catalog rate unavailable or changed/);
+  const labor={...value,rate_selections:[{...selection,kind:"LABOR" as const,rate_id:"50000000-0000-4000-8000-000000000001",entity_id:"40000000-0000-4000-8000-000000000001"}],bundle:{...value.bundle,scopes:[{...scope,lines:[{...line,line_type:"LABOR" as const,unit_code:"HOUR",unit_cost:25,burden_factor:.1}]}]}};
+  await expect(save(labor,execution,"fixture-digest",prepareEstimateBundle(labor).totals)).rejects.toThrow(/Catalog rate unavailable or changed/);
   expect(await count()).toBe(0);
  },30000);
  it("does not allow ordinary API roles to execute either private function",async()=>{
