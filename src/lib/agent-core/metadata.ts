@@ -1,6 +1,8 @@
 /** Proposed connection scopes; the existing employee RLS remains mandatory. */
 export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
+  read_project_context:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
+  create_invoice_bundle:{module:"finance",risk:"draft",scopes:["finance.draft","finance.read","projects.read"]},
   read_customer_workspace:{module:"crm",risk:"sensitive",scopes:["crm.read"]},
   read_project_workspace:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
   read_invoice_workspace:{module:"finance",risk:"sensitive",scopes:["finance.read"]},
