@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import {hostedSupabaseTls} from "./supabase-root-ca.server";
 import type { MetadataDatabase, MetadataSql } from "./persistence.server";
 
 type Param = string | number | null | readonly string[];
@@ -7,7 +8,7 @@ export function openMetadataDatabase(url:string){
   const parsed=new URL(url);
   if(!["postgres:","postgresql:"].includes(parsed.protocol)||!parsed.username||!parsed.password||
       parsed.searchParams.has("sslmode")||parsed.searchParams.has("options"))throw new Error("Invalid dedicated metadata database configuration.");
-  const sql=postgres(url,{ssl:{rejectUnauthorized:true},max:2,prepare:false,connect_timeout:5,idle_timeout:20,connection:{statement_timeout:10000,application_name:"dpg-agent-pilot"}});
+  const sql=postgres(url,{ssl:hostedSupabaseTls(parsed.hostname),max:2,prepare:false,connect_timeout:5,idle_timeout:20,connection:{statement_timeout:10000,application_name:"dpg-agent-pilot"}});
   const adapt=(client:Pick<typeof sql,"unsafe"|"array">):MetadataSql=>({
     async query<T extends object>(statement:string,parameters:readonly Param[]){
       // Explicit PostgreSQL array parameter for scoped grants. Never interpolate input into SQL.
