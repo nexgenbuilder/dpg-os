@@ -40,7 +40,16 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
     );
     return rows[0]?.active === true && !!(await employeeLookup(employeeId));
   };
-  const verifyHumanMutation = async (request: Request, employeeId: string, sessionId: string) => {
+  return { employeeLookup, isSessionActive, verifyHumanMutation:createHumanMutationVerifier(employeeLookup,isSessionActive,teamMode) };
+}
+
+/** Both native and managed runtimes enforce the same fresh human MFA check. */
+export function createHumanMutationVerifier(
+  employeeLookup: import("./connections.server").EmployeeLookup,
+  isSessionActive: (employeeId:string,sessionId:string)=>Promise<boolean>,
+  teamMode=false,
+) {
+  return async (request: Request, employeeId: string, sessionId: string) => {
     // Called after owner auth, but verify the bearer again before using AAL claim.
     const auth = request.headers.get("authorization") ?? "";
     if (!/^Bearer [^\s]+$/i.test(auth)) return false;
@@ -71,5 +80,4 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
       return false;
     }
   };
-  return { employeeLookup, isSessionActive, verifyHumanMutation };
 }
