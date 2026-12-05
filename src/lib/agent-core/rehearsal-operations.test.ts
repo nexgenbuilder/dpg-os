@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(8);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(10);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(3);
  });
@@ -48,4 +48,16 @@ it("advertises bounded multi-line invoice input and sends one atomic command wit
  expect(await operation.invoke(input,{toolCallId:"fixture-execution"})).toMatchObject({total:3250,line_count:2});
  expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_invoice_bundle"),[key.credentialId,key.digest,"fixture-execution",JSON.stringify(input)]);
+});
+
+it("routes record search and daily priorities to bounded, permission-filtered database functions",async()=>{
+ const key=createAgentCredential();
+ const query=vi.fn(async()=>[{payload:{total:2,records:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ await registry["search_workspace"]!.invoke({query:"Lafayette",module:"all",offset:0},{toolCallId:"search-test"});
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("search_rehearsal_records"),[key.credentialId,key.digest,"Lafayette","all",0]);
+ await registry["read_operational_priorities"]!.invoke({},{toolCallId:"priorities-test"});
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("read_rehearsal_priorities"),[key.credentialId,key.digest]);
+ await expect(registry["search_workspace"]!.invoke({query:"Lafayette",module:"auth.users",offset:0},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).toHaveBeenCalledTimes(2);
 });
