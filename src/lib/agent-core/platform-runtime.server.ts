@@ -64,7 +64,14 @@ export function readPlatformSettings() {
       if(parsed.username!=="dpg_agent_runtime"|| (parsed.port&&parsed.port!=="5432"))
         throw new PilotStartupError("PILOT_CONFIG_DB_LOGIN","Invalid pilot database direct login or port.");
     } else {
-      if(!poolerHost||!/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(poolerHost)||parsed.hostname!==poolerHost)
+      // A verified deployment region is an alternative to a separately copied
+      // hostname. Never infer a region from the untrusted connection string.
+      // Supavisor routes by the exact project-qualified login checked below.
+      const region=process.env["DPG_AGENT_POOLER_REGION"]?.trim();
+      const official=/^aws-([0-9]+-)?([a-z0-9-]+)\.pooler\.supabase\.com$/.exec(parsed.hostname);
+      const regional=!!region&&/^[a-z]{2}(?:-[a-z]+)+-[0-9]+$/.test(region)&&official?.[2]===region;
+      const pinned=!!poolerHost&&/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(poolerHost)&&parsed.hostname===poolerHost;
+      if(!official||(region?!regional:!pinned))
         throw new PilotStartupError("PILOT_CONFIG_DB_HOST","Invalid pilot database pooler hostname.");
       if(parsed.username!==`dpg_agent_runtime.${ref}`||parsed.port!=="5432")
         throw new PilotStartupError("PILOT_CONFIG_DB_LOGIN","Invalid pilot database pooler login or port.");
