@@ -22,6 +22,23 @@ async function requestCenter<T>(body?: object):Promise<T> {
     if(failure?.error?.code==="FORBIDDEN_ORIGIN")throw new Error("Agent Center is not authorized on this domain. Open DPG's approved application URL.");
     if(failure?.error?.code==="FRESH_SESSION_REQUIRED")throw new Error("Your owner session is too old or no longer active. Sign out and back in, then open Agent Center within 15 minutes.");
     const metadataMessages:Record<string,string>={
+      PILOT_CONFIG_MISSING:"A required server setting is missing [PILOT_CONFIG_MISSING].",
+      PILOT_CONFIG_PROJECT:"Supabase project configuration does not match [PILOT_CONFIG_PROJECT].",
+      PILOT_CONFIG_KEY:"The configured API key is not a publishable key [PILOT_CONFIG_KEY].",
+      PILOT_CONFIG_OWNER:"Owner configuration is invalid [PILOT_CONFIG_OWNER].",
+      PILOT_CONFIG_ORIGIN:"Application origin configuration is invalid [PILOT_CONFIG_ORIGIN].",
+      PILOT_CONFIG_ENCRYPTION:"Encryption configuration is invalid [PILOT_CONFIG_ENCRYPTION].",
+      PILOT_CONFIG_ENROLLMENT:"Employee pilot enrollment is not enabled [PILOT_CONFIG_ENROLLMENT].",
+      PILOT_CONFIG_TOOLS:"Pilot tool configuration is invalid [PILOT_CONFIG_TOOLS].",
+      PILOT_CONFIG_DB_URL:"The database connection URL format is invalid [PILOT_CONFIG_DB_URL].",
+      PILOT_CONFIG_DB_HOST:"The database URL and approved pooler hostname do not match [PILOT_CONFIG_DB_HOST].",
+      PILOT_CONFIG_DB_LOGIN:"The database URL does not use the approved runtime login or session pooler port [PILOT_CONFIG_DB_LOGIN].",
+      PILOT_DB_ROLE:"The database login failed the restricted-role check [PILOT_DB_ROLE].",
+      PILOT_DB_AUTH:"The database rejected the configured login [PILOT_DB_AUTH].",
+      PILOT_DB_NETWORK:"The database connection could not be established [PILOT_DB_NETWORK].",
+      PILOT_DB_TLS:"The database TLS certificate could not be verified [PILOT_DB_TLS].",
+      PILOT_DB_SCHEMA:"The database rejected access to a required schema object [PILOT_DB_SCHEMA].",
+      PILOT_DB_FAILURE:"The database returned an unexpected error [PILOT_DB_FAILURE].",
       AGENT_METADATA_NETWORK:"HTTPS backend connection failed [AGENT_METADATA_NETWORK].",
       AGENT_METADATA_AUTH:"The backend rejected the server credential or function permissions [AGENT_METADATA_AUTH].",
       AGENT_METADATA_SCHEMA:"The HTTPS backend cannot find the installed agent bridge [AGENT_METADATA_SCHEMA].",
