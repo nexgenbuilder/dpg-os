@@ -58,7 +58,7 @@ export function describePilotTools(deps: AgentSessionDependencies, session: NonN
     return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
   });
   const actions=session.context&&deps.taskActionsEnabled&&permitsTaskRequests(session.roles,session.grant.scopes)?TASK_ACTION_TOOLS.map(t=>({...t,version:"1.0.0",inputSchema:operationInputSchema(t.inputSchema)})):[];
-  return [...tools,...actions];
+  return [...tools,...actions].map(t=>({...t,input_schema:t.inputSchema,approval_level:t.risk==="approval"?"approval-required":"safe-zone"}));
 }
 export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
   const session = await openPilotSession(deps, credential);
@@ -84,7 +84,7 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
     const employee=await deps.employeeLookup(current.employeeId);
     if(!registry||!employee?.active||employee.userId!==current.employeeId||!employee.roles.includes("owner_admin")||recognizedRoles(employee.roles).join("|")!==session.roles.join("|")||(result.status==="completed"&&(!Object.hasOwn(registry,name)||!hasEmployeeOperation(employee.roles,name))))return null;
     if(result.status==="completed"&&deps.recordContact)await deps.recordContact(current.connectionId,current.employeeId,current.revision);
-    return result;
+    return {...result,generated_at:new Date().toISOString(),data_source:"seed"};
   }
   const finalContext = await deps.employeeContext(current.employeeId, current.connectionId);
   if (!finalContext || finalContext.userId !== current.employeeId || !(deps.teamMode?recognizedRoles(finalContext.roles).length>0:finalContext.isAdmin && finalContext.roles.includes("owner_admin")) || (result.status==="completed"&&!hasEmployeeOperation(finalContext.roles,policyName))) return null;
