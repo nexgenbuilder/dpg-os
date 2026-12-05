@@ -49,7 +49,12 @@ export function readPlatformSettings() {
     if(!teamMode&&!expandedOwner)return !EXECUTIVE_TOOLS.some(t=>t.name===n);
     return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk==="approval";
   }))throw new PilotStartupError("PILOT_CONFIG_TOOLS","Unreviewed or non-read external operation.");
-  const dbUrl=required("DPG_AGENT_METADATA_DATABASE_URL");
+  // Keep the runtime password separate from the non-secret pooler address.
+  // The legacy URL remains supported for existing environments.
+  const password=process.env["DPG_AGENT_METADATA_DATABASE_PASSWORD"]?.trim();
+  const dbUrl=password
+    ? `postgresql://dpg_agent_runtime.${ref}:${encodeURIComponent(password)}@${required("DPG_AGENT_POOLER_HOST")}:5432/postgres`
+    : required("DPG_AGENT_METADATA_DATABASE_URL");
   {
     let parsed:URL;
     try { parsed=new URL(dbUrl); } catch {
