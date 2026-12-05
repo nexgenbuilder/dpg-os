@@ -7,7 +7,6 @@ import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier,createPrivateOwnerSessionVerifier } from "./platform-session.server";
 import { createPilotRuntime } from "./pilot-runtime.server";
 import { EXECUTIVE_TOOLS } from "./executive-pack";
-import { createCloudOwnerPilotRuntime } from "./cloud-owner-runtime.server";
 
 function required(name: string) {
   const v = process.env[name]?.trim();
@@ -19,10 +18,7 @@ let requestCount = 0;
 export function readPlatformSettings() {
   const ref = required("DPG_AGENT_PROJECT_REF");
   const apiUrl=required("SUPABASE_URL").replace(/\/$/, "");
-  const cloudApiUrl=/^https:\/\/c--[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-prod\.lovable\.cloud$/.test(apiUrl)?apiUrl:null;
-  const managedRef=process.env["SUPABASE_PROJECT_ID"]?.trim()||process.env["VITE_SUPABASE_PROJECT_ID"]?.trim();
-  if (!/^[a-z0-9]{20}$/.test(ref) ||
-      (cloudApiUrl ? managedRef!==ref : apiUrl!==`https://${ref}.supabase.co`))
+  if (!/^[a-z0-9]{20}$/.test(ref) || apiUrl!==`https://${ref}.supabase.co`)
     throw new Error("Pilot project mismatch.");
   const apiKey = required("SUPABASE_PUBLISHABLE_KEY");
   if (!apiKey.startsWith("sb_publishable_")) {
@@ -48,14 +44,12 @@ export function readPlatformSettings() {
   const teamMode=process.env["DPG_AGENT_PILOT_MODE"]==="employee-pilot";
   if(teamMode&&process.env["DPG_AGENT_EMPLOYEE_ENROLLMENT"]!=="authorization-verified")throw new Error("Employee enrollment not verified.");
   const expandedOwner=process.env["DPG_AGENT_OWNER_CATALOG"]==="authorization-verified";
-  if(cloudApiUrl&&(teamMode||expandedOwner))throw new Error("Cloud owner bridge supports only the initial owner executive pilot.");
   if(reviewed.some(n=>{
     if(!teamMode&&!expandedOwner)return !EXECUTIVE_TOOLS.some(t=>t.name===n);
     return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk==="approval";
   }))throw new Error("Unreviewed or non-read external operation.");
-  let dbUrl:string|null=null;
-  if(!cloudApiUrl){
-    dbUrl=required("DPG_AGENT_METADATA_DATABASE_URL");
+  const dbUrl=required("DPG_AGENT_METADATA_DATABASE_URL");
+  {
     const parsed=new URL(dbUrl);
     const direct=parsed.hostname===`db.${ref}.supabase.co`&&
       parsed.username==="dpg_agent_runtime"&&(!parsed.port||parsed.port==="5432");
@@ -67,13 +61,12 @@ export function readPlatformSettings() {
     if((!direct&&!pooled)||!["postgresql:","postgres:"].includes(parsed.protocol)||!parsed.password||
        parsed.search||parsed.hash||parsed.pathname!=="/postgres")throw new Error("Invalid pilot database.");
   }
-  return { ownerId, origin, key, reviewed, dbUrl,teamMode,cloudApiUrl };
+  return { ownerId, origin, key, reviewed, dbUrl,teamMode };
 }
-// Worker sockets belong to the request that opened them. Only the rate counter
+// Database connections belong to the request that opened them. Only the rate counter
 // is shared across requests. Handlers finish reading before the dispatcher closes the pool.
 export async function getPlatformPilotRuntime() {
-  const { ownerId, origin, key, reviewed, dbUrl,teamMode,cloudApiUrl } = readPlatformSettings();
-  if(cloudApiUrl)return createCloudOwnerPilotRuntime({apiUrl:cloudApiUrl,serviceKey:required("SUPABASE_SERVICE_ROLE_KEY"),ownerId,origin,encryptionKey:key,reviewedTools:reviewed});
+  const { ownerId, origin, key, reviewed, dbUrl,teamMode } = readPlatformSettings();
   if(!dbUrl)throw new Error("Native database configuration missing.");
   const clients=teamMode&&nativeOAuthVerified()&&reviewed.includes("my_work_summary")?parseOAuthClients(required("DPG_AGENT_OAUTH_CLIENTS")):null;
   const { db, close } = openMetadataDatabase(dbUrl);
