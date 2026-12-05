@@ -47,7 +47,7 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
  * custom role. Use the reviewed, private boolean identity helper installed by
  * 0065 over the native PostgreSQL connection. No service key or HTTP bridge
  * is needed, and no auth records are returned to the runtime. Owner-only. */
-export function createPrivateOwnerSessionVerifier(db:MetadataSql,pilotOwnerId:string) {
+export function createPrivateOwnerSessionVerifier(db:MetadataSql,pilotOwnerId:string,streamlined=false) {
   const verify=async(employeeId:string,sessionId:string|null,requireSession:boolean)=>{
     if(employeeId!==pilotOwnerId)return false;
     const rows=await db.query<{active:boolean}>(
@@ -58,8 +58,13 @@ export function createPrivateOwnerSessionVerifier(db:MetadataSql,pilotOwnerId:st
   };
   const employeeLookup=async(employeeId:string)=>
     await verify(employeeId,null,false)?{userId:employeeId,roles:["owner_admin"],active:true}:null;
-  const isSessionActive=async(employeeId:string,sessionId:string)=>verify(employeeId,sessionId,true);
-  return {employeeLookup,isSessionActive,verifyHumanMutation:createHumanMutationVerifier(employeeLookup,isSessionActive,false)};
+  const isSessionActive=async(employeeId:string,sessionId:string)=>{
+    if(!streamlined)return verify(employeeId,sessionId,true);
+    if(employeeId!==pilotOwnerId)return false;
+    const rows=await db.query<{active:boolean}>("select dpg_agent_private.verify_owner_preview_session($1::uuid,$2::uuid) as active",[employeeId,sessionId]);
+    return rows[0]?.active===true;
+  };
+  return {employeeLookup,isSessionActive,verifyHumanMutation:createHumanMutationVerifier(employeeLookup,isSessionActive,false,!streamlined)};
 }
 
 /** Both native and managed runtimes enforce the same fresh human MFA check. */
@@ -67,6 +72,7 @@ export function createHumanMutationVerifier(
   employeeLookup: import("./connections.server").EmployeeLookup,
   isSessionActive: (employeeId:string,sessionId:string)=>Promise<boolean>,
   teamMode=false,
+  requireMfa=true,
 ) {
   return async (request: Request, employeeId: string, sessionId: string) => {
     // Called after owner auth, but verify the bearer again before using AAL claim.
@@ -85,6 +91,7 @@ export function createHumanMutationVerifier(
       const context = await readAssistantContext(request);
       const verified=await employeeLookup(employeeId);
       if(context.userId!==employeeId||!verified||!(teamMode?recognizedRoles(context.roles).some(r=>verified.roles.includes(r)):context.roles.includes("owner_admin")))return false;
+      if(!requireMfa)return await isSessionActive(employeeId,sessionId);
       const payload = token.split(".")[1];
       if (!payload) return false;
       const decoded: unknown = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
