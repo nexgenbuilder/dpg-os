@@ -1,7 +1,7 @@
 import {OAUTH_PATHS,isOAuthPath} from "./oauth-transport-contract";
 import {DURABLE_MCP_PATH,DURABLE_OPERATOR_PATHS,isDurableOperatorPath} from "./durable-operator-contract";
 import { externalReadsVerified } from "./pilot-gates.server";
-import { jsonResponse } from "./transport-utils";
+import { jsonResponse, classifyPilotFailure, PilotStartupError } from "./transport-utils";
 
 const paths = new Set([
   "/api/mcp",
@@ -43,8 +43,11 @@ export function createAgentDispatcher(
         : path === "/api/agent/admin"
           ? await runtime.center(request)
           : await runtime.operator(request);
-    } catch {
-      return jsonResponse(503, { error: { code: "PILOT_UNAVAILABLE" } });
+    } catch (failure) {
+      const code=classifyPilotFailure(failure)??"PILOT_UNAVAILABLE";
+      // Only known application-defined messages are safe; never log driver text.
+      console.error("[DPG pilot startup]",code,failure instanceof PilotStartupError?failure.message:"");
+      return jsonResponse(503, { error: { code } });
     } finally {
       await runtime?.close?.().catch(() => {});
     }
