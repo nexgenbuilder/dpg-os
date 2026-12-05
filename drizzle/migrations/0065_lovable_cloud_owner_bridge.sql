@@ -52,7 +52,7 @@ BEGIN
     END IF;
     RETURN jsonb_build_object(
       'connections',coalesce((
-        SELECT jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC,q.id)
+        SELECT jsonb_agg(to_jsonb(q)-'created_at' ORDER BY q.created_at DESC,q.id)
         FROM (
           SELECT c.id,c.label,c.provider,c.scopes,c.status,c.created_at,
             floor(extract(epoch from c.expires_at)*1000) AS "expiresAt",
@@ -70,7 +70,7 @@ BEGIN
           WHERE c.employee_id=p_owner ORDER BY c.created_at DESC,c.id LIMIT 100
         ) q),'[]'::jsonb),
       'activity',coalesce((
-        SELECT jsonb_agg(to_jsonb(q) ORDER BY q."createdAt" DESC,q.event_id DESC)
+        SELECT jsonb_agg(to_jsonb(q)-'event_id' ORDER BY q."createdAt" DESC,q.event_id DESC)
         FROM (
           SELECT execution_id AS "executionId",connection_id AS "connectionId",
             operation,phase,created_at AS "createdAt",id AS event_id
@@ -267,3 +267,5 @@ BEGIN
   END IF;
 END;
 $owner_bridge_security$;
+--> statement-breakpoint
+NOTIFY pgrst, 'reload schema';
