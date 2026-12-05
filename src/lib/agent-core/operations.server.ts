@@ -347,80 +347,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext, portalHan
             .select("id, lead_code, first_name, last_name, status, next_action_at, created_at", { count: "exact" }).order("id").range(from, to)),
         ]);
 
-        const opps = asRows(opportunities);
-        const open = opps.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
-        const proposals = opps.filter((row) => row.stage === "PROPOSAL");
-        const projRows = asRows(projects);
-        const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
-        const ledger = reconcileInvoices(invoices,payments);
-        const today=new Date().toISOString().slice(0,10);
-        const overdue=overdueInvoices(ledger.issued,today);
-        const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
-        const leadRows = asRows(leads);
-
-        return {
-          pipeline: {
-            open_opportunities: open.length,
-            open_value: total(open, "estimated_value"),
-            proposals_awaiting_response: proposals.length,
-            proposal_value: total(proposals, "estimated_value"),
-          },
-          projects: {
-            active: active.length,
-            contract_value: total(active, "contract_value"),
-            estimated_cost: total(active, "estimated_cost"),
-          },
-          money: {
-            invoiced: ledger.invoiced,
-            collected: ledger.collected,
-            outstanding: ledger.outstanding,
-            unallocated_payments: ledger.unallocated_payments,
-            overdue_invoices: overdue.length,
-          },
-          work: {
-            open_tasks: taskRows.length,
-            overdue_tasks: taskRows.filter((row) => isPast(row.due_at)).length,
-            unassigned_new_leads: leadRows.filter(
-              (row) => row.status === "NEW" && !row.next_action_at,
-            ).length,
-          },
-          reporting_scope: "Employee-visible records; totals use all returned pages. Active project values are base contract values. Reads are not a transactional snapshot.",
-          attention: [
-            ...overdue
-              .slice(0, 5)
-              .map((row) => ({
-                kind: "invoice",
-                title: `Invoice ${row.invoice_number} is unpaid`,
-                detail: `$${row.balance.toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
-                path: "/os/financials",
-              })),
-            ...taskRows
-              .filter((row) => isPast(row.due_at) || row.priority==="URGENT" || row.priority==="HIGH")
-              .sort((a,b)=>Number(isPast(b.due_at))-Number(isPast(a.due_at)) ||
-                taskPriority.indexOf(String(a.priority))-taskPriority.indexOf(String(b.priority)) ||
-                (a.due_at??"9999").localeCompare(b.due_at??"9999") || a.id.localeCompare(b.id))
-              .slice(0, 5)
-              .map((row) => ({
-                kind: "task",
-                title: short(row.title, 90),
-                detail: `${row.due_at ? (isPast(row.due_at)?"Overdue since ":"Due ")+row.due_at.slice(0,10) : "No due date"} · ${row.priority ?? "no priority"}`,
-                path: "/os/tasks",
-              })),
-            ...proposals
-              .filter((row) => {
-                const since = daysSince(row.last_activity_at);
-                return since === null || since >= 14;
-              })
-              .sort((a,b)=>(a.last_activity_at??"").localeCompare(b.last_activity_at??"") || a.id.localeCompare(b.id))
-              .slice(0, 5)
-              .map((row) => ({
-                kind: "opportunity",
-                title: `${row.name} has been quiet`,
-                detail: "Proposal stage with no activity logged recently",
-                path: `/os/opportunities/${row.id}`,
-              })),
-          ],
-        };
+        return summarizeExecutiveSnapshot({opportunities,projects,invoices,payments,tasks,leads});
       },
     }),
 
@@ -437,46 +364,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext, portalHan
           )
           .order("id")
           .range(from, to));
-        const rows = asRows(data);
-        const byStage = new Map<string, { count: number; value: number }>();
-        for (const row of rows) {
-          const stage = String(row.stage ?? "UNKNOWN");
-          const bucket = byStage.get(stage) ?? { count: 0, value: 0 };
-          bucket.count += 1;
-          bucket.value += num(row.estimated_value);
-          byStage.set(stage, bucket);
-        }
-        const open = rows.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
-        const stale = open
-          .filter((row) => {
-            const since = daysSince(row.last_activity_at);
-            return since === null || since >= 14;
-          })
-          .map((row) => ({
-            id: row.id,
-            name: row.name,
-            code: row.opportunity_code,
-            stage: row.stage,
-            value: num(row.estimated_value),
-            days_since_activity: daysSince(row.last_activity_at),
-            next_action: short(row.next_action, 120) || "none recorded",
-            next_action_at: String(row.next_action_at ?? "").slice(0, 10) || null,
-            path: `/os/opportunities/${row.id}`,
-          }))
-          .slice(0, 12);
-        return {
-          open_opportunities: open.length,
-          open_value: total(open, "estimated_value"),
-          weighted_value: round(
-            open.reduce((sum, row) => sum + (num(row.estimated_value) * num(row.probability)) / 100, 0),
-          ),
-          stages: [...byStage.entries()].map(([stage, bucket]) => ({
-            stage,
-            count: bucket.count,
-            value: round(bucket.value),
-          })),
-          quiet_opportunities: stale,
-        };
+        return summarizeExecutivePipeline(data);
       },
     }),
 
@@ -568,49 +456,7 @@ export function buildBusinessOperations(ctx: BusinessOperationContext, portalHan
             .select("id, project_id, code, amount, status, cost_impact", { count: "exact" })
             .eq("project_id", row.id).order("id").range(from, to)),
         ]);
-        const awarded = requireQuery(budgetResult)[0];
-        const ledger=reconcileInvoices(invoices,[...allocated,...unallocated]);
-        const {issued,invoiced,collected,outstanding,unallocated_payments}=ledger;
-        const costs = total(asRows(expenses), "amount");
-        const current = calcProjectBudget({
-          id: row.id,
-          contract_value: num(row.contract_value),
-          estimated_cost: num(row.estimated_cost),
-        }, changeOrders, costs);
-        return {
-          found: true,
-          project: { id: row.id, name: row.name, code: row.project_code, path: `/os/projects/${row.id}` },
-          awarded: {
-            contract_value: num(awarded?.selling_price ?? row.contract_value),
-            projected_cost: awarded ? num(awarded.projected_cost) : null,
-            has_original_budget: Boolean(awarded),
-          },
-          current_contract: current.currentContract,
-          current_cost_budget: current.currentCostBudget,
-          forecast_cost: current.forecastCost,
-          projected_profit: current.projectedProfit,
-          margin: current.projectedProfit,
-          margin_percent: current.marginPercent,
-          missing_change_order_cost_count: current.missingCostCount,
-          invoiced,
-          collected,
-          outstanding,
-          unallocated_payments,
-          invoice_count: issued.length,
-          invoices_truncated: issued.length > 100,
-          invoices: issued.slice(0, 100).map(inv => ({
-            number: inv.invoice_number,
-            status: inv.status,
-            total: num(inv.total),
-            balance: inv.balance,
-            due: String(inv.due_date ?? "").slice(0, 10) || null,
-          })),
-          costs_recorded: costs,
-          cost_lines: expenses.length,
-          expense_count: new Set(expenses.map(e=>e.expense_id)).size,
-          approved_change_orders: current.approvedContractChange,
-          reporting_scope: "Employee-visible records; totals use all returned pages. Forecast margin, not realized profit. Reads are not a transactional snapshot.",
-        };
+        return summarizeExecutiveProject(row,requireQuery(budgetResult)[0],invoices,[...allocated,...unallocated],expenses,changeOrders);
       },
     }),
 
@@ -1607,4 +1453,173 @@ async function planCostLine(
     rate = data;
   }
   return costLineRow(args, rate, new Date().toISOString().slice(0, 10));
+}
+
+/** Shared calculations for both browser-RLS reports and the fixed-scope owner preview bridge. */
+export type ExecutiveInvoice = {id:string;invoice_number:string;status:string;total:number;due_date:string|null};
+export type ExecutivePayment = {invoice_id:string|null;amount:number};
+export type ExecutiveExpense = {expense_id:string;amount:number};
+export type ExecutiveAward = {selling_price:number;projected_cost:number};
+export type ExecutiveSnapshotRows = {opportunities:unknown;projects:unknown;invoices:ExecutiveInvoice[];payments:ExecutivePayment[];tasks:unknown;leads:unknown};
+export function summarizeExecutiveSnapshot({opportunities,projects,invoices,payments,tasks,leads}:ExecutiveSnapshotRows){
+        const opps = asRows(opportunities);
+        const open = opps.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
+        const proposals = opps.filter((row) => row.stage === "PROPOSAL");
+        const projRows = asRows(projects);
+        const active = projRows.filter((row) => ["ACTIVE", "SCHEDULED", "PRECONSTRUCTION"].includes(String(row.status)));
+        const ledger = reconcileInvoices(invoices,payments);
+        const today=new Date().toISOString().slice(0,10);
+        const overdue=overdueInvoices(ledger.issued,today);
+        const taskRows = asRows(tasks).filter((row) => ["OPEN", "IN_PROGRESS"].includes(String(row.status)));
+        const leadRows = asRows(leads);
+
+        return {
+          pipeline: {
+            open_opportunities: open.length,
+            open_value: total(open, "estimated_value"),
+            proposals_awaiting_response: proposals.length,
+            proposal_value: total(proposals, "estimated_value"),
+          },
+          projects: {
+            active: active.length,
+            contract_value: total(active, "contract_value"),
+            estimated_cost: total(active, "estimated_cost"),
+          },
+          money: {
+            invoiced: ledger.invoiced,
+            collected: ledger.collected,
+            outstanding: ledger.outstanding,
+            unallocated_payments: ledger.unallocated_payments,
+            overdue_invoices: overdue.length,
+          },
+          work: {
+            open_tasks: taskRows.length,
+            overdue_tasks: taskRows.filter((row) => isPast(row.due_at)).length,
+            unassigned_new_leads: leadRows.filter(
+              (row) => row.status === "NEW" && !row.next_action_at,
+            ).length,
+          },
+          reporting_scope: "Employee-visible records; totals use all returned pages. Active project values are base contract values. Reads are not a transactional snapshot.",
+          attention: [
+            ...overdue
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "invoice",
+                title: `Invoice ${row.invoice_number} is unpaid`,
+                detail: `$${row.balance.toLocaleString("en-US")} due ${String(row.due_date ?? "").slice(0, 10)}`,
+                path: "/os/financials",
+              })),
+            ...taskRows
+              .filter((row) => isPast(row.due_at) || row.priority==="URGENT" || row.priority==="HIGH")
+              .sort((a,b)=>Number(isPast(b.due_at))-Number(isPast(a.due_at)) ||
+                taskPriority.indexOf(String(a.priority))-taskPriority.indexOf(String(b.priority)) ||
+                (a.due_at??"9999").localeCompare(b.due_at??"9999") || a.id.localeCompare(b.id))
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "task",
+                title: short(row.title, 90),
+                detail: `${row.due_at ? (isPast(row.due_at)?"Overdue since ":"Due ")+row.due_at.slice(0,10) : "No due date"} · ${row.priority ?? "no priority"}`,
+                path: "/os/tasks",
+              })),
+            ...proposals
+              .filter((row) => {
+                const since = daysSince(row.last_activity_at);
+                return since === null || since >= 14;
+              })
+              .sort((a,b)=>(a.last_activity_at??"").localeCompare(b.last_activity_at??"") || a.id.localeCompare(b.id))
+              .slice(0, 5)
+              .map((row) => ({
+                kind: "opportunity",
+                title: `${row.name} has been quiet`,
+                detail: "Proposal stage with no activity logged recently",
+                path: `/os/opportunities/${row.id}`,
+              })),
+          ],
+        };
+}
+export function summarizeExecutivePipeline(data:unknown){
+        const rows = asRows(data);
+        const byStage = new Map<string, { count: number; value: number }>();
+        for (const row of rows) {
+          const stage = String(row.stage ?? "UNKNOWN");
+          const bucket = byStage.get(stage) ?? { count: 0, value: 0 };
+          bucket.count += 1;
+          bucket.value += num(row.estimated_value);
+          byStage.set(stage, bucket);
+        }
+        const open = rows.filter((row) => !CLOSED_STAGES.includes(String(row.stage)));
+        const stale = open
+          .filter((row) => {
+            const since = daysSince(row.last_activity_at);
+            return since === null || since >= 14;
+          })
+          .map((row) => ({
+            id: row.id,
+            name: row.name,
+            code: row.opportunity_code,
+            stage: row.stage,
+            value: num(row.estimated_value),
+            days_since_activity: daysSince(row.last_activity_at),
+            next_action: short(row.next_action, 120) || "none recorded",
+            next_action_at: String(row.next_action_at ?? "").slice(0, 10) || null,
+            path: `/os/opportunities/${row.id}`,
+          }))
+          .slice(0, 12);
+        return {
+          open_opportunities: open.length,
+          open_value: total(open, "estimated_value"),
+          weighted_value: round(
+            open.reduce((sum, row) => sum + (num(row.estimated_value) * num(row.probability)) / 100, 0),
+          ),
+          stages: [...byStage.entries()].map(([stage, bucket]) => ({
+            stage,
+            count: bucket.count,
+            value: round(bucket.value),
+          })),
+          quiet_opportunities: stale,
+        };
+}
+export function summarizeExecutiveProject(row:Row,awarded:ExecutiveAward|null|undefined,invoices:ExecutiveInvoice[],payments:ExecutivePayment[],expenses:ExecutiveExpense[],changeOrders:Parameters<typeof calcProjectBudget>[1]){
+        const ledger=reconcileInvoices(invoices,payments);
+        const {issued,invoiced,collected,outstanding,unallocated_payments}=ledger;
+        const costs = total(asRows(expenses), "amount");
+        const current = calcProjectBudget({
+          id: row.id,
+          contract_value: num(row.contract_value),
+          estimated_cost: num(row.estimated_cost),
+        }, changeOrders, costs);
+        return {
+          found: true,
+          project: { id: row.id, name: row.name, code: row.project_code, path: `/os/projects/${row.id}` },
+          awarded: {
+            contract_value: num(awarded?.selling_price ?? row.contract_value),
+            projected_cost: awarded ? num(awarded.projected_cost) : null,
+            has_original_budget: Boolean(awarded),
+          },
+          current_contract: current.currentContract,
+          current_cost_budget: current.currentCostBudget,
+          forecast_cost: current.forecastCost,
+          projected_profit: current.projectedProfit,
+          margin: current.projectedProfit,
+          margin_percent: current.marginPercent,
+          missing_change_order_cost_count: current.missingCostCount,
+          invoiced,
+          collected,
+          outstanding,
+          unallocated_payments,
+          invoice_count: issued.length,
+          invoices_truncated: issued.length > 100,
+          invoices: issued.slice(0, 100).map(inv => ({
+            number: inv.invoice_number,
+            status: inv.status,
+            total: num(inv.total),
+            balance: inv.balance,
+            due: String(inv.due_date ?? "").slice(0, 10) || null,
+          })),
+          costs_recorded: costs,
+          cost_lines: expenses.length,
+          expense_count: new Set(expenses.map(e=>e.expense_id)).size,
+          approved_change_orders: current.approvedContractChange,
+          reporting_scope: "Employee-visible records; totals use all returned pages. Forecast margin, not realized profit. Reads are not a transactional snapshot.",
+        };
 }
