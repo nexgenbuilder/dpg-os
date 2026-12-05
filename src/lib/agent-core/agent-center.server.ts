@@ -17,7 +17,7 @@ import { boundedBody, jsonResponse, MetadataBridgeError, classifyPilotFailure } 
 const uuid = z.string().uuid();
 const consent = z.literal(true);
 const requestSchema = z.discriminatedUnion("action", [
-  z.object({action:z.literal("create"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.array(z.string()).min(1).max(9),days:z.number().int().min(1).max(30),consent}).strict(),
+  z.object({action:z.literal("create"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.array(z.string()).min(1).max(16),days:z.number().int().min(1).max(30),consent}).strict(),
   z.object({action:z.literal("create_durable"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.tuple([z.literal("work.read")]),consent}).strict(),
   z.object({action:z.literal("record_durable_consent"),connectionId:uuid,securityRevision:z.number().int().positive().max(2147483647),scopes:z.array(z.string()).min(1).max(9),consent}).strict(),
   z.object({action:z.literal("authorize"),connectionId:uuid,consent}).strict(),
@@ -74,7 +74,7 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       const companyAdmin=effectiveContext.isAdmin?deps.companyAdmin:undefined;
       const actionEnabled=deps.taskActionsEnabled===true&&permitsTaskRequests(effectiveRoles);
       const availableTools=[
-       ...Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(effectiveRoles,name)).map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk})),
+       ...Object.entries(OPERATION_METADATA).filter(([name,m])=>m.risk!=="approval"&&(m.risk!=="draft"||!!deps.ownerPreviewAuthorize)&&deps.reviewedTools.includes(name)&&hasEmployeeOperation(effectiveRoles,name)).map(([name,m])=>({name,module:m.module,scopes:m.scopes,risk:m.risk})),
        ...(actionEnabled?TASK_ACTION_TOOLS.map(t=>({name:t.name,module:t.module,scopes:t.scopes,risk:t.risk})):[])
       ];
       const durableSetupEnabled=!!deps.durableRuntime?.reviewed.includes("my_work_summary")&&availableTools.some(t=>t.name==="my_work_summary");
