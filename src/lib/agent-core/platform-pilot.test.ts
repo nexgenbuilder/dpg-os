@@ -53,6 +53,27 @@ describe("Lovable pilot configuration", () => {
     vi.stubEnv(key, value);
     expect(readPlatformSettings).toThrow();
   });
+  it("accepts only the pinned session pooler with the project's dedicated login",()=>{
+    const pooler="aws-0-us-east-1.pooler.supabase.com";
+    vi.stubEnv("DPG_AGENT_POOLER_HOST",pooler);
+    const url=`postgresql://dpg_agent_runtime.${ref}:fixture@${pooler}:5432/postgres`;
+    vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",url);
+    expect(readPlatformSettings().dbUrl).toBe(url);
+    for(const bad of [
+      url.replace(pooler,"aws-1-us-east-1.pooler.supabase.com"),
+      url.replace("dpg_agent_runtime","postgres"),
+      url.replace(ref,"y".repeat(20)),
+      url.replace(":5432",":6543"),
+      url+"?sslmode=disable",
+      url.replace("postgresql:","https:"),
+    ]){
+      vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",bad);
+      expect(readPlatformSettings).toThrow("Invalid pilot database");
+    }
+    vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",url);
+    vi.stubEnv("DPG_AGENT_POOLER_HOST","example.invalid");
+    expect(readPlatformSettings).toThrow("Invalid pilot database");
+  });
   it("selects the cloud owner bridge without a direct DB URL",()=>{
     const api="https://c--00000000-0000-4000-8000-000000000000-prod.lovable.cloud";
     vi.stubEnv("SUPABASE_URL",api);
