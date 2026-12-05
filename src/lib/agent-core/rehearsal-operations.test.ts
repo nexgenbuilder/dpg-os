@@ -14,7 +14,7 @@ describe("Operational rehearsal permissions",()=>{
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
   expect(discoverGrantedReads(registry,base)).toHaveLength(12);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
-  expect(discoverGrantedDrafts(registry,full)).toHaveLength(4);
+  expect(discoverGrantedDrafts(registry,full)).toHaveLength(5);
  });
  it("writes only on the explicit draft path with authorized scopes",async()=>{
   const key=createAgentCredential();
@@ -93,4 +93,17 @@ it("routes a batch of catalog lookups in one scoped query",async()=>{
  expect((await executeGrantedRead(registry,grant,"find_estimate_rates",{requests},audit)).status).toBe("completed");
  expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("find_estimate_rates"),[key.credentialId,key.digest,JSON.stringify(requests)]);
+});
+
+it("uses the audited draft path and calculates the estimate summary server-side",async()=>{
+ const key=createAgentCredential();const query=vi.fn(async()=>[{payload:{status:"DRAFT",verified:false}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:full};const audit=vi.fn(async()=>{});
+ const input={opportunity_id:"11111111-1111-4111-8111-111111111111",request_id:"fixture-estimate-1",name:"Patio",bundle:{selling_price:2000,targets:{materials:33.33,labor:33.33,profit:33.33},project_factors:[],scopes:[{name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_PERFORM",commercial_class:"BASE",selection:"INCLUDED",factors:[],lines:[{line_type:"MATERIAL",responsibility:"DPG",description:"Pavers",quantity:100,unit_code:"SQFT",unit_cost:10,waste_factor:0.1,burden_factor:0,crew_size:1,duration:1,allowance_amount:null,basis:"ESTIMATED",source_ref:null,factors:[]}]}]}};
+ expect((await executeGrantedRead(registry,grant,"create_estimate_bundle",input,audit)).status).toBe("rejected");
+ expect((await executeGrantedDraft(registry,{...grant,scopes:base},"create_estimate_bundle",input,audit)).status).toBe("rejected");
+ expect(query).not.toHaveBeenCalled();
+ const r=await executeGrantedDraft(registry,grant,"create_estimate_bundle",input,audit);
+ expect(r.status).toBe("completed");expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_bundle"),[key.credentialId,key.digest,r.executionId,expect.any(String),JSON.stringify({selling_price:2000,projected_cost:1100,projected_profit:900,margin_percent:45,markup_percent:81.82})]);
 });

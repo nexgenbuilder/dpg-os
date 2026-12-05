@@ -28,4 +28,4 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Run isolated regression tests
-        run: bun run test -- src/lib/agent-core/task-batch-sql.test.ts src/lib/agent-core/rehearsal-operations.test.ts src/lib/estimating/calc.test.ts src/lib/agent-core/estimate-bundle-preview.test.ts
+        run: bun run test -- src/lib/agent-core/task-batch-sql.test.ts src/lib/agent-core/rehearsal-operations.test.ts src/lib/estimating/calc.test.ts src/lib/agent-core/estimate-bundle-preview.test.ts src/lib/agent-core/estimate-bundle-persistence.test.ts

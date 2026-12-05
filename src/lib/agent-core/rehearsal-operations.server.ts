@@ -1,10 +1,11 @@
 import {z} from "zod";
+import {estimateBundleSchema,prepareEstimateBundle} from "./estimate-bundle-persistence";
 import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-preview";
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
 export const REHEARSAL_READ_NAMES=["find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
-export const REHEARSAL_DRAFT_NAMES=["create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
+export const REHEARSAL_DRAFT_NAMES=["create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
  const key=parseAgentCredential(credential);if(!key)return {};
@@ -38,6 +39,11 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
   read_project_context:defineOperation({description:"Retrieve a linked project dossier by exact UUID, project code or unique name. Includes permitted customer, opportunity, financial, task, milestone, estimate, material and workforce sections in one request. Omitted sections explicitly identify missing scopes; details capped at 20 per section.",inputSchema:z.object({project:z.string().min(1).max(200)}).strict(),execute:async({project})=>{
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_project_context($1::uuid,$2,$3) as payload",[key.credentialId,key.digest,project]);
     if(!r[0]?.payload)throw Error("Project context unavailable.");return r[0].payload;
+  }}),
+  create_estimate_bundle:defineOperation({description:"Save one complete provisional estimate with scopes, cost lines, factors and calculated totals for a fictional open opportunity. Requires resolved selected costs and explicit selling price; no verified catalog pricing, approval or delivery.",inputSchema:estimateBundleSchema,execute:async(input,call)=>{
+    const prepared=prepareEstimateBundle(input);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(prepared.input),JSON.stringify(prepared.totals)]);
+    if(!r[0]?.payload)throw Error("Estimate draft permission unavailable.");return r[0].payload;
   }}),
   create_task_batch:defineOperation({description:"Create 1–10 internal tasks linked to a fictional project or opportunity, assigned to the current owner. Requires work read/write and the linked record's read scope. Atomic and retry-safe; no external communication.",inputSchema:z.object({related_type:z.enum(["project","opportunity"]),related_id:target,request_id:requestId,tasks:z.array(z.object({title:z.string().min(1).max(200),description:z.string().max(2000),priority:z.enum(["LOW","MEDIUM","HIGH","URGENT"]),due_at:z.string().min(20).max(25).describe("ISO timestamp with explicit timezone; within the next year")}).strict()).min(1).max(10)}).strict(),execute:async(input,call)=>{
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_task_batch($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
