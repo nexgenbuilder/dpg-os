@@ -23,6 +23,7 @@ beforeEach(() => {
     DPG_AGENT_EXTERNAL_READS: "",
     DPG_AGENT_POOLER_REGION: "",
     DPG_AGENT_POOLER_HOST: "",
+    DPG_AGENT_METADATA_DATABASE_PASSWORD: "",
     DPG_AGENT_DURABLE_AUTHORIZATION:"",
     DPG_AGENT_NATIVE_OAUTH:"",
     DPG_AGENT_PILOT_MODE: "",
@@ -227,4 +228,12 @@ it("returns bounded diagnostics rather than raw configuration or driver errors",
   const r=await dispatch(new Request("https://example.invalid/api/agent/admin"));
   expect(r.status).toBe(503);
   expect(await r.json()).toEqual({error:{code:"PILOT_CONFIG_DB_HOST"}});
+});
+
+it("builds the restricted pooler URL from separate password and host settings",()=>{
+  vi.stubEnv("DPG_AGENT_POOLER_REGION","us-east-1");
+  vi.stubEnv("DPG_AGENT_POOLER_HOST","aws-0-us-east-1.pooler.supabase.com");
+  vi.stubEnv("DPG_AGENT_METADATA_DATABASE_PASSWORD","fixture@password:with/symbols");
+  vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL","not-a-url");
+  expect(readPlatformSettings().dbUrl).toBe(`postgresql://dpg_agent_runtime.${ref}:fixture%40password%3Awith%2Fsymbols@aws-0-us-east-1.pooler.supabase.com:5432/postgres`);
 });
