@@ -1,3 +1,4 @@
+import {createOwnerPreviewStore,createOwnerPreviewAuthorizer,createOwnerPreviewRegistry} from "./owner-preview.server";
 import {isDurableConnection,type OAuthStatusConfig} from "./durable-status.server";
 import {createDurableRuntime} from "./durable-runtime.server";
 import {createCompanyAgentAdmin} from "./company-agent-admin.server";
@@ -19,6 +20,7 @@ export function createPilotRuntime(input: {
   isSessionActive: (employeeId: string, sessionId: string) => Promise<boolean>;
   reviewedTools: readonly string[];
   teamMode?: boolean;
+  streamlined?: boolean;
   taskActionsEnabled?: boolean;
   companyAdminOwnerId?:string;
   durableOwnerId?:string;
@@ -27,15 +29,18 @@ export function createPilotRuntime(input: {
   allowRequest: (request: Request) => Promise<boolean>;
   verifyHumanMutation: (request: Request, employeeId: string, sessionId: string) => Promise<boolean>;
 }) {
-  const connections = createPersistentConnectionStore(input.db);
+  const streamlined=input.streamlined===true&&!input.teamMode;
+  const connections = streamlined?createOwnerPreviewStore(input.db):createPersistentConnectionStore(input.db);
   const delegations = createPersistentDelegationStore(input.db);
   const delegation = { connections, delegations, encryptionKey: input.encryptionKey, isSessionActive: input.isSessionActive, teamMode:input.teamMode===true };
   const sessions: AgentSessionDependencies = { store: connections, employeeLookup: input.employeeLookup,
+    ...(streamlined?{ownerPreviewRegistry:createOwnerPreviewRegistry(input.db,input.reviewedTools)}:{}),
     employeeContext: createDelegatedEmployeeContext(delegation), audit: createPersistentAuditSink(input.db),
     recordContact:createConnectionContactRecorder(input.db), reserveRequest: createPersistentRequestBudget(input.db), reviewedTools: [...input.reviewedTools],teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true };
   const durable=input.durableOwnerId&&input.teamMode&&input.reviewedTools.includes("my_work_summary")?createDurableRuntime({db:input.db,ownerId:input.durableOwnerId,teamMode:true,reviewedTools:input.reviewedTools,allowedOrigins:input.allowedOrigins,allowRequest:input.allowRequest}):undefined;
   return { connections, delegation, sessions,...(durable ? {durable:durable.operator, durableMcp:durable.mcp} : {}),
-    center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db,input.oauthStatus), employeeLookup: input.employeeLookup,
+    center: createAgentCenterHandler({ delegation, reader: createAgentCenterReader(input.db,input.oauthStatus,streamlined),
+      ...(streamlined?{ownerPreviewAuthorize:createOwnerPreviewAuthorizer(input.db)}:{}), employeeLookup: input.employeeLookup,
       allowedOrigins: input.allowedOrigins, allowRequest: input.allowRequest, verifyHumanMutation: input.verifyHumanMutation,
       ...(durable ? {durableRuntime:durable} : {}),nativeOAuthEnabled:!!input.oauthStatus,isDurableConnection:(id,employee)=>isDurableConnection(input.db,id,employee),reviewedTools: input.reviewedTools,...(input.companyAdminOwnerId && input.teamMode ? {companyAdmin:createCompanyAgentAdmin(input.db,input.companyAdminOwnerId,input.oauthStatus)} : {}),teamMode:input.teamMode===true,taskActionsEnabled:input.taskActionsEnabled===true }),
     operator: createOperatorHandler({ sessions, allowRequest: input.allowRequest }),
