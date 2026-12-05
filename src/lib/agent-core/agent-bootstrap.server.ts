@@ -30,11 +30,12 @@ export function createAgentDiscoveryHandler(opts:Options){
    const session=await openPilotSession(opts.sessions,token);
    if(!session)return fail(401,"CONNECTION_UNAVAILABLE","Connection is not currently authorized.","Check the connection status, expiry and authorization in Agent Center; do not retry blindly.");
    const record=await opts.sessions.store.findByCredentialId(parsed.credentialId);
-   if(!record||record.connection.id!==session.grant.connectionId||record.connection.revision!==session.grant.revision||record.credential.revokedAt!==null||record.credential.expiresAt<=Date.now())return fail(401,"CONNECTION_UNAVAILABLE","Connection changed or expired.","Check the current operator key in Agent Center.");
+   if(!record||record.connection.id!==session.grant.connectionId||record.connection.revision!==session.grant.revision||record.credential.revokedAt!==null||record.credential.expiresAt<=Date.now()||record.connection.status!=="active"||record.connection.expiresAt<=Date.now()||[...record.connection.scopes].sort().join("|")!==[...session.grant.scopes].sort().join("|"))return fail(401,"CONNECTION_UNAVAILABLE","Connection changed or expired.","Check the current operator key in Agent Center.");
    const generated_at=new Date().toISOString();
    const platform={name:"DPG Outdoor Living",tenant:"dpg",industry:"design-build outdoor living",environment:"staging",canonical_host:null,test_host:opts.origin,api_base:url("/api/agent/v1"),mcp_endpoint:url("/api/mcp"),data_source:"seed"};
+   if(opts.sessions.recordContact)await opts.sessions.recordContact(session.grant.connectionId,session.grant.employeeId,session.grant.revision);
    if(path==="/api/agent/v1/health")return jsonResponse(200,{ready:true,environment:platform.environment,data_source:platform.data_source,generated_at});
-   const tools=describePilotTools(opts.sessions,session).map(t=>({...t,input_schema:t.inputSchema,approval_level:t.risk==="draft"?"safe-zone":t.risk==="approval"?"approval-required":"safe-zone"}));
+   const tools=describePilotTools(opts.sessions,session);
    const routes=[
     {method:"GET",url:url("/api/agent/v1/bootstrap"),purpose:"First contact"},
     {method:"GET",url:url("/api/agent/v1/agent-pack"),purpose:"Current scoped agent handbook"},
