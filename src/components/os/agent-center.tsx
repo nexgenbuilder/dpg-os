@@ -19,6 +19,7 @@ async function requestCenter<T>(body?: object):Promise<T> {
     if(failure?.error?.code==="PILOT_DISABLED")throw new Error("External agent access is switched off in Lovable Cloud.");
     if(failure?.error?.code==="PILOT_UNAVAILABLE")throw new Error("Pilot startup failed. Ask the platform administrator to check the project, database login and private migrations.");
     if(failure?.error?.code==="HUMAN_CONFIRMATION_REQUIRED")throw new Error("Verify your authenticator before changing a connection. Sign in again if the session is older than 15 minutes.");
+    if(failure?.error?.code==="FORBIDDEN_ORIGIN")throw new Error("Agent Center is not authorized on this domain. Open DPG's official domain or its approved Lovable preview.");
     if(r.status===429)throw new Error("The pilot request budget is full. Try again in a minute.");
     if(r.status===401||r.status===403)throw new Error("Sign in with your enrolled employee account and verify your authenticator.");
     if(r.status===409)throw new Error("The connection or selected capabilities are not available. Refresh and retry.");
