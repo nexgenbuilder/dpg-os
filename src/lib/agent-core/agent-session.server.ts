@@ -51,17 +51,21 @@ export async function openPilotSession(deps: AgentSessionDependencies, credentia
     .filter(([name, operation]) => deps.reviewedTools.includes(name) && hasEmployeeOperation(roles,name) && (!("needsApproval" in operation) || operation.needsApproval !== true)));
   return { grant, registry, roles,context:effectiveContext };
 }
-export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
-  const session = await openPilotSession(deps, credential);
-  if (!session) return null;
+export function describePilotTools(deps: AgentSessionDependencies, session: NonNullable<Awaited<ReturnType<typeof openPilotSession>>>) {
   const tools = [...discoverGrantedReads(session.registry, session.grant.scopes),...(deps.ownerPreviewRegistry?discoverGrantedDrafts(session.registry,session.grant.scopes):[])].map(tool => {
     const operation = session.registry[tool.name];
     if (!operation) throw new Error("Missing operation definition.");
     return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
   });
   const actions=session.context&&deps.taskActionsEnabled&&permitsTaskRequests(session.roles,session.grant.scopes)?TASK_ACTION_TOOLS.map(t=>({...t,version:"1.0.0",inputSchema:operationInputSchema(t.inputSchema)})):[];
-  if(deps.recordContact)await deps.recordContact(session.grant.connectionId,session.grant.employeeId,session.grant.revision);
   return [...tools,...actions];
+}
+export async function listPilotTools(deps: AgentSessionDependencies, credential: unknown) {
+  const session = await openPilotSession(deps, credential);
+  if (!session) return null;
+  const tools=describePilotTools(deps,session);
+  if(deps.recordContact)await deps.recordContact(session.grant.connectionId,session.grant.employeeId,session.grant.revision);
+  return tools;
 }
 export async function runPilotTool(deps: AgentSessionDependencies, credential: unknown, name: string, input: unknown) {
   // Re-authenticate and rebuild the employee-scoped registry on every operation.
