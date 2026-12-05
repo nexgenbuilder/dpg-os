@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {calculateRevisionEdit} from "./revision-edit-calculation";
 import { prepareEstimateBundle } from "./estimate-bundle-persistence";
 import { calcEstimate } from "../estimating/calc";
 import { buildEstimateInput } from "../estimating/input";
@@ -64,7 +65,7 @@ const scope={name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_P
 const input={opportunity_id:opportunity,request_id:"fixture-estimate-001",name:"Patio",rate_selections:[],bundle:{scopes:[scope,{...scope,name:"Unselected option",commercial_class:"OPTIONAL" as const,selection:"NOT_INCLUDED" as const,lines:[{...line,unit_cost:null,basis:"UNKNOWN" as const}]}],project_factors:[factor("Mobilization",250)],selling_price:2500,targets:{materials:33.33,labor:33.33,profit:33.33}}};
 describe("Estimate transaction and catalog SQL — disposable database",()=>{
  let db:PGlite;
- beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));await db.exec(readSQL("estimate-revision-workflow.sql"));},30000);
+ beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));await db.exec(readSQL("estimate-revision-workflow.sql"));await db.exec(readSQL("estimate-revision-edits.sql"));},30000);
  afterEach(async()=>{await db?.close();});
  const payload=async(sql:string,args:unknown[])=> (await db.query<{payload:any}>(sql,args)).rows[0]?.payload;
  const save=async(value:unknown=input,call=execution,digest="fixture-digest",totals=prepareEstimateBundle(input).totals)=>payload("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key,digest,call,JSON.stringify(value),JSON.stringify(totals)]);
@@ -175,8 +176,36 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   expect(await revise()).toBeNull();
   expect((await db.query<{n:number}>("select count(*)::int as n from public.estimate_versions")).rows[0]?.n).toBe(1);
  },30000);
+ it("applies explicit reviewed catalog replacement and quantity edits atomically, rejects price drift, preserves original and replays",async()=>{
+  const original=await save();
+  const context=async(id:string)=>payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",id]);
+  const ctx=await context(original.version_id);
+  const revisionCall="88888888-8888-4888-8888-888888888888",editCall="99999999-9999-4999-8999-999999999999";
+  for(const [id,op] of [[revisionCall,"create_estimate_revision"],[editCall,"apply_estimate_revision_edits"]])await db.query("insert into dpg_agent_private.execution_events values ($1::uuid,$2::uuid,$3::uuid,$4,'started')",[id,connection,actor,op]);
+  const rev=await payload("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key,"fixture-digest",revisionCall,JSON.stringify({source_version_id:original.version_id,source_fingerprint:ctx.source_fingerprint,revision_reason:"Upgrade",request_id:"fixture-revision-edit"})]);
+  const source=await context(rev.version_id);
+  const selected=source.scopes.find((s:any)=>s.commercial_class==="BASE");
+  const l=source.lines.find((l:any)=>l.scope_id===selected.id);
+  const edit={source_version_id:rev.version_id,source_fingerprint:source.source_fingerprint,revision_reason:"Upgrade",changes:[{kind:"line_quantity" as const,record_id:l.id,value:120}],catalog_replacements:[{line_id:l.id,kind:"MATERIAL" as const,rate_id:"30000000-0000-4000-8000-000000000001",entity_id:"10000000-0000-4000-8000-000000000001",expected_unit_cost:12,expected_burden_factor:null,description:"Catalog pavers"}],price_mode:"TARGET_MARGIN" as const,price_value:33.33};
+  const plan=calculateRevisionEdit(source,edit);expect(plan.after).not.toBeNull();
+  const command={...edit,request_id:"fixture-edit-001"};
+  const apply=()=>payload("select dpg_agent_private.apply_estimate_revision_edits($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key,"fixture-digest",editCall,JSON.stringify(command),JSON.stringify(plan.after)]);
+  await db.exec("update public.vendor_material_rates set cost_per_unit=13 where id='30000000-0000-4000-8000-000000000001'");
+  await expect(apply()).rejects.toThrow(/Catalog rate unavailable or changed/);
+  expect((await context(rev.version_id)).source_fingerprint).toBe(source.source_fingerprint);
+  await db.exec("update public.vendor_material_rates set cost_per_unit=12 where id='30000000-0000-4000-8000-000000000001'");
+  const result=await apply();expect(result).toMatchObject({status:"DRAFT",catalog_verified_line_count:1,totals:plan.after,approved:false});
+  const current=await context(rev.version_id);
+  expect(current.lines.find((x:any)=>x.id===l.id)).toMatchObject({quantity:120,unit_cost:12,basis:"VERIFIED",description:"Catalog pavers",rate_snapshot:{cost_per_unit:12}});
+  const recalculated=calcEstimate(buildEstimateInput(current.scopes,current.lines,current.factors,Number(current.version.selling_price)));
+  expect(recalculated.projectedCost).toBe(plan.after!.projected_cost);
+  const pre=await payload("select dpg_agent_private.prepare_estimate_revision_edit($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key,"fixture-digest",editCall,JSON.stringify(command)]);
+  expect(pre.receipt).toMatchObject({replayed:true,version_id:rev.version_id});
+  expect(await apply()).toMatchObject({replayed:true,version_id:rev.version_id});
+  expect(Number((await db.query<any>("select unit_cost from public.estimate_cost_lines l join public.estimate_scopes s on s.id=l.scope_id where s.version_id=$1::uuid and s.commercial_class='BASE'",[original.version_id])).rows[0].unit_cost)).toBe(10);
+ },30000);
  it("does not allow ordinary API roles to execute private estimating functions",async()=>{
-  for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)","dpg_agent_private.read_estimate_revision_context(uuid,text,uuid)","dpg_agent_private.create_estimate_revision(uuid,text,uuid,jsonb)"]){
+  for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)","dpg_agent_private.read_estimate_revision_context(uuid,text,uuid)","dpg_agent_private.create_estimate_revision(uuid,text,uuid,jsonb)","dpg_agent_private.prepare_estimate_revision_edit(uuid,text,uuid,jsonb)","dpg_agent_private.apply_estimate_revision_edits(uuid,text,uuid,jsonb,jsonb)"]){
    const r=await db.query<{metadata:boolean;anon:boolean;authenticated:boolean}>("select has_function_privilege('dpg_agent_metadata',$1,'EXECUTE') as metadata,has_function_privilege('anon',$1,'EXECUTE') as anon,has_function_privilege('authenticated',$1,'EXECUTE') as authenticated",[signature]);
    expect(r.rows[0]).toEqual({metadata:true,anon:false,authenticated:false});
   }

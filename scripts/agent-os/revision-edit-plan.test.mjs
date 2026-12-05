@@ -20,3 +20,20 @@ test("fails closed for locked or original versions, wrong record, duplicate and 
  for(const s of [{...fixture(),version:{status:"APPROVED",source_version_id:"source"}},{...fixture(),version:{status:"DRAFT",source_version_id:null}}])assert.throws(()=>patchRevision(s,[c],"Edit"));
  for(const changes of [[c,c],[{...c,record_id:scope}],[{...c,record_id:labor}],[{...c,value:0}],[{kind:"labor_crew_size",record_id:labor,value:1.5}]])assert.throws(()=>patchRevision(fixture(),changes,"Edit"));
 });
+
+const rate="44444444-4444-4444-8444-444444444444",entity="55555555-5555-4555-8555-555555555555";
+const replacement={line_id:line,kind:"MATERIAL",rate_id:rate,entity_id:entity,expected_unit_cost:18,expected_burden_factor:null,description:"Natural stone"};
+test("explicit catalog substitution changes only the chosen line and remains conditional in preview",()=>{
+ const s=fixture(),p=patchRevision(s,[{kind:"line_quantity",record_id:line,value:120}],"Upgrade",[replacement]);
+ assert.equal(p.lines[0].description,"Natural stone");assert.equal(p.lines[0].quantity,120);assert.equal(p.lines[0].unit_cost,18);
+ assert.equal(p.lines[0].material_id,entity);assert.equal(p.lines[0].basis,"ESTIMATED");assert.deepEqual(p.lines[0].rate_snapshot,{});
+ assert.equal(p.lines[1].unit_cost,25);assert.equal(s.lines[0].unit_cost,10);assert.equal(p.catalogDetails[0].rate_id,rate);
+});
+test("labor replacements include explicit reviewed burden",()=>{
+ const p=patchRevision(fixture(),[],"Rate update",[{...replacement,line_id:labor,kind:"LABOR",expected_unit_cost:30,expected_burden_factor:.25,description:"Crew"}]);
+ assert.equal(p.lines[1].unit_cost,30);assert.equal(p.lines[1].burden_factor,.25);assert.equal(p.lines[1].labor_class_id,entity);
+});
+test("rejects conflicting, duplicate, invalid and mismatched catalog choices",()=>{
+ for(const r of [[replacement,replacement],[{...replacement,line_id:labor}],[{...replacement,expected_unit_cost:0}],[{...replacement,expected_burden_factor:.2}],[{...replacement,line_id:labor,kind:"LABOR"}]])assert.throws(()=>patchRevision(fixture(),[],"Upgrade",r));
+ assert.throws(()=>patchRevision(fixture(),[{kind:"line_unit_cost",record_id:line,value:12}],"Upgrade",[replacement]));
+});

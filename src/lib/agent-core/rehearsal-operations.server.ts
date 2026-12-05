@@ -25,13 +25,13 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
-  preview_estimate_revision_edits:defineOperation({description:"Preview targeted changes to an existing latest revision draft by exact scope or cost-line UUID. Explicit quantities, hourly crew duration/size, provisional unit costs and allowances; keep price, set price or target margin. Scope quantity never scales cost lines. No writes; catalog overrides are not verified.",inputSchema:revisionEditSchema,execute:async input=>{
+  preview_estimate_revision_edits:defineOperation({description:"Preview targeted changes to an existing latest revision draft by exact scope or cost-line UUID. Explicit quantities, hourly crew duration/size, provisional unit costs and allowances; keep price, set price or target margin. Scope quantity never scales cost lines. Optional explicit same-unit catalog replacements use reviewed prices and labor burden, conditional on commit verification. No writes.",inputSchema:revisionEditSchema,execute:async input=>{
     checkRevisionEdit(input);
     const r=await db.query<{payload:RevisionSnapshot|null}>("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,input.source_version_id]);
     if(!r[0]?.payload)throw Error("Revision unavailable.");
     return calculateRevisionEdit(r[0].payload,input);
   }}),
-  apply_estimate_revision_edits:defineOperation({description:"Apply reviewed targeted edits to the latest fictional revision draft, atomically updating its calculated totals and preserving the original. Requires the source fingerprint and unique retry ID. Use the preview first. Manual prices clear verified evidence. No approval or delivery.",inputSchema:revisionEditCommitSchema,execute:async(input,call)=>{
+  apply_estimate_revision_edits:defineOperation({description:"Apply reviewed targeted edits to the latest fictional revision draft, atomically updating its calculated totals and preserving the original. Requires the source fingerprint and unique retry ID. Use the preview first. Manual prices clear verified evidence; explicit catalog replacements are rechecked and snapshotted atomically at commit. No approval or delivery.",inputSchema:revisionEditCommitSchema,execute:async(input,call)=>{
     const {request_id,...edit}=input;checkRevisionEdit(edit);
     if(!/^[a-zA-Z0-9_-]{8,100}$/.test(request_id))throw Error("Invalid request identifier.");
     const args=[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)];
