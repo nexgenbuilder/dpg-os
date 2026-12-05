@@ -4,7 +4,7 @@ import {type ReadResult,type AuditSink} from "./executor.server";
 import {OPERATOR_VERSION} from "./registry";
 import {hasEmployeeOperation} from "./employee-packs";
 import {TASK_ACTION_TOOLS,TASK_PROPOSAL_SCOPE,TASK_PROPOSAL_TOOL,taskProposalSchema,taskStatusSchema} from "./external-task-contract";
-import type {Database} from "@/integrations/supabase/types";
+import {withReleaseSchema,type Database} from "@/lib/release-schema";
 type Row=Database["public"]["Tables"]["agent_task_requests"]["Row"];
 type Grant={employeeId:string;connectionId:string;revision:number;scopes:readonly string[]};
 export function permitsTaskRequests(roles:readonly string[],scopes?:readonly string[]){
@@ -24,7 +24,8 @@ export async function executeExternalTaskTool(ctx:BusinessOperationContext,grant
  try{await audit({...event,phase:"started"});}catch{return fail("AUDIT_UNAVAILABLE","Execution audit unavailable.","failed");}
  try{
   const id=parsed.data.request_id;
-  const load=()=>ctx.supabase.from("agent_task_requests").select("*").eq("id",id).eq("employee_id",grant.employeeId).eq("connection_id",grant.connectionId).eq("connection_revision",grant.revision).maybeSingle();
+  const db=withReleaseSchema(ctx.supabase);
+  const load=()=>db.from("agent_task_requests").select("*").eq("id",id).eq("employee_id",grant.employeeId).eq("connection_id",grant.connectionId).eq("connection_revision",grant.revision).maybeSingle();
   let existing=await load();
   if(existing.error)throw Error("Unable to check request.");
   if(name===TASK_PROPOSAL_TOOL){
@@ -33,7 +34,7 @@ export async function executeExternalTaskTool(ctx:BusinessOperationContext,grant
    const dueAt=new Date(due).toISOString();
    if(!existing.data){
     if(due<=Date.now())throw new z.ZodError([{code:"custom",path:[],message:"Deadline must be in future"}]);
-    const r=await ctx.supabase.from("agent_task_requests").insert({id,employee_id:grant.employeeId,connection_id:grant.connectionId,connection_revision:grant.revision,title,description,priority:v.priority,due_at:dueAt});
+    const r=await db.from("agent_task_requests").insert({id,employee_id:grant.employeeId,connection_id:grant.connectionId,connection_revision:grant.revision,title,description,priority:v.priority,due_at:dueAt});
     if(r.error&&r.error.code!=="23505")throw Error("Unable to save request.");
     existing=await load();
    }
@@ -49,19 +50,20 @@ export async function executeExternalTaskTool(ctx:BusinessOperationContext,grant
  }
 }
 export async function readOwnTaskRequests(ctx:BusinessOperationContext){
- const r=await ctx.supabase.from("agent_task_requests").select("*").eq("employee_id",ctx.userId).order("created_at",{ascending:false}).order("id").limit(25);
+ const r=await withReleaseSchema(ctx.supabase).from("agent_task_requests").select("*").eq("employee_id",ctx.userId).order("created_at",{ascending:false}).order("id").limit(25);
  if(r.error)throw Error("Task request storage unavailable.");
  return (r.data??[]).map(v=>({...format(v),connectionId:v.connection_id,connectionRevision:v.connection_revision}));
 }
 export async function decideExternalTask(ctx:BusinessOperationContext,requestId:string,decision:"APPROVED"|"REJECTED",findConnection:(id:string)=>Promise<{employeeId:string;status:string;expiresAt:number;revision:number;scopes:readonly string[]}|null>){
- const r=await ctx.supabase.from("agent_task_requests").select("*").eq("id",requestId).eq("employee_id",ctx.userId).maybeSingle();
+ const db=withReleaseSchema(ctx.supabase);
+ const r=await db.from("agent_task_requests").select("*").eq("id",requestId).eq("employee_id",ctx.userId).maybeSingle();
  if(r.error||!r.data||!permitsTaskRequests(ctx.roles))return null;
  const v=r.data;
  if(v.status===decision)return format(v);
  if(v.status!=="PENDING"||Date.parse(v.expires_at)<=Date.now())return null;
  const c=await findConnection(v.connection_id);
  if(!c||c.employeeId!==ctx.userId||c.status!=="active"||c.expiresAt<=Date.now()||c.revision!==v.connection_revision||!c.scopes.includes(TASK_PROPOSAL_SCOPE))return null;
- const updated=await ctx.supabase.from("agent_task_requests").update({status:decision}).eq("id",v.id).eq("employee_id",ctx.userId).eq("status","PENDING").select("*").maybeSingle();
+ const updated=await db.from("agent_task_requests").update({status:decision}).eq("id",v.id).eq("employee_id",ctx.userId).eq("status","PENDING").select("*").maybeSingle();
  if(updated.error||!updated.data)return null;
  return format(updated.data);
 }

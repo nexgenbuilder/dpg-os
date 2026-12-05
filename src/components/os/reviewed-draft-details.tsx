@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {supabase} from "@/integrations/supabase/client";
+import {supabase} from "@/lib/release-client";
 import {useOsSession} from "@/lib/os-session";
 export function ReviewedDraftDetails({id}:{id:string}){
  const {data:session}=useOsSession();

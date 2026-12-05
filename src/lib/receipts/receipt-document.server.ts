@@ -1,6 +1,7 @@
 import {PDFDocument} from "pdf-lib";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database} from "@/integrations/supabase/types";
+import {withReleaseSchema} from "@/lib/release-schema";
 import {matchesReceiptFormat,type ReceiptMime} from "./receipt-draft-source";
 export async function validateReceiptDocument(bytes:Uint8Array,mime:ReceiptMime){
  if(!matchesReceiptFormat(bytes,mime))throw Error("Receipt format does not match its contents or exceeds 4 MB.");
@@ -14,6 +15,6 @@ export async function validateReceiptDocument(bytes:Uint8Array,mime:ReceiptMime)
 }
 export async function requirePdfRelease(db:SupabaseClient<Database>){
  if(process.env["DPG_RECEIPT_PDF_ENABLED"]!=="yes")throw Error("PDF processing is disabled pending acceptance. Use a receipt image.");
- const r=await db.from("receipt_pdf_release").select("enabled").eq("singleton",true).single();
+ const r=await withReleaseSchema(db).from("receipt_pdf_release").select("enabled").eq("singleton",true).single();
  if(r.error||r.data?.enabled!==true)throw Error("PDF processing is disabled pending acceptance.");
 }

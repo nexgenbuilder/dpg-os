@@ -38,7 +38,19 @@ type Plan = Stamp & {
 type Publication = Stamp & {
   id: string; expense_id: string; plan_id: string; revision: number; project_totals: Json;
 };
+type DraftReview = {
+  communication_id: string; author_id: string; recipient_to: string; recipient_cc: string | null;
+  subject: string; body: string; related_type: string; related_id: string;
+  contact_id: string | null; reviewed_at: string;
+};
+type AgentTaskRequest = {
+  id: string; employee_id: string; connection_id: string; connection_revision: number;
+  title: string; description: string; priority: LiveDatabase["public"]["Enums"]["priority_level"];
+  due_at: string; status: string; created_at: string; expires_at: string; decided_at: string | null;
+};
 type PendingTables = {
+  agent_task_requests: Table<AgentTaskRequest, Pick<AgentTaskRequest, "id" | "employee_id" | "connection_id" | "connection_revision" | "title" | "description" | "priority" | "due_at"> & Partial<AgentTaskRequest>>;
+  communication_draft_reviews: Table<DraftReview, Pick<DraftReview, "communication_id" | "author_id" | "recipient_to" | "subject" | "body" | "related_type" | "related_id"> & Partial<DraftReview>>;
   expense_receipts: Table<Receipt, Pick<Receipt, "expense_id" | "storage_path" | "sha256" | "reviewed" | "created_by"> & Partial<Receipt>>;
   expense_receipt_drafts: Table<ReceiptDraft, Pick<ReceiptDraft, "id" | "source_sha256" | "source_mime" | "source_size" | "review"> & Partial<ReceiptDraft>>;
   expense_receipt_allocation_plans: Table<Plan, Pick<Plan, "expense_id" | "revision" | "assignments" | "note"> & Partial<Plan>>;
@@ -65,6 +77,11 @@ type PendingTables = {
   }, { period_id: string; expense_id: string; reviewed_expense: Json; note: string }>;
 };
 type PendingViews = {
+  expense_project_cost_rows: View<{
+    id: string; expense_id: string; project_id: string | null; amount: number;
+    vendor: string; category: string; expense_date: string; receipt_url: string | null;
+    allocation_revision: number;
+  }>;
   expense_receipt_draft_queue: View<ReceiptDraft & { status: string; original_retained: boolean }>;
   workforce_current_days: View<{
     id: string; employee_id: string; work_date: string; hourly_rate_cents: number;
