@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {createOwnerBridge,createCloudOwnerStores,type OwnerBridge} from "./cloud-owner-runtime.server";
+import {createOwnerBridge,createCloudOwnerStores,createCloudOwnerPilotRuntime,cloudOwnerOrigins,permitsCloudOwnerOrigin,type OwnerBridge} from "./cloud-owner-runtime.server";
 const owner="11111111-1111-4111-8111-111111111111";
 const apiUrl="https://c--00000000-0000-4000-8000-000000000000-prod.lovable.cloud";
 describe("owner HTTPS bridge",()=>{
@@ -41,5 +41,33 @@ describe("owner HTTPS bridge",()=>{
     expect(bridge).toHaveBeenCalledWith("create",expect.objectContaining({connectionId:owner,credentialId:owner,scopes:["crm.read"]}));
     expect(await stores.connections.revoke(owner,owner,1,now)).toBe(true);
     expect(bridge).toHaveBeenLastCalledWith("revoke",{connectionId:owner,revision:1});
+  });
+});
+
+describe("DPG cloud preview origin policy",()=>{
+  const api="https://c--09d87aa4-5279-4383-a5dd-b13dbe17f622-prod.lovable.cloud";
+  const production="https://dpgoutdoorliving.com";
+  const preview="https://id-preview--6f174d28-fe1f-4acb-9b6f-013c8c4e5f80.lovable.app";
+  it("pins preview access to this backend and canonical origin",()=>{
+    expect(cloudOwnerOrigins(api,production)).toEqual([production,preview]);
+    expect(cloudOwnerOrigins(apiUrl,production)).toEqual([production]);
+    expect(cloudOwnerOrigins(api,"https://example.invalid")).toEqual(["https://example.invalid"]);
+    const allowed=cloudOwnerOrigins(api,production);
+    expect(permitsCloudOwnerOrigin(new Request(preview+"/api/agent/admin"),allowed)).toBe(true);
+    expect(permitsCloudOwnerOrigin(new Request(preview+"/api/agent/admin",{headers:{origin:production}}),allowed)).toBe(false);
+    expect(permitsCloudOwnerOrigin(new Request("https://other.lovable.app/api/agent/admin"),allowed)).toBe(false);
+  });
+  it("allows setup and discovery to reach authentication but not preview execution",async()=>{
+    const runtime=createCloudOwnerPilotRuntime({apiUrl:api,serviceKey:"sb_secret_fixture",ownerId:owner,
+      origin:production,encryptionKey:"a".repeat(64),reviewedTools:["sales_pipeline"]});
+    for(const host of [production,preview]){
+      expect((await runtime.center(new Request(host+"/api/agent/admin"))).status).toBe(401);
+      expect((await runtime.operator(new Request(host+"/api/agent/v1/tools"))).status).toBe(401);
+    }
+    const rejected=await runtime.center(new Request("https://other.lovable.app/api/agent/admin"));
+    expect(rejected.status).toBe(403);
+    expect(await rejected.json()).toEqual({error:{code:"FORBIDDEN_ORIGIN"}});
+    expect((await runtime.operator(new Request(preview+"/api/agent/v1/execute",{method:"POST"}))).status).toBe(403);
+    expect((await runtime.mcp(new Request(preview+"/api/mcp",{method:"POST"}))).status).toBe(403);
   });
 });
