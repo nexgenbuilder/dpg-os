@@ -3,11 +3,13 @@ on:
   push:
     branches: ['agent-os/task-batch-validation']
   pull_request:
-    branches: ['migration/independent-platform']
+    branches: ['main']
     paths:
       - 'src/lib/agent-core/**'
       - 'src/lib/estimating/**'
       - 'docs/agent-os/**'
+      - 'scripts/agent-os/**'
+      - '.github/workflows/agent-os-isolated-regression.yml'
       - 'bun.lock'
       - 'package.json'
 permissions:
@@ -16,6 +18,20 @@ concurrency:
   group: agent-regression-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify runtime and run dependency-free regressions
+        run: |
+          node --version
+          node --experimental-strip-types --test scripts/agent-os/revision-edit-plan.test.mjs scripts/agent-os/proposal-preview-gate.test.mjs scripts/agent-os/owner-pilot-smoke.test.mjs
   isolated:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -23,11 +39,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Run standalone revision edit tests
-        run: node --experimental-strip-types --test scripts/agent-os/revision-edit-plan.test.mjs scripts/agent-os/proposal-preview-gate.test.mjs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
       - name: Install pinned Bun
-        run: npm install --global bun@1.3.3
+        run: |
+          npm install --global bun@1.3.3
+          bun --version
       - name: Install locked dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Run isolated regression tests
-        run: bun run test -- src/lib/agent-core/task-batch-sql.test.ts src/lib/agent-core/rehearsal-operations.test.ts src/lib/estimating/calc.test.ts src/lib/agent-core/estimate-bundle-preview.test.ts src/lib/agent-core/estimate-bundle-persistence.test.ts src/lib/agent-core/estimate-bundle-sql.test.ts src/lib/agent-core/proposal-preview.test.ts
+        run: bun run test src/lib/agent-core/task-batch-sql.test.ts src/lib/agent-core/rehearsal-operations.test.ts src/lib/estimating/calc.test.ts src/lib/estimating/proposal.test.ts src/lib/agent-core/estimate-bundle-preview.test.ts src/lib/agent-core/estimate-bundle-persistence.test.ts src/lib/agent-core/estimate-bundle-sql.test.ts src/lib/agent-core/proposal-preview.test.ts src/lib/agent-core/employee-packs.test.ts
