@@ -22,7 +22,8 @@ describe("agent discovery input contracts", () => {
     expect(schema.properties?.["cost"]).toEqual({type:"number",description:"Cost"});
   });
   it("rejects constraints and optional fields it cannot faithfully express", () => {
-    expect(() => operationInputSchema(z.object({x:z.string().min(1)}).strict())).toThrow();
+    expect(operationInputSchema(z.object({x:z.string().min(1).max(200)}).strict()).properties?.["x"]).toEqual({type:"string",minLength:1,maxLength:200});
+    expect(() => operationInputSchema(z.object({x:z.string().email()}).strict())).toThrow();
     expect(() => operationInputSchema(z.object({x:z.string().optional()}).strict())).toThrow();
     expect(() => operationInputSchema(z.object({x:z.string()}))).toThrow();
   });
