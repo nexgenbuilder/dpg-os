@@ -2,7 +2,7 @@ import {z} from "zod";
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -21,6 +21,14 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  search_workspace:defineOperation({description:"Find records across eight permitted modules by UUID, code, name or keyword. Exact codes and IDs rank first. Choose all or one module; start offset 0, 30 results per page with total and has_more. Each module enforces its own read scope.",inputSchema:z.object({query:z.string().min(2).max(150),module:z.enum(["all","customers","opportunities","projects","invoices","estimates","materials","workforce","tasks"]),offset:z.number().int().min(0).max(100000)}).strict(),execute:async({query,module,offset})=>{
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.search_rehearsal_records($1::uuid,$2,$3,$4,$5::integer) as payload",[key.credentialId,key.digest,query,module,offset]);
+    if(!r[0]?.payload)throw Error("Workspace search unavailable.");return r[0].payload;
+  }}),
+  read_operational_priorities:defineOperation({description:"Return today's authorized action priorities: overdue tasks, sales follow-ups, past-target projects, overdue receivables and unconfirmed past workdays. Includes complete counts, up to 10 records per category and explicit omitted scopes. No writes or external messages.",inputSchema:z.object({}).strict(),execute:async()=>{
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_rehearsal_priorities($1::uuid,$2) as payload",[key.credentialId,key.digest]);
+    if(!r[0]?.payload)throw Error("Operational priorities unavailable.");return r[0].payload;
+  }}),
   read_project_context:defineOperation({description:"Retrieve a linked project dossier by exact UUID, project code or unique name. Includes permitted customer, opportunity, financial, task, milestone, estimate, material and workforce sections in one request. Omitted sections explicitly identify missing scopes; details capped at 20 per section.",inputSchema:z.object({project:z.string().min(1).max(200)}).strict(),execute:async({project})=>{
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_project_context($1::uuid,$2,$3) as payload",[key.credentialId,key.digest,project]);
     if(!r[0]?.payload)throw Error("Project context unavailable.");return r[0].payload;
