@@ -4,9 +4,13 @@ import { z } from "zod";
  * Fail closed for unknown constructs instead of advertising an inaccurate schema.
  * Runtime Zod validation remains authoritative. */
 export type ToolJsonSchema = {
-  type?: "object" | "string" | "number" | "null";
+  type?: "object" | "string" | "number" | "integer" | "null";
   description?: string;
   enum?: string[];
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  exclusiveMaximum?: number;
   minLength?: number;
   maxLength?: number;
   properties?: Record<string, ToolJsonSchema>;
@@ -24,8 +28,13 @@ function convert(schema: z.ZodTypeAny): ToolJsonSchema {
       else throw new Error("Unsupported string constraint.");
     }
   } else if (schema instanceof z.ZodNumber) {
-    if (schema._def.checks.length) throw new Error("Unsupported number constraint.");
     result = { type: "number" };
+    for(const check of schema._def.checks){
+      if(check.kind==="int")result.type="integer";
+      else if(check.kind==="min" && check.inclusive)result.minimum=Math.max(result.minimum??-Infinity,check.value);
+      else if(check.kind==="max" && check.inclusive)result.maximum=Math.min(result.maximum??Infinity,check.value);
+      else throw new Error("Unsupported number constraint.");
+    }
   } else if (schema instanceof z.ZodEnum) {
     result = { type: "string", enum: [...schema.options] };
   } else if (schema instanceof z.ZodNullable) {
