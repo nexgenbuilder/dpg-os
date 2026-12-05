@@ -26,11 +26,12 @@ CREATE FUNCTION dpg_agent_private.rehearsal_actor(p_key uuid,p_digest text,p_sco
 $$;
 CREATE TABLE public.opportunities(id uuid PRIMARY KEY,opportunity_code text,stage text,contact_id uuid,property_id uuid);
 CREATE TABLE public.measurement_units(code text PRIMARY KEY,is_active boolean);
-CREATE TABLE public.estimates(id uuid PRIMARY KEY,estimate_code text UNIQUE,name text,opportunity_id uuid REFERENCES public.opportunities(id),contact_id uuid,property_id uuid,description text,created_by uuid);
-CREATE TABLE public.estimate_versions(id uuid PRIMARY KEY,estimate_id uuid REFERENCES public.estimates(id),version_number int,status text CHECK(status='DRAFT'),selling_price numeric,projected_cost numeric,projected_profit numeric,projected_margin numeric,projected_markup numeric,notes text,created_by uuid);
-CREATE TABLE public.estimate_scopes(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),name text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),execution_method text,commercial_class text,is_selected boolean,sort_order int);
-CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric,material_id uuid,vendor_id uuid,labor_class_id uuid,subcontractor_id uuid,rate_snapshot jsonb);
-CREATE TABLE public.estimate_factor_applications(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),scope_id uuid REFERENCES public.estimate_scopes(id),cost_line_id uuid REFERENCES public.estimate_cost_lines(id),name text,factor_type text,value numeric,calculation_mode text,applies_to text,sort_order int,CHECK(factor_type<>'UNIT_BASED' OR scope_id IS NOT NULL OR cost_line_id IS NOT NULL));
+CREATE TABLE public.estimates(id uuid PRIMARY KEY,estimate_code text UNIQUE,name text,opportunity_id uuid REFERENCES public.opportunities(id),contact_id uuid,property_id uuid,description text,created_by uuid,is_archived boolean DEFAULT false);
+CREATE TABLE public.estimate_versions(id uuid PRIMARY KEY,estimate_id uuid REFERENCES public.estimates(id),version_number int,status text CHECK(status='DRAFT'),selling_price numeric,projected_cost numeric,projected_profit numeric,projected_margin numeric,projected_markup numeric,notes text,created_by uuid,source_version_id uuid,revision_reason text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),locked_at timestamptz,approved_at timestamptz,approved_by uuid,accepted_at timestamptz,sent_at timestamptz,proposal_branding jsonb,UNIQUE(estimate_id,version_number));
+CREATE TABLE public.estimate_scopes(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),name text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),execution_method text,commercial_class text,is_selected boolean,sort_order int,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric,material_id uuid,vendor_id uuid,labor_class_id uuid,subcontractor_id uuid,rate_snapshot jsonb,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+CREATE TABLE public.estimate_factor_applications(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),scope_id uuid REFERENCES public.estimate_scopes(id),cost_line_id uuid REFERENCES public.estimate_cost_lines(id),name text,factor_type text,value numeric,calculation_mode text,applies_to text,sort_order int,created_at timestamptz DEFAULT now(),CHECK(factor_type<>'UNIT_BASED' OR scope_id IS NOT NULL OR cost_line_id IS NOT NULL));
+CREATE TABLE public.audit_events(actor_id uuid,action text,record_type text,record_id uuid,record_label text,previous_value text,new_value text);
 CREATE TABLE public.materials(id uuid PRIMARY KEY,name text,sku text,is_active boolean);
 CREATE TABLE public.vendors(id uuid PRIMARY KEY,name text,is_active boolean);
 CREATE TABLE public.vendor_material_rates(id uuid PRIMARY KEY,material_id uuid,vendor_id uuid,unit_code text,cost_per_unit numeric,effective_date date,expiration_date date,is_current boolean);
@@ -63,7 +64,7 @@ const scope={name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_P
 const input={opportunity_id:opportunity,request_id:"fixture-estimate-001",name:"Patio",rate_selections:[],bundle:{scopes:[scope,{...scope,name:"Unselected option",commercial_class:"OPTIONAL" as const,selection:"NOT_INCLUDED" as const,lines:[{...line,unit_cost:null,basis:"UNKNOWN" as const}]}],project_factors:[factor("Mobilization",250)],selling_price:2500,targets:{materials:33.33,labor:33.33,profit:33.33}}};
 describe("Estimate transaction and catalog SQL — disposable database",()=>{
  let db:PGlite;
- beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));},30000);
+ beforeEach(async()=>{db=new PGlite();await db.exec(fixture);await db.exec(readSQL("find-estimate-rates.sql"));await db.exec(readSQL("estimate-bundle-workflow.sql"));await db.exec(readSQL("estimate-revision-workflow.sql"));},30000);
  afterEach(async()=>{await db?.close();});
  const payload=async(sql:string,args:unknown[])=> (await db.query<{payload:any}>(sql,args)).rows[0]?.payload;
  const save=async(value:unknown=input,call=execution,digest="fixture-digest",totals=prepareEstimateBundle(input).totals)=>payload("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key,digest,call,JSON.stringify(value),JSON.stringify(totals)]);
@@ -126,6 +127,48 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   const labor={...value,rate_selections:[{...selection,kind:"LABOR" as const,rate_id:"50000000-0000-4000-8000-000000000001",entity_id:"40000000-0000-4000-8000-000000000001"}],bundle:{...value.bundle,scopes:[{...scope,lines:[{...line,line_type:"LABOR" as const,unit_code:"HOUR",unit_cost:25,burden_factor:.1}]}]}};
   await expect(save(labor,execution,"fixture-digest",prepareEstimateBundle(labor).totals)).rejects.toThrow(/Catalog rate unavailable or changed/);
   expect(await count()).toBe(0);
+ },30000);
+ it("creates a new draft revision, remaps children, retains evidence, and replays the receipt",async()=>{
+  const original=await save();
+  const source=original.version_id;
+  await db.query("update public.estimate_versions set proposal_branding=$1::jsonb where id=$2::uuid",['{"company_name":"Frozen"}',source]);
+  const ctx=await payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",source]);
+  expect(ctx.scopes).toHaveLength(2);
+  const call="88888888-8888-4888-8888-888888888888";
+  await db.query("insert into dpg_agent_private.execution_events values ($1::uuid,$2::uuid,$3::uuid,'create_estimate_revision','started')",[call,connection,actor]);
+  const args={source_version_id:source,source_fingerprint:ctx.source_fingerprint,revision_reason:"Revised layout",request_id:"fixture-revision-1"};
+  const revise=(value:unknown=args)=>payload("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key,"fixture-digest",call,JSON.stringify(value)]);
+  const result=await revise();
+  expect(result).toMatchObject({source_version_id:source,version_number:2,status:"DRAFT",pricing_status:"COPIED_NOT_REVALIDATED",approved:false,sent:false,scope_count:2,line_count:2});
+  expect(result.version_id).not.toBe(source);
+  const versions=(await db.query<any>("select id,source_version_id,version_number,proposal_branding from public.estimate_versions order by version_number")).rows;
+  expect(versions[0].proposal_branding).toEqual({company_name:"Frozen"});
+  expect(versions[1]).toMatchObject({source_version_id:source,proposal_branding:null});
+  const cloned=await payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",result.version_id]);
+  const oldCost=calcEstimate(buildEstimateInput(ctx.scopes,ctx.lines,ctx.factors,Number(ctx.version.selling_price)));
+  const newCost=calcEstimate(buildEstimateInput(cloned.scopes,cloned.lines,cloned.factors,Number(cloned.version.selling_price)));
+  expect(newCost.projectedCost).toBe(oldCost.projectedCost);
+  expect(cloned.lines.every((l:any)=>cloned.scopes.some((s:any)=>s.id===l.scope_id))).toBe(true);
+  expect(cloned.factors.every((f:any)=>!f.cost_line_id||cloned.lines.some((l:any)=>l.id===f.cost_line_id))).toBe(true);
+  expect(await revise()).toMatchObject({version_id:result.version_id,replayed:true});
+  await expect(revise({...args,revision_reason:"different"})).rejects.toThrow(/different input/);
+  await expect(revise({...args,request_id:"fixture-revision-2"})).rejects.toThrow(/latest estimate version/);
+  expect(await count()).toBe(1);
+ },30000);
+ it("rejects a source changed after review, missing audit and missing draft permission",async()=>{
+  const original=await save();
+  const source=original.version_id;
+  const ctx=await payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",source]);
+  const call="88888888-8888-4888-8888-888888888888";
+  const args={source_version_id:source,source_fingerprint:ctx.source_fingerprint,revision_reason:"Update costs",request_id:"fixture-revision-3"};
+  const revise=()=>payload("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key,"fixture-digest",call,JSON.stringify(args)]);
+  await expect(revise()).rejects.toThrow(/Missing execution audit/);
+  await db.query("insert into dpg_agent_private.execution_events values ($1::uuid,$2::uuid,$3::uuid,'create_estimate_revision','started')",[call,connection,actor]);
+  await db.query("update public.estimate_cost_lines set unit_cost=99 where scope_id in (select id from public.estimate_scopes where version_id=$1::uuid)",[source]);
+  await expect(revise()).rejects.toThrow(/Source estimate changed/);
+  await db.exec("update dpg_agent_private.fixture_grants set scopes=ARRAY['estimating.read','finance.read','materials.read','crm.read']");
+  expect(await revise()).toBeNull();
+  expect((await db.query<{n:number}>("select count(*)::int as n from public.estimate_versions")).rows[0]?.n).toBe(1);
  },30000);
  it("does not allow ordinary API roles to execute either private function",async()=>{
   for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)"]){

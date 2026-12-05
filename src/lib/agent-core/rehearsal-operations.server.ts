@@ -4,8 +4,8 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
-export const REHEARSAL_DRAFT_NAMES=["create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
+export const REHEARSAL_READ_NAMES=["read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_DRAFT_NAMES=["create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
  const key=parseAgentCredential(credential);if(!key)return {};
@@ -23,6 +23,16 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  read_estimate_revision_context:defineOperation({description:"Read one complete latest fictional estimate version, including saved scopes, lines, factors, pricing evidence and a source fingerprint. Use the version UUID, not the estimate UUID. Rejects oversized or obsolete versions; no writes.",inputSchema:z.object({source_version_id:target}).strict(),execute:async({source_version_id})=>{
+    if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(source_version_id))throw Error("Invalid source version.");
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,source_version_id]);
+    if(!r[0]?.payload)throw Error("Estimate revision context unavailable.");return r[0].payload;
+  }}),
+  create_estimate_revision:defineOperation({description:"Clone a reviewed latest fictional estimate version into a new draft under the same estimate, preserving scopes, cost lines, factors and historical price snapshots. Supply the source fingerprint and revision reason. Atomic and retry-safe; no source changes, repricing, approval or delivery. Subsequent edits are separate.",inputSchema:z.object({source_version_id:target,source_fingerprint:z.string().min(32).max(32),revision_reason:z.string().min(1).max(500),request_id:requestId}).strict(),execute:async(input,call)=>{
+    if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.source_version_id)||!/^[a-f0-9]{32}$/.test(input.source_fingerprint)||!/^[a-zA-Z0-9_-]{8,100}$/.test(input.request_id)||!input.revision_reason.trim())throw Error("Invalid revision request.");
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
+    if(!r[0]?.payload)throw Error("Estimate revision permission unavailable.");return r[0].payload;
+  }}),
   find_estimate_rates:defineOperation({description:"Find current catalog candidates for up to 20 material, labor or subcontract rate requests in a single call. Use exact units and choose explicitly among candidates; no automatic rate selection or unit conversion.",inputSchema:z.object({requests:z.array(z.object({kind:z.enum(["MATERIAL","LABOR","SUBCONTRACT"]),query:z.string().min(2).max(100),unit_code:z.string().min(1).max(30)}).strict()).min(1).max(20)}).strict(),execute:async({requests})=>{
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.find_estimate_rates($1::uuid,$2,$3::jsonb) as payload",[key.credentialId,key.digest,JSON.stringify(requests)]);
     if(!r[0]?.payload)throw Error("Rate discovery unavailable.");return r[0].payload;

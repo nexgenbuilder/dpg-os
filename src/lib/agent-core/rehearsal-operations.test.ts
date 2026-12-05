@@ -12,9 +12,9 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(12);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(13);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
-  expect(discoverGrantedDrafts(registry,full)).toHaveLength(5);
+  expect(discoverGrantedDrafts(registry,full)).toHaveLength(6);
  });
  it("writes only on the explicit draft path with authorized scopes",async()=>{
   const key=createAgentCredential();
@@ -106,4 +106,17 @@ it("uses the audited draft path and calculates the estimate summary server-side"
  const r=await executeGrantedDraft(registry,grant,"create_estimate_bundle",input,audit);
  expect(r.status).toBe("completed");expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_bundle"),[key.credentialId,key.digest,r.executionId,expect.any(String),JSON.stringify({selling_price:2000,projected_cost:1100,projected_profit:900,margin_percent:45,markup_percent:81.82})]);
+});
+
+it("routes a reviewed source revision only through the audited draft path",async()=>{
+ const key=createAgentCredential(),query=vi.fn(async()=>[{payload:{version_id:"new",status:"DRAFT"}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:full},audit=vi.fn(async()=>{});
+ const input={source_version_id:"11111111-1111-4111-8111-111111111111",source_fingerprint:"a".repeat(32),revision_reason:"Revise patio scope",request_id:"fixture-rev-1"};
+ expect((await executeGrantedRead(registry,grant,"create_estimate_revision",input,audit)).status).toBe("rejected");
+ expect((await executeGrantedDraft(registry,{...grant,scopes:base},"create_estimate_revision",input,audit)).status).toBe("rejected");
+ expect(query).not.toHaveBeenCalled();
+ const result=await executeGrantedDraft(registry,grant,"create_estimate_revision",input,audit);
+ expect(result.status).toBe("completed");
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_revision"),[key.credentialId,key.digest,result.executionId,JSON.stringify(input)]);
 });
