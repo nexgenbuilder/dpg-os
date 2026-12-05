@@ -81,6 +81,41 @@ $release_guard$;
 -- table access, business data, or client-selected identities. Every operation
 -- is scoped to the active, database-designated owner. Atomic operations retain
 -- the transaction boundaries of the native PostgreSQL stores.
+-- Managed Cloud retains column grants but restricts USAGE on auth. Keep
+-- identity verification in one private administrator-owned boolean function.
+-- It has no dynamic SQL, no returned auth records, and no business-data
+-- operations. The designated owner is checked for every call. Do not grant
+-- auth schema access to the metadata/runtime roles.
+CREATE FUNCTION dpg_agent_private.verify_cloud_owner_identity(
+  p_owner uuid,p_session uuid,p_require_session boolean
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path='' SET row_security=on AS $identity$
+ SELECT coalesce(
+   p_owner IS NOT NULL AND p_require_session IS NOT NULL
+   AND EXISTS (
+     SELECT 1 FROM dpg_agent_private.pilot_owner o
+     JOIN auth.users u ON u.id=o.employee_id
+     JOIN public.profiles p ON p.id=u.id AND p.is_active
+     JOIN public.user_roles r ON r.user_id=u.id AND r.role::text='owner_admin'
+     WHERE o.employee_id=p_owner AND u.deleted_at IS NULL
+       AND NOT coalesce(u.is_anonymous,false)
+       AND (u.banned_until IS NULL OR u.banned_until<=statement_timestamp())
+   )
+   AND (NOT p_require_session OR (
+     p_session IS NOT NULL AND EXISTS (
+       SELECT 1 FROM auth.sessions s
+       WHERE s.id=p_session AND s.user_id=p_owner
+         AND (s.not_after IS NULL OR s.not_after>statement_timestamp())
+         AND s.created_at BETWEEN statement_timestamp()-interval '15 minutes' AND statement_timestamp()
+     )
+   )),false);
+$identity$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION dpg_agent_private.verify_cloud_owner_identity(uuid,uuid,boolean)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION dpg_agent_private.verify_cloud_owner_identity(uuid,uuid,boolean)
+ TO dpg_agent_metadata;
+--> statement-breakpoint
 CREATE FUNCTION public.dpg_owner_agent_bridge(p_owner uuid,p_operation text,p_args jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path='' SET row_security=on AS $bridge$
@@ -100,15 +135,7 @@ BEGIN
      OR jsonb_typeof(p_args)<>'object' OR octet_length(p_args::text)>65536 THEN
     RAISE EXCEPTION 'Invalid owner bridge request' USING ERRCODE='22023';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM dpg_agent_private.pilot_owner o
-    JOIN auth.users u ON u.id=o.employee_id
-    JOIN public.profiles p ON p.id=u.id AND p.is_active
-    JOIN public.user_roles r ON r.user_id=u.id AND r.role::text='owner_admin'
-    WHERE o.employee_id=p_owner AND u.deleted_at IS NULL
-      AND NOT coalesce(u.is_anonymous,false)
-      AND (u.banned_until IS NULL OR u.banned_until<=v_now)
-  ) THEN
+  IF NOT dpg_agent_private.verify_cloud_owner_identity(p_owner,NULL,false) THEN
     IF p_operation IN ('owner','session','health') THEN RETURN 'false'::jsonb; END IF;
     RAISE EXCEPTION 'Owner bridge unavailable' USING ERRCODE='42501';
   END IF;
@@ -116,12 +143,7 @@ BEGIN
   IF p_operation IN ('health','owner') THEN
     RETURN 'true'::jsonb;
   ELSIF p_operation='session' THEN
-    RETURN to_jsonb(EXISTS (
-      SELECT 1 FROM auth.sessions s
-      WHERE s.id=(p_args->>'sessionId')::uuid AND s.user_id=p_owner
-        AND (s.not_after IS NULL OR s.not_after>v_now)
-        AND s.created_at BETWEEN v_now-interval '15 minutes' AND v_now
-    ));
+    RETURN to_jsonb(dpg_agent_private.verify_cloud_owner_identity(p_owner,(p_args->>'sessionId')::uuid,true));
   ELSIF p_operation='snapshot' THEN
     -- Durable/OAuth connections are intentionally not administered by this
     -- owner-only legacy pilot. Do not hide them or imply they can be managed.
@@ -236,10 +258,8 @@ BEGIN
         AND c.expires_at>=v_expires AND v_expires>v_now AND v_expires<=v_now+interval '15 minutes'
         AND NOT EXISTS(SELECT 1 FROM dpg_agent_private.durable_consents g WHERE g.connection_id=c.id)
       FOR UPDATE;
-    IF v_id IS NULL OR NOT EXISTS (
-      SELECT 1 FROM auth.sessions s WHERE s.id=(p_args->>'sessionId')::uuid AND s.user_id=p_owner
-        AND (s.not_after IS NULL OR s.not_after>v_now)
-        AND s.created_at BETWEEN v_now-interval '15 minutes' AND v_now
+    IF v_id IS NULL OR NOT dpg_agent_private.verify_cloud_owner_identity(
+      p_owner,(p_args->>'sessionId')::uuid,true
     ) THEN RETURN 'false'::jsonb; END IF;
     INSERT INTO dpg_agent_private.delegations AS d
       (connection_id,employee_id,session_id,connection_revision,ciphertext,expires_at)
@@ -332,7 +352,9 @@ END;
 $owner_bridge_transfer$;
 --> statement-breakpoint
 DO $owner_bridge_security$
-DECLARE f oid := 'public.dpg_owner_agent_bridge(uuid,text,jsonb)'::regprocedure;
+DECLARE
+  f oid := 'public.dpg_owner_agent_bridge(uuid,text,jsonb)'::regprocedure;
+  identity_f oid := 'dpg_agent_private.verify_cloud_owner_identity(uuid,uuid,boolean)'::regprocedure;
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
       WHERE p.oid=f AND r.rolname='dpg_agent_metadata' AND p.prosecdef
@@ -340,7 +362,16 @@ BEGIN
     OR has_function_privilege('anon',f,'EXECUTE')
     OR has_function_privilege('authenticated',f,'EXECUTE')
     OR NOT has_function_privilege('service_role',f,'EXECUTE')
-    OR has_any_column_privilege('dpg_agent_metadata','public.tasks','SELECT') THEN
+    OR has_any_column_privilege('dpg_agent_metadata','public.tasks','SELECT')
+    OR has_function_privilege('anon',identity_f,'EXECUTE')
+    OR has_function_privilege('authenticated',identity_f,'EXECUTE')
+    OR has_function_privilege('service_role',identity_f,'EXECUTE')
+    OR NOT has_function_privilege('dpg_agent_metadata',identity_f,'EXECUTE')
+    OR NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
+      WHERE p.oid=identity_f AND p.prosecdef AND r.rolname NOT IN ('dpg_agent_metadata','dpg_agent_runtime','anon','authenticated','service_role')
+        AND has_schema_privilege(r.rolname,'auth','USAGE')
+        AND has_column_privilege(r.rolname,'auth.users','id','SELECT')
+        AND has_column_privilege(r.rolname,'auth.sessions','id','SELECT')) THEN
     RAISE EXCEPTION 'Owner HTTPS bridge security check failed';
   END IF;
 END;
@@ -421,7 +452,7 @@ RESET ROLE;
 ROLLBACK TO SAVEPOINT cloud_owner_acceptance;
 RELEASE SAVEPOINT cloud_owner_acceptance;
 
-INSERT INTO drizzle.__drizzle_migrations (hash,created_at) VALUES ('dbe72c3d2b84d9a711ae9d0a0b652568628cbea35974f3283806b1dac7feec12',1796342400053);
+INSERT INTO drizzle.__drizzle_migrations (hash,created_at) VALUES ('dc90c0ad2942f9ad80ec356530cf3a477ec6ad8c483310bc4d34ee2418cf20a1',1796342400053);
 DO $release_guard$
 BEGIN
  IF (SELECT count(*) FROM drizzle.__drizzle_migrations)<>66 OR EXISTS ((SELECT hash::text,created_at::bigint FROM drizzle.__drizzle_migrations) EXCEPT ALL (SELECT * FROM (VALUES
@@ -490,7 +521,7 @@ BEGIN
  ('4932eb1dc365528882c657426cafab69b4882aef21154ebc0966105135eb960d'::text,1796342400050::bigint),
  ('f944ff9ee6fda46625496c3cda7789a75edc66eb4ac5e506fcdb781b94838cd1'::text,1796342400051::bigint),
  ('b765e03c4b9a1d09aac43587217b8ae73d9460fbac45a329a2323ccf0fad7d12'::text,1796342400052::bigint),
- ('dbe72c3d2b84d9a711ae9d0a0b652568628cbea35974f3283806b1dac7feec12'::text,1796342400053::bigint)
+ ('dc90c0ad2942f9ad80ec356530cf3a477ec6ad8c483310bc4d34ee2418cf20a1'::text,1796342400053::bigint)
  ) AS expected(hash,stamp))) THEN RAISE EXCEPTION 'DPG postflight history mismatch'; END IF;
 END;
 $release_guard$;
