@@ -1,11 +1,13 @@
 import {z} from "zod";
+import {revisionEditSchema,revisionEditCommitSchema,calculateRevisionEdit,checkRevisionEdit} from "./revision-edit-calculation";
+import type {RevisionSnapshot} from "./revision-edit-plan";
 import {estimateBundleSchema,prepareEstimateBundle} from "./estimate-bundle-persistence";
 import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-preview";
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
-export const REHEARSAL_DRAFT_NAMES=["create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
+export const REHEARSAL_READ_NAMES=["preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
  const key=parseAgentCredential(credential);if(!key)return {};
@@ -23,6 +25,23 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  preview_estimate_revision_edits:defineOperation({description:"Preview targeted changes to an existing latest revision draft by exact scope or cost-line UUID. Explicit quantities, hourly crew duration/size, provisional unit costs and allowances; keep price, set price or target margin. Scope quantity never scales cost lines. No writes; catalog overrides are not verified.",inputSchema:revisionEditSchema,execute:async input=>{
+    checkRevisionEdit(input);
+    const r=await db.query<{payload:RevisionSnapshot|null}>("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,input.source_version_id]);
+    if(!r[0]?.payload)throw Error("Revision unavailable.");
+    return calculateRevisionEdit(r[0].payload,input);
+  }}),
+  apply_estimate_revision_edits:defineOperation({description:"Apply reviewed targeted edits to the latest fictional revision draft, atomically updating its calculated totals and preserving the original. Requires the source fingerprint and unique retry ID. Use the preview first. Manual prices clear verified evidence. No approval or delivery.",inputSchema:revisionEditCommitSchema,execute:async(input,call)=>{
+    const {request_id,...edit}=input;checkRevisionEdit(edit);
+    if(!/^[a-zA-Z0-9_-]{8,100}$/.test(request_id))throw Error("Invalid request identifier.");
+    const args=[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)];
+    const pre=await db.query<{payload:{receipt?:unknown;snapshot?:RevisionSnapshot}|null}>("select dpg_agent_private.prepare_estimate_revision_edit($1::uuid,$2,$3::uuid,$4::jsonb) as payload",args);
+    if(pre[0]?.payload?.receipt)return pre[0].payload.receipt;
+    const snapshot=pre[0]?.payload?.snapshot;if(!snapshot)throw Error("Revision edit unavailable.");
+    const plan=calculateRevisionEdit(snapshot,edit);if(!plan.after)throw Error("Resolve missing costs and invalid pricing before saving.");
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.apply_estimate_revision_edits($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[...args,JSON.stringify(plan.after)]);
+    if(!r[0]?.payload)throw Error("Revision edit unavailable.");return r[0].payload;
+  }}),
   read_estimate_revision_context:defineOperation({description:"Read one complete latest fictional estimate version, including saved scopes, lines, factors, pricing evidence and a source fingerprint. Use the version UUID, not the estimate UUID. Rejects oversized or obsolete versions; no writes.",inputSchema:z.object({source_version_id:target}).strict(),execute:async({source_version_id})=>{
     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(source_version_id))throw Error("Invalid source version.");
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,source_version_id]);
