@@ -57,7 +57,14 @@ export function readPlatformSettings() {
   if(!cloudApiUrl){
     dbUrl=required("DPG_AGENT_METADATA_DATABASE_URL");
     const parsed=new URL(dbUrl);
-    if(parsed.hostname!==`db.${ref}.supabase.co`||parsed.username!=="dpg_agent_runtime"||
+    const direct=parsed.hostname===`db.${ref}.supabase.co`&&
+      parsed.username==="dpg_agent_runtime"&&(!parsed.port||parsed.port==="5432");
+    // Supavisor's custom-login username includes the project ref. Require the
+    // exact pooler hostname supplied in the project's Connect dialog.
+    const poolerHost=process.env["DPG_AGENT_POOLER_HOST"]?.trim();
+    const pooled=!!poolerHost&&/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(poolerHost)&&
+      parsed.hostname===poolerHost&&parsed.username===`dpg_agent_runtime.${ref}`&&parsed.port==="5432";
+    if((!direct&&!pooled)||!["postgresql:","postgres:"].includes(parsed.protocol)||!parsed.password||
        parsed.search||parsed.hash||parsed.pathname!=="/postgres")throw new Error("Invalid pilot database.");
   }
   return { ownerId, origin, key, reviewed, dbUrl,teamMode,cloudApiUrl };
