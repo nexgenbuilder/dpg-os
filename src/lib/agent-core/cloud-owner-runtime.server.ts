@@ -7,6 +7,7 @@ import { listPilotTools, runPilotTool, type AgentSessionDependencies } from "./a
 import { createMcpHandler } from "./mcp-http.server";
 import { createOperatorHandler } from "./operator-http.server";
 import { createHumanMutationVerifier } from "./platform-session.server";
+import { jsonResponse } from "./transport-utils";
 
 export type OwnerBridgeOperation =
   | "health" | "owner" | "session" | "snapshot" | "credential" | "connection"
@@ -109,6 +110,19 @@ export function createCloudOwnerStores(bridge: OwnerBridge, ownerId: string) {
   return {connections,delegations,employeeLookup,isSessionActive,audit,reserveRequest,recordContact,reader,isDurableConnection};
 }
 
+// Explicitly pin the managed preview to this company's verified backend.
+const DPG_CLOUD_API="https://c--09d87aa4-5279-4383-a5dd-b13dbe17f622-prod.lovable.cloud";
+const DPG_PRODUCTION_ORIGIN="https://dpgoutdoorliving.com";
+const DPG_PREVIEW_ORIGIN="https://id-preview--6f174d28-fe1f-4acb-9b6f-013c8c4e5f80.lovable.app";
+export function cloudOwnerOrigins(apiUrl:string,origin:string) {
+  return apiUrl===DPG_CLOUD_API&&origin===DPG_PRODUCTION_ORIGIN
+    ? [origin,DPG_PREVIEW_ORIGIN] : [origin];
+}
+export function permitsCloudOwnerOrigin(request:Request,allowedOrigins:readonly string[]) {
+  const target=new URL(request.url).origin;
+  const origin=request.headers.get("origin");
+  return allowedOrigins.includes(target)&&(origin===null||origin===target);
+}
 let minute=-1,requests=0;
 /** Cloud pilot is deliberately owner-only and short-lived. Employee enrollment,
  * durable credentials, OAuth and approved actions require their own reviewed
@@ -119,9 +133,14 @@ export function createCloudOwnerPilotRuntime(input:{
 }) {
   const bridge=createOwnerBridge(input);
   const stores=createCloudOwnerStores(bridge,input.ownerId);
-  const allowedOrigins=[input.origin];
-  const allowRequest=async(request:Request)=>{
-    if(new URL(request.url).origin!==input.origin)return false;
+  const allowedOrigins=cloudOwnerOrigins(input.apiUrl,input.origin);
+  const productionOrigins=[input.origin];
+  // Origin validation is distinct from throttling: never report it as 429.
+  // Only setup and credential discovery are accessible on the pinned preview.
+  const guard=(handler:(request:Request)=>Promise<Response>,origins:readonly string[]) =>
+    async(request:Request)=>permitsCloudOwnerOrigin(request,origins)
+      ? handler(request) : jsonResponse(403,{error:{code:"FORBIDDEN_ORIGIN"}});
+  const allowRequest=async(_request:Request)=>{
     const current=Math.floor(Date.now()/60000);
     if(current!==minute){minute=current;requests=0;}
     return ++requests<=120;
@@ -133,12 +152,13 @@ export function createCloudOwnerPilotRuntime(input:{
     reserveRequest:stores.reserveRequest,recordContact:stores.recordContact,
     reviewedTools:input.reviewedTools,teamMode:false,taskActionsEnabled:false};
   return {
-    center:createAgentCenterHandler({delegation,reader:stores.reader,employeeLookup:stores.employeeLookup,
+    center:guard(createAgentCenterHandler({delegation,reader:stores.reader,employeeLookup:stores.employeeLookup,
       allowedOrigins,reviewedTools:input.reviewedTools,teamMode:false,taskActionsEnabled:false,
       isDurableConnection:stores.isDurableConnection,allowRequest,
-      verifyHumanMutation:createHumanMutationVerifier(stores.employeeLookup,stores.isSessionActive,false)}),
-    operator:createOperatorHandler({sessions,allowRequest}),
-    mcp:createMcpHandler({allowedOrigins,allowRequest,list:token=>listPilotTools(sessions,token),
-      call:(token,name,args)=>runPilotTool(sessions,token,name,args)}),
+      verifyHumanMutation:createHumanMutationVerifier(stores.employeeLookup,stores.isSessionActive,false)}),allowedOrigins),
+    operator:async(request:Request)=>guard(createOperatorHandler({sessions,allowRequest}),
+      new URL(request.url).pathname==="/api/agent/v1/tools"?allowedOrigins:productionOrigins)(request),
+    mcp:guard(createMcpHandler({allowedOrigins:productionOrigins,allowRequest,list:token=>listPilotTools(sessions,token),
+      call:(token,name,args)=>runPilotTool(sessions,token,name,args)}),productionOrigins),
   };
 }
