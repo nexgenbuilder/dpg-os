@@ -5,6 +5,7 @@ import { authenticatePilotConnection, type ConnectionStore, type EmployeeLookup 
 import type { BusinessOperationContext } from "./context.server";
 import { buildBusinessOperations } from "./operations.server";
 import { discoverGrantedReads, executeGrantedRead, type AuditSink } from "./executor.server";
+import type {createOwnerPreviewRegistry} from "./owner-preview.server";
 import { operationInputSchema } from "./tool-schema";
 
 /**
@@ -14,6 +15,7 @@ import { operationInputSchema } from "./tool-schema";
  */
 export type AgentSessionDependencies = {
   store: ConnectionStore;
+  ownerPreviewRegistry?:ReturnType<typeof createOwnerPreviewRegistry>;
   employeeLookup: EmployeeLookup;
   employeeContext: (employeeId: string, connectionId: string) => Promise<BusinessOperationContext | null>;
   audit: AuditSink;
@@ -27,6 +29,15 @@ export type AgentSessionDependencies = {
 export async function openPilotSession(deps: AgentSessionDependencies, credential: unknown) {
   const grant = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential,Date.now(),deps.teamMode===true);
   if (!grant) return null;
+  if(deps.ownerPreviewRegistry){
+    if(deps.teamMode)return null;
+    const registry=await deps.ownerPreviewRegistry(grant,credential);
+    if(!registry||!await deps.reserveRequest(grant.connectionId,grant.employeeId))return null;
+    const employee=await deps.employeeLookup(grant.employeeId);
+    if(!employee?.active||employee.userId!==grant.employeeId||!employee.roles.includes("owner_admin"))return null;
+    const roles=recognizedRoles(employee.roles);
+    return {grant,registry:Object.fromEntries(Object.entries(registry).filter(([name])=>hasEmployeeOperation(roles,name))),roles,context:null};
+  }
   const context = await deps.employeeContext(grant.employeeId, grant.connectionId);
   if (!context || context.userId !== grant.employeeId || !(deps.teamMode?recognizedRoles(context.roles).length>0:context.roles.includes("owner_admin") && context.isAdmin)) return null;
   if (!(await deps.reserveRequest(grant.connectionId, grant.employeeId))) return null;
@@ -47,7 +58,7 @@ export async function listPilotTools(deps: AgentSessionDependencies, credential:
     if (!operation) throw new Error("Missing operation definition.");
     return { ...tool, inputSchema: operationInputSchema(operation.inputSchema) };
   });
-  const actions=deps.taskActionsEnabled&&permitsTaskRequests(session.roles,session.grant.scopes)?TASK_ACTION_TOOLS.map(t=>({...t,version:"1.0.0",inputSchema:operationInputSchema(t.inputSchema)})):[];
+  const actions=session.context&&deps.taskActionsEnabled&&permitsTaskRequests(session.roles,session.grant.scopes)?TASK_ACTION_TOOLS.map(t=>({...t,version:"1.0.0",inputSchema:operationInputSchema(t.inputSchema)})):[];
   if(deps.recordContact)await deps.recordContact(session.grant.connectionId,session.grant.employeeId,session.grant.revision);
   return [...tools,...actions];
 }
@@ -55,14 +66,21 @@ export async function runPilotTool(deps: AgentSessionDependencies, credential: u
   // Re-authenticate and rebuild the employee-scoped registry on every operation.
   const session = await openPilotSession(deps, credential);
   if (!session) return null;
-  const taskAction=deps.taskActionsEnabled===true&&TASK_ACTION_TOOLS.some(t=>t.name===name);
+  const taskAction=!!session.context&&deps.taskActionsEnabled===true&&TASK_ACTION_TOOLS.some(t=>t.name===name);
   const policyName=taskAction?"create_task":name;
-  const result = taskAction?await executeExternalTaskTool(session.context,session.grant,name,input,deps.audit):await executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
+  const result = taskAction&&session.context?await executeExternalTaskTool(session.context,session.grant,name,input,deps.audit):await executeGrantedRead(session.registry, session.grant, name, input, deps.audit);
   // A credential revoked, rotated or demoted during an in-flight read must not
   // receive the result. This cannot cancel an already executed database read.
   const current = await authenticatePilotConnection(deps.store, deps.employeeLookup, credential,Date.now(),deps.teamMode===true);
   if (!current || current.connectionId !== session.grant.connectionId || current.employeeId !== session.grant.employeeId ||
       current.revision !== session.grant.revision || [...current.scopes].sort().join("|") !== [...session.grant.scopes].sort().join("|")) return null;
+  if(deps.ownerPreviewRegistry){
+    const registry=await deps.ownerPreviewRegistry(current,credential);
+    const employee=await deps.employeeLookup(current.employeeId);
+    if(!registry||!employee?.active||employee.userId!==current.employeeId||!employee.roles.includes("owner_admin")||recognizedRoles(employee.roles).join("|")!==session.roles.join("|")||(result.status==="completed"&&(!Object.hasOwn(registry,name)||!hasEmployeeOperation(employee.roles,name))))return null;
+    if(result.status==="completed"&&deps.recordContact)await deps.recordContact(current.connectionId,current.employeeId,current.revision);
+    return result;
+  }
   const finalContext = await deps.employeeContext(current.employeeId, current.connectionId);
   if (!finalContext || finalContext.userId !== current.employeeId || !(deps.teamMode?recognizedRoles(finalContext.roles).length>0:finalContext.isAdmin && finalContext.roles.includes("owner_admin")) || (result.status==="completed"&&!hasEmployeeOperation(finalContext.roles,policyName))) return null;
   const employee=await deps.employeeLookup(current.employeeId);
