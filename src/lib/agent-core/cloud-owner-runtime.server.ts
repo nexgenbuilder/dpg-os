@@ -23,8 +23,16 @@ export function createOwnerBridge(input: {
 }): OwnerBridge {
   const api = new URL(input.apiUrl);
   if (api.protocol !== "https:" || api.origin !== input.apiUrl || api.username || api.password ||
-      !/^c--[0-9a-f-]{36}-prod\.lovable\.cloud$/.test(api.hostname) || !input.serviceKey ||
-      input.serviceKey.startsWith("sb_publishable_")) throw new Error("Invalid cloud bridge configuration.");
+      !/^c--[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-prod\.lovable\.cloud$/.test(api.hostname))
+    throw new Error("Invalid cloud bridge configuration.");
+  if (!input.serviceKey.startsWith("sb_secret_")) {
+    let role:unknown;
+    try {
+      const claims=JSON.parse(Buffer.from(input.serviceKey.split(".")[1]??"","base64url").toString("utf8"));
+      role=claims.role;
+    } catch {}
+    if(role!=="service_role")throw new Error("Cloud bridge requires the built-in server credential.");
+  }
   const endpoint = api.origin + "/rest/v1/rpc/dpg_owner_agent_bridge";
   const headers = { apikey: input.serviceKey, "content-type": "application/json",
     ...(!input.serviceKey.startsWith("sb_secret_") ? { authorization: "Bearer " + input.serviceKey } : {}) };
