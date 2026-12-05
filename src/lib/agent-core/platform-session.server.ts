@@ -43,6 +43,25 @@ export function createPlatformSessionVerifier(db: MetadataSql, pilotOwnerId: str
   return { employeeLookup, isSessionActive, verifyHumanMutation:createHumanMutationVerifier(employeeLookup,isSessionActive,teamMode) };
 }
 
+/** Hosted Supabase restricts auth schema USAGE even for a column-limited
+ * custom role. Use the reviewed, private boolean identity helper installed by
+ * 0065 over the native PostgreSQL connection. No service key or HTTP bridge
+ * is needed, and no auth records are returned to the runtime. Owner-only. */
+export function createPrivateOwnerSessionVerifier(db:MetadataSql,pilotOwnerId:string) {
+  const verify=async(employeeId:string,sessionId:string|null,requireSession:boolean)=>{
+    if(employeeId!==pilotOwnerId)return false;
+    const rows=await db.query<{active:boolean}>(
+      "select dpg_agent_private.verify_cloud_owner_identity($1::uuid,$2::uuid,$3::boolean) as active",
+      [employeeId,sessionId,requireSession?"true":"false"],
+    );
+    return rows[0]?.active===true;
+  };
+  const employeeLookup=async(employeeId:string)=>
+    await verify(employeeId,null,false)?{userId:employeeId,roles:["owner_admin"],active:true}:null;
+  const isSessionActive=async(employeeId:string,sessionId:string)=>verify(employeeId,sessionId,true);
+  return {employeeLookup,isSessionActive,verifyHumanMutation:createHumanMutationVerifier(employeeLookup,isSessionActive,false)};
+}
+
 /** Both native and managed runtimes enforce the same fresh human MFA check. */
 export function createHumanMutationVerifier(
   employeeLookup: import("./connections.server").EmployeeLookup,
