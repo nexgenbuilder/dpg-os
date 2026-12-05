@@ -4,7 +4,7 @@ import {createNativeOAuthRuntime} from "./native-oauth-runtime.server";
 import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified} from "./pilot-gates.server";
 import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
-import { createPlatformSessionVerifier } from "./platform-session.server";
+import { createPlatformSessionVerifier,createPrivateOwnerSessionVerifier } from "./platform-session.server";
 import { createPilotRuntime } from "./pilot-runtime.server";
 import { EXECUTIVE_TOOLS } from "./executive-pack";
 import { createCloudOwnerPilotRuntime } from "./cloud-owner-runtime.server";
@@ -95,7 +95,7 @@ export async function getPlatformPilotRuntime() {
     if (roles[0]?.safe !== true) throw new Error("Unsafe database login.");
     return true;
   };
-  const verifier = createPlatformSessionVerifier(db, ownerId,teamMode);
+  const verifier = teamMode ? createPlatformSessionVerifier(db,ownerId,true) : createPrivateOwnerSessionVerifier(db,ownerId);
   return {
     ...createPilotRuntime({
       db,
