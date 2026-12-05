@@ -29,6 +29,7 @@ export type AgentTaskReview={requestId:string;connectionId:string;connectionRevi
 export type CompanyAgentConnection=Omit<AgentCenterConnection,"provider">&{provider:string;employeeId:string;revision:number};
 export type CompanyAgentOverview={connections:CompanyAgentConnection[];truncated:boolean;disconnectHistory:{id:string;actorId:string;employeeId:string;connectionId:string;reason:string;createdAt:string}[]};
 export type AgentCenterSnapshot = {
+  streamlinedOwnerPilot?:boolean;
   companyAgents?:CompanyAgentOverview;
   durableRuntimeEnabled?:boolean;
   nativeOAuthEnabled?:boolean;
