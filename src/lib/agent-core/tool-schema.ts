@@ -4,13 +4,16 @@ import { z } from "zod";
  * Fail closed for unknown constructs instead of advertising an inaccurate schema.
  * Runtime Zod validation remains authoritative. */
 export type ToolJsonSchema = {
-  type?: "object" | "string" | "number" | "integer" | "null";
+  type?: "object" | "string" | "number" | "integer" | "array" | "null";
   description?: string;
   enum?: string[];
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
   exclusiveMaximum?: number;
+  items?: ToolJsonSchema;
+  minItems?: number;
+  maxItems?: number;
   minLength?: number;
   maxLength?: number;
   properties?: Record<string, ToolJsonSchema>;
@@ -35,6 +38,11 @@ function convert(schema: z.ZodTypeAny): ToolJsonSchema {
       else if(check.kind==="max" && check.inclusive)result.maximum=Math.min(result.maximum??Infinity,check.value);
       else throw new Error("Unsupported number constraint.");
     }
+  } else if (schema instanceof z.ZodArray) {
+    result = {type:"array",items:convert(schema.element)};
+    if(schema._def.exactLength!==null)throw Error("Unsupported exact array length.");
+    if(schema._def.minLength)result.minItems=schema._def.minLength.value;
+    if(schema._def.maxLength)result.maxItems=schema._def.maxLength.value;
   } else if (schema instanceof z.ZodEnum) {
     result = { type: "string", enum: [...schema.options] };
   } else if (schema instanceof z.ZodNullable) {
