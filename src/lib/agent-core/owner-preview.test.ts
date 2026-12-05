@@ -62,3 +62,32 @@ describe("Independent streamlined owner pilot",()=>{
   await expect(registry!["sales_pipeline"]!.invoke({},{toolCallId:"test"})).rejects.toThrow("Invalid owner report records.");
  });
 });
+
+it("publishes all three owner tools through both real HTTP handlers with a valid operator key",async()=>{
+ const {createOperatorHandler}=await import("./operator-http.server");
+ const {createMcpHandler,MCP_PROTOCOL_VERSION}=await import("./mcp-http.server");
+ const {listPilotTools,runPilotTool}=await import("./agent-session.server");
+ const key=createAgentCredential(), now=Date.now(), scopes=["crm.read","projects.read","finance.read","work.read"];
+ const connection={id:connectionId,employeeId:owner,provider:"muse" as const,label:"Fixture",scopes,status:"active" as const,expiresAt:now+86400000,revision:1};
+ const credential={id:key.credentialId,connectionId,digest:key.digest,expiresAt:connection.expiresAt,revokedAt:null};
+ const query=vi.fn(async(_statement:string,params:readonly unknown[])=>[{payload:params[2]==="discover"?{ok:true}:{opportunities:[],projects:[],invoices:[],payments:[],tasks:[],leads:[],matches:[]}}]);
+ const deps:import("./agent-session.server").AgentSessionDependencies={
+  store:{create:async()=>{},findByCredentialId:async(id)=>id===key.credentialId?{connection,credential}:null,findByConnectionId:async()=>connection,revoke:async()=>false,rotate:async()=>false},
+  employeeLookup:async()=>({userId:owner,roles:["owner_admin"],active:true}),
+  employeeContext:async()=>null,ownerPreviewRegistry:createOwnerPreviewRegistry({query} as unknown as MetadataSql,names),audit:async()=>{},reserveRequest:async()=>true,reviewedTools:names
+ };
+ const origin="https://example.invalid",authorization="Bearer "+key.token, allowRequest=async()=>true;
+ const operator=createOperatorHandler({sessions:deps,allowRequest});
+ const response=await operator(new Request(origin+"/api/agent/v1/tools",{headers:{authorization}}));
+ expect(response.status).toBe(200);
+ const payload=await response.json();
+ expect(payload.tools.map((t:{name:string})=>t.name).sort()).toEqual([...names].sort());
+ expect(payload.tools.find((t:{name:string})=>t.name==="project_financials").inputSchema.properties.project).toEqual({type:"string",minLength:1,maxLength:200});
+ const mcp=createMcpHandler({allowRequest,allowedOrigins:[origin],list:token=>listPilotTools(deps,token),call:(token,name,args)=>runPilotTool(deps,token,name,args)});
+ const call=await mcp(new Request(origin+"/api/mcp",{method:"POST",headers:{authorization,"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":MCP_PROTOCOL_VERSION},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list",params:{}})}));
+ expect(call.status).toBe(200);
+ expect((await call.json()).result.tools).toHaveLength(3);
+ const read=await operator(new Request(origin+"/api/agent/v1/execute",{method:"POST",headers:{authorization,"content-type":"application/json"},body:JSON.stringify({name:"business_snapshot",input:{}})}));
+ expect(read.status).toBe(200);
+ expect(await read.json()).toMatchObject({status:"completed",result:{pipeline:{open_opportunities:0}}});
+});
