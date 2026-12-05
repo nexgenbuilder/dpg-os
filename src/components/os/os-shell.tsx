@@ -1,6 +1,5 @@
 import { MessageCircle } from "lucide-react";
 import { useTeamUnread } from "@/lib/team/use-team-unread";
-import { AssistantLauncher } from "./assistant-panel";
 import { FirstLoginPasswordModal } from "./first-login-password-modal";
 import { PortalTour } from "./portal-tour";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -372,7 +371,6 @@ export function OsShell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
-        <AssistantLauncher />
         {session ? (
           <>
             <FirstLoginPasswordModal open={session.mustChangePassword} userId={session.userId} />
