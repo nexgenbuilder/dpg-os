@@ -197,3 +197,16 @@ describe("Hosted native owner session verification",()=>{
     expect(await verifier.isSessionActive(owner,session)).toBe(false);
   });
 });
+
+it("returns bounded diagnostics rather than raw configuration or driver errors",async()=>{
+  const {PilotStartupError,classifyPilotFailure}=await import("./transport-utils");
+  vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL","not-a-url");
+  expect(()=>readPlatformSettings()).toThrow("Invalid pilot database URL syntax");
+  expect(classifyPilotFailure({code:"28P01",message:"secret fixture"})).toBe("PILOT_DB_AUTH");
+  expect(classifyPilotFailure({code:"ENOTFOUND",message:"secret fixture"})).toBe("PILOT_DB_NETWORK");
+  expect(classifyPilotFailure({code:"42501",message:"secret fixture"})).toBe("PILOT_DB_SCHEMA");
+  const dispatch=createAgentDispatcher(async()=>{throw new PilotStartupError("PILOT_CONFIG_DB_HOST","Invalid pilot database pooler hostname.");},()=>false);
+  const r=await dispatch(new Request("https://example.invalid/api/agent/admin"));
+  expect(r.status).toBe(503);
+  expect(await r.json()).toEqual({error:{code:"PILOT_CONFIG_DB_HOST"}});
+});
