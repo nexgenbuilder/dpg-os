@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(10);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(12);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(4);
  });
@@ -81,4 +81,16 @@ it("routes a bounded task plan only through the audited draft path",async()=>{
  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_rehearsal_task_batch"),[key.credentialId,key.digest,result.executionId,JSON.stringify(input)]);
  expect(audit).toHaveBeenCalledWith(expect.objectContaining({phase:"started",executionId:result.executionId}));
  expect(audit).toHaveBeenCalledWith(expect.objectContaining({phase:"completed",executionId:result.executionId}));
+});
+
+it("routes a batch of catalog lookups in one scoped query",async()=>{
+ const key=createAgentCredential();const query=vi.fn(async()=>[{payload:{requests:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const requests=[{kind:"MATERIAL",query:"Pavers",unit_code:"SQFT"},{kind:"LABOR",query:"Crew",unit_code:"HOUR"}];
+ const grant={employeeId:"owner",connectionId:"connection",scopes:base};const audit=vi.fn(async()=>{});
+ expect((await executeGrantedRead(registry,{...grant,scopes:["estimating.read"]},"find_estimate_rates",{requests},audit)).status).toBe("rejected");
+ expect(query).not.toHaveBeenCalled();
+ expect((await executeGrantedRead(registry,grant,"find_estimate_rates",{requests},audit)).status).toBe("completed");
+ expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("find_estimate_rates"),[key.credentialId,key.digest,JSON.stringify(requests)]);
 });

@@ -1,8 +1,9 @@
 import {z} from "zod";
+import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-preview";
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -21,6 +22,11 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  find_estimate_rates:defineOperation({description:"Find current catalog candidates for up to 20 material, labor or subcontract rate requests in a single call. Use exact units and choose explicitly among candidates; no automatic rate selection or unit conversion.",inputSchema:z.object({requests:z.array(z.object({kind:z.enum(["MATERIAL","LABOR","SUBCONTRACT"]),query:z.string().min(2).max(100),unit_code:z.string().min(1).max(30)}).strict()).min(1).max(20)}).strict(),execute:async({requests})=>{
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.find_estimate_rates($1::uuid,$2,$3::jsonb) as payload",[key.credentialId,key.digest,JSON.stringify(requests)]);
+    if(!r[0]?.payload)throw Error("Rate discovery unavailable.");return r[0].payload;
+  }}),
+  preview_estimate_bundle:defineOperation({description:"Calculate a hypothetical multi-scope estimate using the existing DPG cost engine. Missing DPG prices block totals. Supplied costs remain unverified; no records are saved or approved.",inputSchema:estimatePreviewSchema,execute:async input=>previewEstimateBundle(input)}),
   search_workspace:defineOperation({description:"Find records across eight permitted modules by UUID, code, name or keyword. Exact codes and IDs rank first. Choose all or one module; start offset 0, 30 results per page with total and has_more. Each module enforces its own read scope.",inputSchema:z.object({query:z.string().min(2).max(150),module:z.enum(["all","customers","opportunities","projects","invoices","estimates","materials","workforce","tasks"]),offset:z.number().int().min(0).max(100000)}).strict(),execute:async({query,module,offset})=>{
     const r=await db.query<{payload:unknown}>("select dpg_agent_private.search_rehearsal_records($1::uuid,$2,$3,$4,$5::integer) as payload",[key.credentialId,key.digest,query,module,offset]);
     if(!r[0]?.payload)throw Error("Workspace search unavailable.");return r[0].payload;

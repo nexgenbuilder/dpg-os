@@ -1,0 +1,29 @@
+import {describe,it,expect} from "vitest";
+import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-preview";
+import {operationInputSchema} from "./tool-schema";
+const line={line_type:"MATERIAL" as const,responsibility:"DPG" as const,description:"Pavers",quantity:100,unit_code:"SQFT",unit_cost:10,waste_factor:0.1,burden_factor:0,crew_size:1,duration:1,allowance_amount:null,basis:"ESTIMATED" as const,source_ref:"Fixture only",factors:[]};
+const scope={name:"Patio",quantity:100,unit_code:"SQFT",execution_method:"SELF_PERFORM" as const,commercial_class:"BASE" as const,selection:"INCLUDED" as const,lines:[line],factors:[]};
+const input={scopes:[scope],project_factors:[],selling_price:2000,targets:{materials:33.33,labor:33.33,profit:33.33}};
+describe("Estimate bundle preview",()=>{
+ it("publishes a strict bounded discovery schema",()=>{expect(operationInputSchema(estimatePreviewSchema).properties?.["scopes"]).toMatchObject({minItems:1,maxItems:10});});
+ it("uses waste and labor burden through the existing financial engine",()=>{
+  const r=previewEstimateBundle({...input,scopes:[{...scope,lines:[line,{...line,line_type:"LABOR",description:"Crew",unit_code:"HOUR",unit_cost:25,waste_factor:0,burden_factor:0.2,crew_size:2,duration:8}]}]});
+  expect(r.totals).toMatchObject({projected_cost:1580,projected_profit:420,margin_percent:21});
+  expect(r).toMatchObject({verified:false,approved:false,saved:false});
+ });
+ it("withholds complete totals when a selected DPG cost is missing",()=>{
+  const r=previewEstimateBundle({...input,scopes:[{...scope,lines:[{...line,unit_cost:null}]}]});
+  expect(r.status).toBe("incomplete");expect(r.totals).toBeNull();expect(r.blockers).toHaveLength(1);
+ });
+ it("does not count excluded or unselected optional scopes in the priced scenario",()=>{
+  const r=previewEstimateBundle({...input,scopes:[scope,{...scope,commercial_class:"OPTIONAL",selection:"NOT_INCLUDED",lines:[{...line,unit_cost:null}]},{...scope,commercial_class:"EXCLUDED",lines:[{...line,unit_cost:999}]}]});
+  expect(r.totals?.projected_cost).toBe(1100);
+ });
+ it("never invents profit when no selling price is supplied",()=>{
+  expect(previewEstimateBundle({...input,selling_price:null}).totals).toMatchObject({projected_cost:1100,projected_profit:null,margin_percent:null});
+ });
+ it("rejects purported verified prices and unknown inputs",()=>{
+  expect(()=>estimatePreviewSchema.parse({...input,scopes:[{...scope,lines:[{...line,basis:"VERIFIED"}]}]})).toThrow();
+  expect(()=>estimatePreviewSchema.parse({...input,approved:true})).toThrow();
+ });
+});

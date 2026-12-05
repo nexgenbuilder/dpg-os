@@ -2,6 +2,8 @@
 export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
   // Compound reads enforce individual module scopes in their fixed database functions.
+  find_estimate_rates:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read"]},
+  preview_estimate_bundle:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read"]},
   search_workspace:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_operational_priorities:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_project_context:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
