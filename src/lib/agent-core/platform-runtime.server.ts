@@ -1,7 +1,7 @@
 import {OAUTH_RESOURCE_PATH} from "./oauth-transport-contract";
 import {parseOAuthClients} from "./oauth-client-config";
 import {createNativeOAuthRuntime} from "./native-oauth-runtime.server";
-import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified} from "./pilot-gates.server";
+import {externalTaskRequestsVerified,durableAuthorizationVerified,nativeOAuthVerified,streamlinedOwnerPilot} from "./pilot-gates.server";
 import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier,createPrivateOwnerSessionVerifier } from "./platform-session.server";
@@ -46,7 +46,7 @@ export function readPlatformSettings() {
   if(teamMode&&process.env["DPG_AGENT_EMPLOYEE_ENROLLMENT"]!=="authorization-verified")throw new PilotStartupError("PILOT_CONFIG_ENROLLMENT","Employee enrollment not verified.");
   const expandedOwner=process.env["DPG_AGENT_OWNER_CATALOG"]==="authorization-verified";
   if(reviewed.some(n=>{
-    if(!teamMode&&!expandedOwner)return !EXECUTIVE_TOOLS.some(t=>t.name===n);
+    if(streamlinedOwnerPilot()||(!teamMode&&!expandedOwner))return !EXECUTIVE_TOOLS.some(t=>t.name===n);
     return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk==="approval";
   }))throw new PilotStartupError("PILOT_CONFIG_TOOLS","Unreviewed or non-read external operation.");
   // Keep the runtime password separate from the non-secret pooler address.
@@ -109,13 +109,14 @@ export async function getPlatformPilotRuntime() {
     if (roles[0]?.safe !== true) throw new PilotStartupError("PILOT_DB_ROLE","Unsafe database login.");
     return true;
   };
-  const verifier = teamMode ? createPlatformSessionVerifier(db,ownerId,true) : createPrivateOwnerSessionVerifier(db,ownerId);
+  const verifier = teamMode ? createPlatformSessionVerifier(db,ownerId,true) : createPrivateOwnerSessionVerifier(db,ownerId,streamlinedOwnerPilot());
   return {
     ...createPilotRuntime({
       db,
       encryptionKey: key,
       reviewedTools: reviewed,
       teamMode,
+      streamlined:streamlinedOwnerPilot(),
       taskActionsEnabled:externalTaskRequestsVerified(),
       ...(teamMode&&durableAuthorizationVerified() ? {durableOwnerId:ownerId} : {}),
       ...(clients ? {oauthStatus:{clients,resource:origin+OAUTH_RESOURCE_PATH}} : {}),
