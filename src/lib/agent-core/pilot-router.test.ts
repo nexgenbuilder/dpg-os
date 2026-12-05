@@ -5,7 +5,7 @@ describe("DPG agent route gate",()=>{
     const dispatch=createAgentDispatcher(async()=>null,()=>false);
     const result=await dispatch(new Request("https://dpg.example/api/mcp"));
     expect(result.status).toBe(503);
-    expect(await result.json()).toEqual({error:{code:"PILOT_DISABLED"}});
+    expect(await result.json()).toMatchObject({error:{code:"PILOT_DISABLED",next_step:expect.any(String)}});
     expect(result.headers.get("cache-control")).toBe("no-store");
   });
   it("routes only the explicit operator, MCP and center paths",async()=>{
