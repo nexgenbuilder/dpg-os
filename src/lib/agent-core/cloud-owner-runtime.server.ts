@@ -36,17 +36,33 @@ export function createOwnerBridge(input: {
   }
   const endpoint = api.origin + "/rest/v1/rpc/dpg_owner_agent_bridge";
   const headers = { apikey: input.serviceKey, "content-type": "application/json",
+    "cache-control":"no-store", "pragma":"no-cache",
     ...(!input.serviceKey.startsWith("sb_secret_") ? { authorization: "Bearer " + input.serviceKey } : {}) };
-  const send = input.fetcher ?? fetch;
+  // Use the host's fetch with its correct receiver, like the generated client.
+  // Worker compatibility dates differ: avoid cache and redirect:error options.
+  const send:typeof fetch=input.fetcher??((resource,init)=>globalThis.fetch(resource,init));
   return async <T>(operation: OwnerBridgeOperation, args: Record<string, unknown> = {}): Promise<T> => {
     let response:Response;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
     try {
       response=await send(endpoint,{
-        method:"POST",headers,redirect:"error",cache:"no-store",
-        signal:AbortSignal.timeout(10000),
+        method:"POST",headers,redirect:"manual",signal:controller.signal,
         body:JSON.stringify({p_owner:input.ownerId,p_operation:operation,p_args:args}),
       });
-    } catch {throw new MetadataBridgeError("AGENT_METADATA_NETWORK");}
+    } catch(failure) {
+      // Only fixed categories are logged, never URLs, headers or error bodies.
+      const message=failure instanceof Error?failure.message:"";
+      const reason=controller.signal.aborted?"timeout":
+        /illegal invocation/i.test(message)?"receiver":
+        /not implemented|unsupported.*(?:cache|redirect|signal)|compatibility flag/i.test(message)?"request_options":
+        "transport";
+      console.warn("[DPG owner bridge] HTTPS failure:",reason);
+      throw new MetadataBridgeError("AGENT_METADATA_NETWORK");
+    } finally {clearTimeout(timeout);}
+    // Do not follow any redirect, even to a same-origin URL, with service auth.
+    if(response.type==="opaqueredirect"||(response.status>=300&&response.status<400))
+      throw new MetadataBridgeError("AGENT_METADATA_BACKEND");
     if(!response.ok){
       // Inspect only recognized error categories, never expose upstream text.
       let code:unknown;
