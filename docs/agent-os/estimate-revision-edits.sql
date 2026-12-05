@@ -94,10 +94,10 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Catalog replacement line outside revision or wrong kind'; END IF;
   rate_evidence:=NULL; material_ref:=NULL; vendor_ref:=NULL; labor_ref:=NULL; sub_ref:=NULL;
     IF pick->>'kind'='MATERIAL' THEN
-     SELECT jsonb_build_object('vendor_rate_id',r.id,'material_id',m.id,'vendor_id',v.id,'unit_code',r.unit_code,'cost_per_unit',r.cost_per_unit,'effective_date',r.effective_date,'expiration_date',r.expiration_date,'expired',false,'checked_at',statement_timestamp()),m.id,v.id
-     INTO rate_evidence,material_ref,vendor_ref FROM public.vendor_material_rates r JOIN public.materials m ON m.id=r.material_id JOIN public.vendors v ON v.id=r.vendor_id
-     WHERE r.id=rate_id_value AND m.id=entity_id_value AND m.is_active AND v.is_active AND r.is_current AND r.effective_date<=CURRENT_DATE AND (r.expiration_date IS NULL OR r.expiration_date>=CURRENT_DATE) AND r.unit_code=l.unit_code AND r.cost_per_unit>0 AND r.cost_per_unit=(pick->>'expected_unit_cost')::numeric AND l.quantity>0
-     FOR SHARE OF r,m,v;
+     SELECT jsonb_build_object('vendor_rate_id',r.id,'material_id',m.id,'vendor_id',vendor_row.id,'unit_code',r.unit_code,'cost_per_unit',r.cost_per_unit,'effective_date',r.effective_date,'expiration_date',r.expiration_date,'expired',false,'checked_at',statement_timestamp()),m.id,vendor_row.id
+     INTO rate_evidence,material_ref,vendor_ref FROM public.vendor_material_rates r JOIN public.materials m ON m.id=r.material_id JOIN public.vendors vendor_row ON vendor_row.id=r.vendor_id
+     WHERE r.id=rate_id_value AND m.id=entity_id_value AND m.is_active AND vendor_row.is_active AND r.is_current AND r.effective_date<=CURRENT_DATE AND (r.expiration_date IS NULL OR r.expiration_date>=CURRENT_DATE) AND r.unit_code=l.unit_code AND r.cost_per_unit>0 AND r.cost_per_unit=(pick->>'expected_unit_cost')::numeric AND l.quantity>0
+     FOR SHARE OF r,m,vendor_row;
     ELSIF pick->>'kind'='LABOR' THEN
      SELECT jsonb_build_object('labor_rate_id',r.id,'labor_class_id',c.id,'unit_code',r.unit_code,'rate',r.rate,'burden_factor',r.burden_factor,'cost_method',r.cost_method,'effective_date',r.effective_date,'expiration_date',r.expiration_date,'checked_at',statement_timestamp()),c.id
      INTO rate_evidence,labor_ref FROM public.labor_rates r JOIN public.labor_classes c ON c.id=r.labor_class_id
