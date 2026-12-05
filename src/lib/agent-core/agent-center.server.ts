@@ -12,7 +12,7 @@ import { provisionPilotConnection, rotatePilotCredential, revokePilotConnection,
 import { AGENT_CENTER_PATH, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot } from "./agent-center-contract";
 import { OPERATION_METADATA } from "./metadata";
 import { externalReadsVerified } from "./pilot-gates.server";
-import { boundedBody, jsonResponse } from "./transport-utils";
+import { boundedBody, jsonResponse, MetadataBridgeError } from "./transport-utils";
 
 const uuid = z.string().uuid();
 const consent = z.literal(true);
@@ -62,10 +62,10 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
       // JWT metadata is not trusted until Supabase authenticates the token.
       let ctx;
       try { ctx=await readAssistantContext(request); } catch { return error(401,"UNAUTHORIZED"); }
-      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.roles.includes("owner_admin"))||
-          !(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
+      if(claims.employeeId!==ctx.userId||claims.expiresAt<=Date.now()||!(deps.teamMode?recognizedRoles(ctx.roles).length>0:ctx.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
       const employee=await deps.employeeLookup(ctx.userId);
       if(!employee?.active||employee.userId!==ctx.userId||!(deps.teamMode?recognizedRoles(employee.roles).length>0:employee.roles.includes("owner_admin"))) return error(403,deps.teamMode?"EMPLOYEE_ENROLLMENT_REQUIRED":"OWNER_REQUIRED");
+      if(!(await deps.delegation.isSessionActive(ctx.userId,claims.sessionId))) return error(403,"FRESH_SESSION_REQUIRED");
       const effectiveRoles=recognizedRoles(ctx.roles).filter(r=>employee.roles.includes(r));
       if(!effectiveRoles.length)return error(403,"EMPLOYEE_PERMISSIONS_REQUIRED");
       const effectiveContext={...ctx,roles:effectiveRoles,isAdmin:effectiveRoles.includes("owner_admin")};
@@ -132,6 +132,9 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         return jsonResponse(200,issued);
       }
       return await revokePilotConnection(store,employee,connection.id,now,deps.teamMode===true)?jsonResponse(200,{ok:true}):error(409,"REVOCATION_FAILED");
-    } catch {return error(503,"AGENT_CENTER_UNAVAILABLE");}
+    } catch (failure) {
+      if(failure instanceof MetadataBridgeError)return error(503,failure.code);
+      return error(503,"AGENT_CENTER_UNAVAILABLE");
+    }
   };
 }
