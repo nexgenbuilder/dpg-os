@@ -21,6 +21,8 @@ beforeEach(() => {
     DPG_AGENT_METADATA_DATABASE_URL: `postgresql://dpg_agent_runtime:fixture@db.${ref}.supabase.co/postgres`,
     DPG_AGENT_REVIEWED_TOOLS: "sales_pipeline",
     DPG_AGENT_EXTERNAL_READS: "",
+    DPG_AGENT_POOLER_REGION: "",
+    DPG_AGENT_POOLER_HOST: "",
     DPG_AGENT_DURABLE_AUTHORIZATION:"",
     DPG_AGENT_NATIVE_OAUTH:"",
     DPG_AGENT_PILOT_MODE: "",
@@ -75,6 +77,22 @@ describe("Independent pilot configuration", () => {
     vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",url);
     vi.stubEnv("DPG_AGENT_POOLER_HOST","example.invalid");
     expect(readPlatformSettings).toThrow("Invalid pilot database");
+  });
+  it("accepts the independently configured pooler region without duplicated host configuration",()=>{
+    vi.stubEnv("DPG_AGENT_POOLER_REGION","us-east-1");
+    vi.stubEnv("DPG_AGENT_POOLER_HOST","stale-host.invalid");
+    const url=`postgresql://dpg_agent_runtime.${ref}:fixture@aws-1-us-east-1.pooler.supabase.com:5432/postgres`;
+    vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",url);
+    expect(readPlatformSettings().dbUrl).toBe(url);
+    for(const bad of [
+      url.replace("us-east-1","us-west-2"),
+      url.replace("pooler.supabase.com","pooler.supabase.com.example.invalid"),
+      url.replace(ref,"y".repeat(20)),
+      url.replace(":5432",":6543"),
+    ]){
+      vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL",bad);
+      expect(readPlatformSettings).toThrow("Invalid pilot database");
+    }
   });
   it("rejects legacy managed cloud endpoints in the independent runtime",()=>{
     vi.stubEnv("SUPABASE_URL","https://c--00000000-0000-4000-8000-000000000000-prod.lovable.cloud");
