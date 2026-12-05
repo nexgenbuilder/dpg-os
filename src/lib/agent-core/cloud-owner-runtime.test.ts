@@ -71,3 +71,16 @@ describe("DPG cloud preview origin policy",()=>{
     expect((await runtime.mcp(new Request(preview+"/api/mcp",{method:"POST"}))).status).toBe(403);
   });
 });
+
+describe("Cloud metadata diagnostics",()=>{
+  it.each([[401,"AGENT_METADATA_AUTH"],[403,"AGENT_METADATA_AUTH"],[404,"AGENT_METADATA_SCHEMA"],[500,"AGENT_METADATA_BACKEND"]])("categorizes HTTP %s without exposing backend text",async(status,code)=>{
+    const bridge=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture",fetcher:vi.fn<typeof fetch>(async()=>new Response("private backend error",{status:Number(status)}))});
+    await expect(bridge("owner")).rejects.toMatchObject({code,message:"Owner metadata RPC unavailable."});
+  });
+  it("rejects invalid boolean results and categorizes network errors",async()=>{
+    const bad=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture",fetcher:vi.fn<typeof fetch>(async()=>new Response('"true"'))});
+    await expect(bad("session")).rejects.toMatchObject({code:"AGENT_METADATA_RESPONSE"});
+    const offline=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture",fetcher:vi.fn<typeof fetch>(async()=>{throw new Error("private network detail")})});
+    await expect(offline("owner")).rejects.toMatchObject({code:"AGENT_METADATA_NETWORK"});
+  });
+});
