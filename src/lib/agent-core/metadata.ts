@@ -1,6 +1,15 @@
 /** Proposed connection scopes; the existing employee RLS remains mandatory. */
-export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval"; scopes: readonly string[] };
+export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
+  read_customer_workspace:{module:"crm",risk:"sensitive",scopes:["crm.read"]},
+  read_project_workspace:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
+  read_invoice_workspace:{module:"finance",risk:"sensitive",scopes:["finance.read"]},
+  read_estimate_workspace:{module:"estimating",risk:"sensitive",scopes:["estimating.read"]},
+  read_material_workspace:{module:"materials",risk:"sensitive",scopes:["materials.read"]},
+  read_payroll_workspace:{module:"workforce",risk:"sensitive",scopes:["workforce.read"]},
+  read_task_workspace:{module:"work",risk:"sensitive",scopes:["work.read"]},
+  create_invoice_draft:{module:"finance",risk:"draft",scopes:["finance.draft","finance.read","projects.read"]},
+  create_bid_draft:{module:"estimating",risk:"draft",scopes:["estimating.draft","estimating.read","crm.read"]},
   business_snapshot: { module: "intelligence", risk: "sensitive", scopes: ["crm.read","projects.read","finance.read","work.read"] },
   sales_pipeline: { module: "crm", risk: "sensitive", scopes: ["crm.read"] },
   project_overview: { module: "projects", risk: "sensitive", scopes: ["projects.read","work.read","finance.read","materials.read"] },
