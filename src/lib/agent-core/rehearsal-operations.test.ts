@@ -34,3 +34,18 @@ describe("Operational rehearsal permissions",()=>{
   expect(rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,"invalid")).toEqual({});
  });
 });
+
+it("advertises bounded multi-line invoice input and sends one atomic command with the execution ID",async()=>{
+ const key=createAgentCredential();
+ const query=vi.fn(async()=>[{payload:{id:"fixture",status:"DRAFT",total:3250,line_count:2}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const operation=registry["create_invoice_bundle"]!;
+ const schema=operationInputSchema(operation.inputSchema);
+ expect(schema.properties?.["lines"]).toMatchObject({type:"array",minItems:1,maxItems:20,items:{type:"object",additionalProperties:false}});
+ const input={project_id:"11111111-1111-4111-8111-111111111111",request_id:"bundle-fixture-1",milestone:"Progress",lines:[{description:"Materials",quantity:2,unit_price:1250},{description:"Labor",quantity:10,unit_price:75}]};
+ await expect(operation.invoke({...input,lines:[]},{toolCallId:"fixture-execution"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ expect(await operation.invoke(input,{toolCallId:"fixture-execution"})).toMatchObject({total:3250,line_count:2});
+ expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("create_invoice_bundle"),[key.credentialId,key.digest,"fixture-execution",JSON.stringify(input)]);
+});
