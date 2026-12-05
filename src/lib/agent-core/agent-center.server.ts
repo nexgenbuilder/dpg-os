@@ -29,6 +29,7 @@ const requestSchema = z.discriminatedUnion("action", [
 const error = (status:number, code:string) => jsonResponse(status,{error:{code}});
 export type AgentCenterDependencies = {
   delegation: DelegationDependencies;
+  ownerPreviewAuthorize?:(connectionId:string,employeeId:string)=>Promise<boolean>;
   reader: (employeeId:string)=>Promise<Pick<AgentCenterSnapshot,"connections"|"activity">>;
   employeeLookup: EmployeeLookup;
   allowedOrigins: readonly string[];
@@ -81,7 +82,7 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         const snapshot=await deps.reader(ctx.userId);
         const taskRequests=actionEnabled?await readOwnTaskRequests(effectiveContext):[];
         const companyAgents=companyAdmin?await companyAdmin.overview(companyActor):null;
-        return jsonResponse(200,{...snapshot,...(companyAgents?{companyAgents}:{}),tools:availableTools,durableRuntimeEnabled:!!deps.durableRuntime,nativeOAuthEnabled:deps.nativeOAuthEnabled===true,durableSetupEnabled,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
+        return jsonResponse(200,{...snapshot,...(companyAgents?{companyAgents}:{}),tools:availableTools,streamlinedOwnerPilot:!!deps.ownerPreviewAuthorize,durableRuntimeEnabled:!!deps.durableRuntime,nativeOAuthEnabled:deps.nativeOAuthEnabled===true,durableSetupEnabled,externalReadsEnabled:externalReadsVerified(),externalTaskRequestsEnabled:actionEnabled,taskRequests} satisfies AgentCenterSnapshot);
       }
       if(!(await deps.verifyHumanMutation(request,ctx.userId,claims.sessionId))) return error(403,"HUMAN_CONFIRMATION_REQUIRED");
       if(request.headers.get("content-type")?.split(";")[0]?.trim()!=="application/json") return error(415,"JSON_REQUIRED");
@@ -124,7 +125,8 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
           ?jsonResponse(200,{ok:true,consentRecorded:true,accessEnabled:false}):error(409,"CONSENT_NOT_RECORDED");
       }
       if(input.action==="authorize"){
-        return await authorizeShortDelegation(deps.delegation,request,connection.id)?jsonResponse(200,{ok:true}):error(409,"AUTHORIZATION_FAILED");
+        const authorized=deps.ownerPreviewAuthorize?await deps.ownerPreviewAuthorize(connection.id,employee.userId):await authorizeShortDelegation(deps.delegation,request,connection.id);
+        return authorized?jsonResponse(200,{ok:true}):error(409,"AUTHORIZATION_FAILED");
       }
       if(input.action==="rotate"){
         if(connection.expiresAt<=now)return error(409,"CONNECTION_EXPIRED");
