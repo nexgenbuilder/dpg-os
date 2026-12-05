@@ -393,7 +393,7 @@ BEGIN
    RAISE EXCEPTION 'Audit failed';
  END IF;
  v:=public.dpg_owner_agent_bridge(o,'snapshot','{}');
- IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'connections') row WHERE row->>'id'=c::text)
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'connections') AS elem(value) WHERE elem.value->>'id'=c::text)
     OR v::text LIKE '%'||repeat('a',64)||'%' THEN
    RAISE EXCEPTION 'Snapshot isolation failed';
  END IF;
