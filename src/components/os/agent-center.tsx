@@ -1,3 +1,4 @@
+import {StreamlinedAgentCenter} from "./streamlined-agent-center";
 import {connectionState} from "@/lib/agent-core/agent-connection-state";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,6 +104,7 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
     }catch(e){setNotice(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}
   }
   function create(e:FormEvent){e.preventDefault();if(!consent)return;if(durableMode)void mutate({action:"create_durable",provider,label,scopes:["work.read"],consent:true});else if(eligible.length)void mutate({action:"create",provider,label,scopes:selectedScopes,days,consent:true});}
+  if(data?.streamlinedOwnerPilot)return <StreamlinedAgentCenter data={data} available={available} error={query.error?.message} request={body=>requestCenter(body)} refresh={()=>query.refetch()}/>;
   return <div className="space-y-6">
     <OsPageHeader eyebrow="DPG OS / Intelligence" title="Agent Center" subtitle="Connect personal AI agents to DPG. Manage their permissions, authorization and execution history."/>
     {!available&&<OsCard className="border-accent/40"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-accent"/><div><h2 className="font-semibold">{query.isLoading?"Checking connection setup":"Connection setup is not available"}</h2><p className="mt-1 text-sm text-muted-foreground">{query.isLoading?"Checking infrastructure…":(query.error?.message??"The pilot backend is unavailable.")}</p><button className={secondary+" mt-3"} onClick={()=>void query.refetch()} disabled={query.isFetching}>Check availability</button></div></div></OsCard>}
