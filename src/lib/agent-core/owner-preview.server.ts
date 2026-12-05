@@ -65,7 +65,7 @@ export function createOwnerPreviewRegistry(db:MetadataSql,reviewedTools:readonly
    const payload=result[0]?.payload;
    return payload&&typeof payload==="object"&&!Array.isArray(payload)?payload:null;
   }
-  if((await read("discover"))?.ok!==true)return null;
+  if((await read("discover"))?.["ok"]!==true)return null;
   const execute=async(name:ExecutiveOperation,project:string|null=null)=>{
    const payload=await read(name,project);
    if(!payload)throw Error("Owner grant is no longer available.");
@@ -78,7 +78,7 @@ export function createOwnerPreviewRegistry(db:MetadataSql,reviewedTools:readonly
    const matches=rows<ProjectMatch>(payload,"matches");
    if(!matches.length)return {found:false,message:"No matching project."};
    if(matches.length>1)return {found:false,ambiguous:true,candidates:matches.map(r=>({name:r.name,code:r.project_code,city:r.city})),message:"More than one project matches — ask which one is meant."};
-   const award=payload.budget;
+   const award=payload["budget"];
    if(award!==null&&(!award||typeof award!=="object"||Array.isArray(award)))throw Error("Invalid project budget.");
    return summarizeExecutiveProject(matches[0]!,award as ExecutiveAward|null,rows<ExecutiveInvoice>(payload,"invoices"),rows<ExecutivePayment>(payload,"payments"),rows<ExecutiveExpense>(payload,"expenses"),rows<ChangeOrderImpact>(payload,"changeOrders"));
   };
