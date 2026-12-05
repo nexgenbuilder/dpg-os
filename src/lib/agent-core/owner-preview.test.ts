@@ -46,7 +46,7 @@ describe("Independent streamlined owner pilot",()=>{
   const registry=await createOwnerPreviewRegistry({query} as unknown as MetadataSql,names)({employeeId:owner,connectionId,revision:1,scopes:["crm.read"]},key.token);
   expect(registry).not.toBeNull();
   expect(discoverGrantedReads(registry!,["crm.read"]).map(t=>t.name)).toEqual(["sales_pipeline"]);
-  expect(await registry!.sales_pipeline!.invoke({},{toolCallId:"test"})).toMatchObject({open_value:1000,weighted_value:500});
+  expect(await registry!["sales_pipeline"]!.invoke({},{toolCallId:"test"})).toMatchObject({open_value:1000,weighted_value:500});
   expect(query).toHaveBeenCalledWith(expect.stringContaining("read_owner_preview_report"),[key.credentialId,key.digest,"sales_pipeline",null]);
  });
  it("rejects a missing or revoked grant before exposing any operations",async()=>{
@@ -59,6 +59,6 @@ describe("Independent streamlined owner pilot",()=>{
   const key=createAgentCredential();
   const query=vi.fn(async(_statement:string,params:readonly unknown[])=>[{payload:params[2]==="discover"?{ok:true}:{opportunities:[{id:"same"},{id:"same"}]}}]);
   const registry=await createOwnerPreviewRegistry({query} as unknown as MetadataSql,names)({employeeId:owner,connectionId,revision:1,scopes:["crm.read"]},key.token);
-  await expect(registry!.sales_pipeline!.invoke({},{toolCallId:"test"})).rejects.toThrow("Invalid owner report records.");
+  await expect(registry!["sales_pipeline"]!.invoke({},{toolCallId:"test"})).rejects.toThrow("Invalid owner report records.");
  });
 });
