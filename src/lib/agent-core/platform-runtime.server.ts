@@ -6,6 +6,7 @@ import {OPERATION_METADATA} from "./metadata";
 import { openMetadataDatabase } from "./postgres-driver.server";
 import { createPlatformSessionVerifier,createPrivateOwnerSessionVerifier } from "./platform-session.server";
 import { createPilotRuntime } from "./pilot-runtime.server";
+import {REHEARSAL_READ_NAMES,REHEARSAL_DRAFT_NAMES} from "./rehearsal-operations.server";
 import { EXECUTIVE_TOOLS } from "./executive-pack";
 import { PilotStartupError } from "./transport-utils";
 
@@ -46,8 +47,9 @@ export function readPlatformSettings() {
   if(teamMode&&process.env["DPG_AGENT_EMPLOYEE_ENROLLMENT"]!=="authorization-verified")throw new PilotStartupError("PILOT_CONFIG_ENROLLMENT","Employee enrollment not verified.");
   const expandedOwner=process.env["DPG_AGENT_OWNER_CATALOG"]==="authorization-verified";
   if(reviewed.some(n=>{
-    if(streamlinedOwnerPilot()||(!teamMode&&!expandedOwner))return !EXECUTIVE_TOOLS.some(t=>t.name===n);
-    return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk==="approval";
+    if(streamlinedOwnerPilot())return ![...EXECUTIVE_TOOLS.map(t=>t.name),...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].some(t=>t===n);
+    if(!teamMode&&!expandedOwner)return !EXECUTIVE_TOOLS.some(t=>t.name===n);
+    return !Object.prototype.hasOwnProperty.call(OPERATION_METADATA,n)||["approval","draft"].includes(OPERATION_METADATA[n as keyof typeof OPERATION_METADATA].risk);
   }))throw new PilotStartupError("PILOT_CONFIG_TOOLS","Unreviewed or non-read external operation.");
   // Keep the runtime password separate from the non-secret pooler address.
   // The legacy URL remains supported for existing environments.
