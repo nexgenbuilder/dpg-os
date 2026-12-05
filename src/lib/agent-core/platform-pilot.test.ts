@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlatformSettings } from "./platform-runtime.server";
+import { createPrivateOwnerSessionVerifier } from "./platform-session.server";
+import type { MetadataSql } from "./persistence.server";
 import { externalReadsVerified,durableAuthorizationVerified,nativeOAuthVerified } from "./pilot-gates.server";
 import { createAgentDispatcher, dispatchAgentRoute } from "./pilot-router.server";
 import { EXECUTIVE_SCOPES, EXECUTIVE_TOOLS } from "./executive-pack";
@@ -188,4 +190,23 @@ it("keeps OAuth metadata and resource routes behind their independent runtime ga
  for(const path of paths)expect(await (await enabled(request(path))).text()).toBe("oauth");
  expect(oauth).toHaveBeenCalledTimes(paths.length);
  expect(legacy).not.toHaveBeenCalled();
+});
+
+describe("Hosted native owner session verification",()=>{
+  it("uses the private boolean helper and rejects other owners without querying",async()=>{
+    const owner="11111111-1111-4111-8111-111111111111";
+    const other="22222222-2222-4222-8222-222222222222";
+    const session="33333333-3333-4333-8333-333333333333";
+    const query=vi.fn(async()=>[{active:true}]);
+    const verifier=createPrivateOwnerSessionVerifier({query} as unknown as MetadataSql,owner);
+    expect(await verifier.employeeLookup(other)).toBeNull();
+    expect(await verifier.isSessionActive(other,session)).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+    expect(await verifier.employeeLookup(owner)).toEqual({userId:owner,roles:["owner_admin"],active:true});
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("verify_cloud_owner_identity"),[owner,null,"false"]);
+    expect(await verifier.isSessionActive(owner,session)).toBe(true);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("verify_cloud_owner_identity"),[owner,session,"true"]);
+    query.mockResolvedValueOnce([{active:false}]);
+    expect(await verifier.isSessionActive(owner,session)).toBe(false);
+  });
 });
