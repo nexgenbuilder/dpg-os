@@ -9,7 +9,9 @@ describe("owner HTTPS bridge",()=>{
     expect(await bridge<boolean>("session",{sessionId:owner})).toBe(true);
     const [url,init]=fetcher.mock.calls[0]!;
     expect(url).toBe(apiUrl+"/rest/v1/rpc/dpg_owner_agent_bridge");
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
+    expect(init?.cache).toBeUndefined();
+    expect(new Headers(init?.headers).get("cache-control")).toBe("no-store");
     expect(new Headers(init?.headers).get("authorization")).toBeNull();
     expect(new Headers(init?.headers).get("apikey")).toBe("sb_secret_fixture");
     expect(JSON.parse(String(init?.body))).toEqual({p_owner:owner,p_operation:"session",p_args:{sessionId:owner}});
@@ -82,5 +84,29 @@ describe("Cloud metadata diagnostics",()=>{
     await expect(bad("session")).rejects.toMatchObject({code:"AGENT_METADATA_RESPONSE"});
     const offline=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture",fetcher:vi.fn<typeof fetch>(async()=>{throw new Error("private network detail")})});
     await expect(offline("owner")).rejects.toMatchObject({code:"AGENT_METADATA_NETWORK"});
+  });
+});
+
+describe("Cloud worker fetch compatibility",()=>{
+  it("uses the host fetch receiver without compatibility-dependent request options",async()=>{
+    const hostFetch=vi.fn<typeof fetch>(function(this:unknown,_resource,init){
+      expect(this).toBe(globalThis);
+      expect(init?.cache).toBeUndefined();
+      expect(init?.redirect).toBe("manual");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return Promise.resolve(new Response("true",{status:200}));
+    });
+    vi.stubGlobal("fetch",hostFetch);
+    try {
+      const bridge=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture"});
+      await expect(bridge<boolean>("health")).resolves.toBe(true);
+      expect(hostFetch).toHaveBeenCalledTimes(1);
+    } finally {vi.unstubAllGlobals();}
+  });
+  it("rejects redirects without sending the credential to any other endpoint",async()=>{
+    const fetcher=vi.fn<typeof fetch>(async()=>new Response(null,{status:307,headers:{location:"https://example.invalid"}}));
+    const bridge=createOwnerBridge({apiUrl,ownerId:owner,serviceKey:"sb_secret_fixture",fetcher});
+    await expect(bridge("health")).rejects.toMatchObject({code:"AGENT_METADATA_BACKEND"});
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
