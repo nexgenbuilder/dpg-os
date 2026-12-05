@@ -53,6 +53,24 @@ describe("Lovable pilot configuration", () => {
     vi.stubEnv(key, value);
     expect(readPlatformSettings).toThrow();
   });
+  it("selects the cloud owner bridge without a direct DB URL",()=>{
+    const api="https://c--00000000-0000-4000-8000-000000000000-prod.lovable.cloud";
+    vi.stubEnv("SUPABASE_URL",api);
+    vi.stubEnv("SUPABASE_PROJECT_ID",ref);
+    vi.stubEnv("VITE_SUPABASE_PROJECT_ID","");
+    vi.stubEnv("DPG_AGENT_METADATA_DATABASE_URL","");
+    vi.stubEnv("DPG_AGENT_PILOT_MODE","owner-pilot");
+    expect(readPlatformSettings()).toMatchObject({cloudApiUrl:api,dbUrl:null,teamMode:false});
+    vi.stubEnv("SUPABASE_PROJECT_ID","y".repeat(20));
+    expect(readPlatformSettings).toThrow("Pilot project mismatch");
+    vi.stubEnv("SUPABASE_PROJECT_ID",ref);
+    vi.stubEnv("DPG_AGENT_OWNER_CATALOG","authorization-verified");
+    expect(readPlatformSettings).toThrow("Cloud owner bridge");
+    vi.stubEnv("DPG_AGENT_OWNER_CATALOG","");
+    vi.stubEnv("DPG_AGENT_PILOT_MODE","employee-pilot");
+    vi.stubEnv("DPG_AGENT_EMPLOYEE_ENROLLMENT","authorization-verified");
+    expect(readPlatformSettings).toThrow("Cloud owner bridge");
+  });
   it("requires an explicit employee gate and rejects write names in expanded mode",()=>{
     vi.stubEnv("DPG_AGENT_PILOT_MODE","employee-pilot");
     vi.stubEnv("DPG_AGENT_REVIEWED_TOOLS","my_work_summary");
