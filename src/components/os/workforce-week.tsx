@@ -1,8 +1,8 @@
 import {currentDaySummary,costRows} from "@/lib/workforce-allocations";
 import {useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
-import type {Tables} from "@/integrations/supabase/types";
-import {supabase} from "@/integrations/supabase/client";
+import type {Tables} from "@/lib/release-schema";
+import {supabase} from "@/lib/release-client";
 import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import {weekDates,shiftWorkDate,scheduleConflicts} from "@/lib/workforce-week";
 import {workforceCost,hoursToMinutes} from "@/lib/workforce-cost";

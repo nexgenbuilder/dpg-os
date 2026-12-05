@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
-import {supabase} from "@/integrations/supabase/client";
+import {supabase} from "@/lib/release-client";
 import {useOsSession} from "@/lib/os-session";
 import {useCanWrite} from "@/lib/os-permissions";
 import {draftStatus,summarizeDrafts,validReceiptActivityRange,type DraftStatus,type DraftSummary} from "@/lib/receipts/receipt-command-summary";

@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {useServerFn} from "@tanstack/react-start";
-import {supabase} from "@/integrations/supabase/client";
-import type {Database} from "@/integrations/supabase/types";
+import {supabase} from "@/lib/release-client";
+import type {Database} from "@/lib/release-schema";
 import {recognizeSavedReceiptFn} from "@/lib/receipts/receipt-intake.functions";
 import {canSelectRecognition,validateRecognitionSelection,processRecognitionBatch,MAX_RECOGNITION_BATCH} from "@/lib/receipts/receipt-recognition-policy";
 import {OsButton} from "./os-form";

@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {supabase} from "@/integrations/supabase/client";
+import {supabase} from "@/lib/release-client";
 import {validateAllocations,currentDaySummary,type CurrentDay} from "@/lib/workforce-allocations";
 import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import {OsButton,OsDialog,OsInput,OsSelect,OsTextarea} from "./os-form";

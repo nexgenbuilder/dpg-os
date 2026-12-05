@@ -3,12 +3,13 @@ import {buildIntakeAssignments,restoreIntakeChoices,intakeReviewKey} from "@/lib
 import {ReceiptBatchRecognition} from "./receipt-batch-recognition";
 import {ReceiptBatchUpload} from "./receipt-batch-upload";
 import {fingerprintReceipt,sameReceiptSource,receiptOriginalPath,RECEIPT_DOCUMENT_TYPES,type ReceiptMime,type ReceiptSource} from "@/lib/receipts/receipt-draft-source";
-import type {Json,Database} from "@/integrations/supabase/types";
+import type {Json} from "@/integrations/supabase/types";
+import type {Database} from "@/lib/release-schema";
 import {useEffect,useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
 import {postReviewedReceiptFn,retainDraftOriginalFn} from "@/lib/receipts/receipt-post.functions";
 import {useServerFn} from "@tanstack/react-start";
-import {supabase} from "@/integrations/supabase/client";
+import {supabase} from "@/lib/release-client";
 import {useCanWrite} from "@/lib/os-permissions";
 import {useOsSession} from "@/lib/os-session";
 import {extractReceiptFn} from "@/lib/receipts/receipt-intake.functions";

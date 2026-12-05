@@ -9,6 +9,8 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
+- Keep pending migration query contracts in `src/lib/release-schema.ts`, adapting the existing session-scoped client without creating clients or enabling gates; generated types describe the live database and must not be forged to imply pending SQL has run.
+
 - Keep role workspace insights read-only over existing records and shared calculation helpers, because dashboards must never create a second source of operational or financial truth.
 - Keep shared media archival non-destructive and reference-aware, because website, journal, and frozen proposal assets may reuse one stored file.
 

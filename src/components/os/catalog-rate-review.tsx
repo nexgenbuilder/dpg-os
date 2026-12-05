@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/release-client";
 import type { Json } from "@/integrations/supabase/types";
 import { previewSelectedRate, type RateKind } from "@/lib/estimating/rate-preview";
 import { OsButton, OsDialog, OsInput } from "./os-form";

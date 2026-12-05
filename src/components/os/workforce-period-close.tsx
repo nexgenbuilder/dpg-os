@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
-import {supabase} from "@/integrations/supabase/client";
+import {supabase} from "@/lib/release-client";
 import type {Json} from "@/integrations/supabase/types";
 import {readCompleteRows} from "@/lib/agent-core/complete-rows";
 import {expenseEvidence,linkedExpenseTotals,compareExpenseEvidence} from "@/lib/workforce-period-evidence";

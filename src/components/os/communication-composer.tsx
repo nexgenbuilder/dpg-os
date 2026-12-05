@@ -5,7 +5,7 @@ import {RECORD_TYPES,type RecordType} from "@/lib/communication-intelligence";
 import { useEffect, useState } from "react";
 import { Mail, Send, X } from "lucide-react";
 
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/release-client";
 import { useOsSession } from "@/lib/os-session";
 import { OsButton, OsInput, OsSelect, OsTextarea } from "./os-form";
 import { OsCard, OsPill, OsSectionTitle } from "./os-ui";
