@@ -14,7 +14,7 @@ export type PostedReceiptSource={
 function normalizePostedReceipt(value:unknown){
  if(!value||typeof value!=="object"||Array.isArray(value))return value;
  const raw=value as Record<string,unknown>;
- const items=Array.isArray(raw.items)?raw.items.map(i=>i&&typeof i==="object"&&!Array.isArray(i)?{sku:null,quantity:null,unit:null,unitPrice:null,...i}:i):raw.items;
+ const items=Array.isArray(raw["items"])?raw["items"].map(i=>i&&typeof i==="object"&&!Array.isArray(i)?{sku:null,quantity:null,unit:null,unitPrice:null,...i}:i):raw["items"];
  return {...{receiptNumber:null,subtotal:null,warnings:["Original warning metadata not recorded."]},...raw,items};
 }
 export function buildReceiptAllocationReport(expenseId:string,s:PostedReceiptSource,assignments?:LineAssignment[]){
