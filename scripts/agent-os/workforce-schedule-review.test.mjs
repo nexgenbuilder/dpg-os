@@ -1,0 +1,9 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseScheduleReview,reviewScheduleCost} from "../../src/lib/agent-core/workforce-schedule-review.ts";
+const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",p="33333333-3333-4333-8333-333333333333";
+const plan={selection:{employee_ids:[b,a],dates:["2026-12-09","2026-12-07"],project_id:p,minutes:480},rates:[{employee_id:b,hourly_rate_cents:3000,burden_bps:1000},{employee_id:a,hourly_rate_cents:2500,burden_bps:2000}],project_name:"Demo patio"};
+test("normalizes exact reviewed selection and rates and reproduces preview cost",()=>{const result=parseScheduleReview(plan);assert.deepEqual(result.selection.employee_ids,[a,b]);assert.deepEqual(result.rates.map(r=>r.employee_id),[a,b]);assert.deepEqual(reviewScheduleCost(result),{assignment_count:4,scheduled_minutes:1920,planned_loaded_cost_cents:100800});});
+test("rejects missing, duplicate, unrelated and invalid reviewed rates",()=>{for(const rates of [[],[plan.rates[0],plan.rates[0]],[plan.rates[0],{...plan.rates[1],employee_id:p}],[plan.rates[0],{...plan.rates[1],hourly_rate_cents:-1}],[plan.rates[0],{...plan.rates[1],burden_bps:10001}]])assert.throws(()=>parseScheduleReview({...plan,rates}));});
+test("rejects unrecognized fields and inconsistent project labels",()=>{for(const input of [{...plan,approved:true},{...plan,selection:{...plan.selection,override:true}},{...plan,project_name:null},{...plan,selection:{...plan.selection,project_id:null}},{...plan,project_name:" "}])assert.throws(()=>parseScheduleReview(input));});
+test("overhead plans retain no project label and use the same loaded cost",()=>{assert.equal(reviewScheduleCost({...plan,selection:{...plan.selection,project_id:null},project_name:null}).planned_loaded_cost_cents,100800);});
