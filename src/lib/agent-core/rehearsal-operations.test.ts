@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(20);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(21);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(7);
  });
@@ -148,4 +148,16 @@ it("previews the full schedule with one scoped read and rejects invalid input be
  const result=await executeGrantedRead(registry,grant,"preview_workforce_schedule",input,audit);
  expect(result.status).toBe("completed");expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("read_workforce_schedule_source"),[key.credentialId,key.digest,[employee],input.dates,null,480]);
+});
+
+it("expense discovery requires both scopes and validates the date range before the fixed read",async()=>{
+ const key=createAgentCredential(),query=vi.fn(async()=>[{payload:{total:0,records:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token),grant={employeeId:"owner",connectionId:"connection",scopes:base},audit=vi.fn(async()=>{});
+ const input={start_date:"2026-12-01",end_date:"2026-12-05",query:" supplier ",approval_status:"all",attribution:"all",project_id:null,receipt:"all",offset:0};
+ for(const denied of ["finance.read","projects.read"])expect((await executeGrantedRead(registry,{...grant,scopes:base.filter(s=>s!==denied)},"search_expenses",input,audit)).status).toBe("rejected");
+ await expect(registry["search_expenses"]!.invoke({...input,start_date:"2026-02-30"},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ expect((await executeGrantedRead(registry,grant,"search_expenses",input,audit)).status).toBe("completed");
+ expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("search_expenses"),[key.credentialId,key.digest,input.start_date,input.end_date,"supplier","all","all",null,"all",0]);
 });

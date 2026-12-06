@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {normalizeExpenseSearch} from "./expense-search";
 import {buildReceiptAllocationReport,type PostedReceiptSource} from "./receipt-allocation-report";
 import {buildProjectLaborReport,type ProjectLaborSource} from "./project-labor-report";
 import {parseHoursChanges,previewHoursChanges} from "./workforce-hours-review";
@@ -13,7 +14,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["read_posted_receipt","read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["search_expenses","read_posted_receipt","read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -32,6 +33,12 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  search_expenses:defineOperation({description:"Find existing expenses by ID, vendor, category, receipt number, reviewed item description or SKU. Search 1–366 expense dates, approval state, reviewed evidence or missing receipt reference, and all/project/overhead attribution. Latest publication, not an unpublished plan, determines attributed share. One parent expense per result; 30 per page. Does not expose personal drafts or original files, approve expenses or post costs.",inputSchema:z.object({start_date:z.string().length(10),end_date:z.string().length(10),query:z.string().max(150),approval_status:z.enum(["all","approved","pending_approval","rejected"]),attribution:z.enum(["all","project","overhead"]),project_id:z.string().uuid().nullable(),receipt:z.enum(["all","reviewed","missing_reference"]),offset:z.number().int().min(0).max(100000)}).strict(),execute:async input=>{
+    const p=normalizeExpenseSearch(input);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.search_expenses($1::uuid,$2,$3::date,$4::date,$5,$6,$7,$8::uuid,$9,$10::integer) as payload",[key.credentialId,key.digest,p.start_date,p.end_date,p.query,p.approval_status,p.attribution,p.project_id,p.receipt,p.offset]);
+    if(!r[0]?.payload)throw Error("Expense search unavailable.");
+    return r[0].payload;
+  }}),
   read_posted_receipt:defineOperation({description:"Read the reviewed itemized evidence of one posted expense, current effective attribution, approval status and latest unpublished allocation. Optionally preview exact project assignments for every receipt line with shared tax, discount and charges. No personal draft, private file, posting, publication, inventory update or payment.",inputSchema:z.object({expense_id:z.string().uuid(),assignments:z.array(z.object({line:z.number().int().min(0).max(199),project_id:z.string().uuid().nullable()}).strict()).min(1).max(200).optional()}).strict(),execute:async({expense_id,assignments})=>{
     const id=expense_id.toLowerCase(),projects=[...new Set((assignments??[]).flatMap(a=>a.project_id===null?[]:[a.project_id.toLowerCase()]))];
     const r=await db.query<{payload:PostedReceiptSource|null}>("select dpg_agent_private.read_posted_receipt_source($1::uuid,$2,$3::uuid,$4::uuid[]) as payload",[key.credentialId,key.digest,id,projects]);
