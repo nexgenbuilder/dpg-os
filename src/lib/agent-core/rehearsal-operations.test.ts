@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(16);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(17);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(7);
  });
@@ -135,4 +135,17 @@ it("requires workforce, finance and project read scopes and one bounded snapshot
  expect(result.status).toBe("completed");
  expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("read_workforce_period_source"),[key.credentialId,key.digest,input.start_date,input.end_date]);
+});
+
+it("previews the full schedule with one scoped read and rejects invalid input before querying",async()=>{
+ const employee="11111111-1111-4111-8111-111111111111";
+ const key=createAgentCredential(),query=vi.fn(async()=>[{payload:{as_of_date:"2026-12-05",generated_at:"2026-12-05T12:00:00Z",employees:[{id:employee,name:"Demo employee",is_active:true,hourly_rate_cents:2500,burden_bps:2000}],project:null,existing_days:[],closed_dates:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token),grant={employeeId:"owner",connectionId:"connection",scopes:base},audit=vi.fn(async()=>{});
+ const input={employee_ids:[employee],dates:["2026-12-07"],project_id:null,minutes:480};
+ for(const denied of ["workforce.read","finance.read","projects.read"])expect((await executeGrantedRead(registry,{...grant,scopes:base.filter(s=>s!==denied)},"preview_workforce_schedule",input,audit)).status).toBe("rejected");
+ await expect(registry["preview_workforce_schedule"]!.invoke({...input,employee_ids:[employee,employee]},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ const result=await executeGrantedRead(registry,grant,"preview_workforce_schedule",input,audit);
+ expect(result.status).toBe("completed");expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("read_workforce_schedule_source"),[key.credentialId,key.digest,[employee],input.dates,null,480]);
 });

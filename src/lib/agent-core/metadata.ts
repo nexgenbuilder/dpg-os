@@ -1,6 +1,7 @@
 /** Proposed connection scopes; the existing employee RLS remains mandatory. */
 export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
+  preview_workforce_schedule:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   read_workforce_period:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   // Compound reads enforce individual module scopes in their fixed database functions.
   preview_customer_proposal:{module:"proposals",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read","crm.read"]},
