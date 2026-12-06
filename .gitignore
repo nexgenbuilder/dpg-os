@@ -36,3 +36,8 @@ dist-ssr
 .env.*
 !.env.example
 .vercel/
+
+# Do not reintroduce editor-generated project metadata or local CLI linking state.
+.lovable/
+supabase/.temp/
+supabase/.branches/

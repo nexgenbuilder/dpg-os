@@ -1,1 +1,3 @@
-project_id = "cmghvwvvsazwijjuqafq"
+# Local CLI project identifier, not a remote database link.
+# Link the explicitly reviewed independent project with --project-ref when needed.
+project_id = "dpg-os"

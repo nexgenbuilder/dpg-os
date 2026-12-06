@@ -1,13 +1,6 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+# DPG OS independent development rules
+
+This repository is the independent agent-native prototype. Preserve published Git history. Never sync or backport to the separate client-delivery repository without explicit authorization. Use the independent staging database only, preserve existing release gates and agent access, and keep provider keys and live business data out of source control.
 
 - Keep pending migration query contracts in `src/lib/release-schema.ts`, adapting the existing session-scoped client without creating clients or enabling gates; generated types describe the live database and must not be forged to imply pending SQL has run.
 
