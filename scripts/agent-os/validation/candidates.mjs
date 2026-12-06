@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createAgentCredential } from "../../../src/lib/agent-core/credentials.server.ts";
+import { createOwnerPreviewScopeExpander } from "../../../src/lib/agent-core/owner-preview.server.ts";
 import { rehearsalOperations } from "../../../src/lib/agent-core/rehearsal-operations.server.ts";
 import postgres from "postgres";
 import { estimateCases } from "./estimating.mjs";
@@ -50,6 +51,7 @@ async function check(name, fn) {
 try {
   for (const name of [
     "independent-owner-preview-streamlined",
+    "owner-scope-expansion-column-grant",
     "rehearsal-operations",
     "compound-workflows",
     "task-batch-workflow",
@@ -84,6 +86,27 @@ try {
       await tx`set local role dpg_agent_metadata`;
       return fn(tx);
     });
+  await check("metadata role expands owner scope, keeps original key and rebinds revision", async()=>{
+    const newConnection=randomUUID(),issued=createAgentCredential();
+    const oldScopes=["crm.read"],newScopes=["crm.read","finance.read","projects.read","workforce.read"];
+    await db`insert into dpg_agent_private.connections(id,employee_id,provider,label,scopes,status,expires_at) values(${newConnection},${owner},'other','Synthetic scope expansion',${oldScopes},'active',now()+interval '1 day')`;
+    await db`insert into dpg_agent_private.credentials(id,connection_id,digest,expires_at) values(${issued.credentialId},${newConnection},${issued.digest},now()+interval '1 day')`;
+    await db`insert into dpg_agent_private.owner_preview_grants(connection_id,employee_id,connection_revision) values(${newConnection},${owner},1)`;
+    const adapter=tx=>({query:(statement,parameters=[])=>tx.unsafe(statement,parameters)});
+    const expand=createOwnerPreviewScopeExpander({transaction:run=>metadata(tx=>run(adapter(tx)))});
+    const before=await db`select expires_at,revoked_at from dpg_agent_private.credentials where id=${issued.credentialId}`;
+    assert.equal(await expand(newConnection,owner,1,newScopes),true);
+    const [current]=await db`select c.scopes,c.revision,g.connection_revision from dpg_agent_private.connections c join dpg_agent_private.owner_preview_grants g on g.connection_id=c.id where c.id=${newConnection}`;
+    assert.deepEqual(current.scopes,[...newScopes].sort());
+    assert.equal(current.revision,2);assert.equal(current.connection_revision,2);
+    assert.deepEqual(await db`select expires_at,revoked_at from dpg_agent_private.credentials where id=${issued.credentialId}`,before);
+    const [allowed]=await metadata(tx=>tx`select dpg_agent_private.read_workforce_period_source(${issued.credentialId},${issued.digest},current_date,current_date) as payload`);
+    assert.ok(allowed.payload);
+    assert.equal(await expand(newConnection,owner,1,newScopes),false);
+    assert.equal(await expand(newConnection,owner,2,oldScopes),false);
+    assert.equal(await expand(newConnection,randomUUID(),2,newScopes),false);
+    await assert.rejects(metadata(tx=>tx`update dpg_agent_private.connections set employee_id=employee_id where id=${newConnection}`),e=>e.code==="42501");
+  });
   const privateCall = (name, signature, args) =>
     metadata(
       async (tx) =>
