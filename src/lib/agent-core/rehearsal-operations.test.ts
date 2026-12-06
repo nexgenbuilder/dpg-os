@@ -161,3 +161,13 @@ it("expense discovery requires both scopes and validates the date range before t
  expect(query).toHaveBeenCalledTimes(1);
  expect(query).toHaveBeenCalledWith(expect.stringContaining("search_expenses"),[key.credentialId,key.digest,input.start_date,input.end_date,"supplier","all","all",null,"all",0]);
 });
+
+it("publishes receipt inspection with a required nullable assignments field and validates UUIDs before querying",async()=>{
+ const key=createAgentCredential(),query=vi.fn();
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const schema=operationInputSchema(registry["read_posted_receipt"]!.inputSchema);
+ expect(schema.required).toContain("assignments");
+ expect(schema.properties?.["assignments"]?.anyOf?.[1]).toEqual({type:"null"});
+ await expect(registry["read_posted_receipt"]!.invoke({expense_id:"x".repeat(36),assignments:null},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+});

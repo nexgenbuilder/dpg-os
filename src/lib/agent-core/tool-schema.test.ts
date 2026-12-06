@@ -21,6 +21,13 @@ describe("agent discovery input contracts", () => {
     expect(schema.properties?.["visibility"]).toEqual({anyOf:[{type:"string",enum:["private","public"]},{type:"null"}]});
     expect(schema.properties?.["cost"]).toEqual({type:"number",description:"Cost"});
   });
+  it("publishes exact string lengths in nested strict objects and nullable values", () => {
+    const schema=operationInputSchema(z.object({date:z.string().length(10),ids:z.array(z.string().length(36)),project:z.string().length(36).nullable()}).strict());
+    expect(schema.properties?.["date"]).toEqual({type:"string",minLength:10,maxLength:10});
+    expect(schema.properties?.["ids"]?.items).toEqual({type:"string",minLength:36,maxLength:36});
+    expect(schema.properties?.["project"]?.anyOf).toEqual([{type:"string",minLength:36,maxLength:36},{type:"null"}]);
+    expect(operationInputSchema(z.object({x:z.string().min(1).length(10).max(20)}).strict()).properties?.["x"]).toEqual({type:"string",minLength:10,maxLength:10});
+  });
   it("rejects constraints and optional fields it cannot faithfully express", () => {
     expect(operationInputSchema(z.object({x:z.string().min(1).max(200)}).strict()).properties?.["x"]).toEqual({type:"string",minLength:1,maxLength:200});
     expect(() => operationInputSchema(z.object({x:z.string().email()}).strict())).toThrow();
