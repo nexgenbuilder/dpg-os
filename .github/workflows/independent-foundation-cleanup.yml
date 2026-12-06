@@ -1,0 +1,39 @@
+name: Independent foundation cleanup
+on:
+  push:
+    branches: ['chore/independent-foundation-cleanup']
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'package.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - 'vite.config.ts'
+      - 'src/routes/__root.tsx'
+      - 'scripts/agent-os/check-independent-foundation.mjs'
+      - '.github/workflows/independent-foundation-cleanup.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DPG_PAID_AI_ENABLED: 'no'
+      DPG_TIMESHEET_AI_ENABLED: 'no'
+      DPG_RECEIPT_AI_ENABLED: 'no'
+      DPG_RECEIPT_BATCH_AI_ENABLED: 'no'
+      DPG_AGREEMENT_AI_ENABLED: 'no'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: node scripts/agent-os/check-independent-foundation.mjs
+      - run: npm install --global bun@1.3.3
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build

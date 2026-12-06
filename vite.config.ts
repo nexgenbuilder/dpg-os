@@ -5,8 +5,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 
-// Independent staging must never accidentally build against the legacy
-// Lovable .env file. Use Vercel-managed environment variables explicitly.
+// Independent staging must use explicitly configured public Supabase variables.
+// Never build against a previous project's local environment file.
 if (process.env["VERCEL"] === "1") {
   const url = process.env["VITE_SUPABASE_URL"];
   const ref = process.env["VITE_SUPABASE_PROJECT_ID"];
