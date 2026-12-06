@@ -28,7 +28,7 @@ describe("Operational rehearsal permissions",()=>{
   expect(query).not.toHaveBeenCalled();
   expect((await executeGrantedDraft(registry,grant,"create_invoice_draft",input,audit)).status).toBe("completed");
   expect(query).toHaveBeenCalledTimes(1);
-  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_rehearsal_draft"),[key.credentialId,key.digest,"create_invoice_draft",JSON.stringify(input)]);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_rehearsal_draft($1::uuid,$2,$3,$4::text::jsonb)"),[key.credentialId,key.digest,"create_invoice_draft",JSON.stringify(input)]);
  });
  it("does not advertise or execute with malformed credentials",()=>{
   expect(rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,"invalid")).toEqual({});
@@ -92,7 +92,7 @@ it("routes a batch of catalog lookups in one scoped query",async()=>{
  expect(query).not.toHaveBeenCalled();
  expect((await executeGrantedRead(registry,grant,"find_estimate_rates",{requests},audit)).status).toBe("completed");
  expect(query).toHaveBeenCalledTimes(1);
- expect(query).toHaveBeenCalledWith(expect.stringContaining("find_estimate_rates"),[key.credentialId,key.digest,JSON.stringify(requests)]);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("find_estimate_rates($1::uuid,$2,$3::text::jsonb)"),[key.credentialId,key.digest,JSON.stringify(requests)]);
 });
 
 it("uses the audited draft path and calculates the estimate summary server-side",async()=>{
@@ -105,7 +105,7 @@ it("uses the audited draft path and calculates the estimate summary server-side"
  expect(query).not.toHaveBeenCalled();
  const r=await executeGrantedDraft(registry,grant,"create_estimate_bundle",input,audit);
  expect(r.status).toBe("completed");expect(query).toHaveBeenCalledTimes(1);
- expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_bundle"),[key.credentialId,key.digest,r.executionId,expect.any(String),JSON.stringify({selling_price:2000,projected_cost:1100,projected_profit:900,margin_percent:45,markup_percent:81.82})]);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_bundle($1::uuid,$2,$3::uuid,$4::text::jsonb,$5::text::jsonb)"),[key.credentialId,key.digest,r.executionId,expect.any(String),JSON.stringify({selling_price:2000,projected_cost:1100,projected_profit:900,margin_percent:45,markup_percent:81.82})]);
 });
 
 it("routes a reviewed source revision only through the audited draft path",async()=>{

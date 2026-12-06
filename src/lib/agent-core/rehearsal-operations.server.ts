@@ -24,8 +24,9 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
   if(!result[0]?.payload)throw new Error("Workspace permission unavailable.");
   return result[0].payload;
  }});
+ // Serialized JSON binds as text; PostgreSQL parses it once. Binding a JSON string directly as jsonb makes postgres.js encode it again.
  const draft=async(operation:string,input:object)=>{
-  const result=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_draft($1::uuid,$2,$3,$4::jsonb) as payload",[key.credentialId,key.digest,operation,JSON.stringify(input)]);
+  const result=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_draft($1::uuid,$2,$3,$4::text::jsonb) as payload",[key.credentialId,key.digest,operation,JSON.stringify(input)]);
   if(!result[0]?.payload)throw new Error("Draft permission unavailable.");
   return result[0].payload;
  };
@@ -88,11 +89,11 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
     const {request_id,...edit}=input;checkRevisionEdit(edit);
     if(!/^[a-zA-Z0-9_-]{8,100}$/.test(request_id))throw Error("Invalid request identifier.");
     const args=[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)];
-    const pre=await db.query<{payload:{receipt?:unknown;snapshot?:RevisionSnapshot}|null}>("select dpg_agent_private.prepare_estimate_revision_edit($1::uuid,$2,$3::uuid,$4::jsonb) as payload",args);
+    const pre=await db.query<{payload:{receipt?:unknown;snapshot?:RevisionSnapshot}|null}>("select dpg_agent_private.prepare_estimate_revision_edit($1::uuid,$2,$3::uuid,$4::text::jsonb) as payload",args);
     if(pre[0]?.payload?.receipt)return pre[0].payload.receipt;
     const snapshot=pre[0]?.payload?.snapshot;if(!snapshot)throw Error("Revision edit unavailable.");
     const plan=calculateRevisionEdit(snapshot,edit);if(!plan.after)throw Error("Resolve missing costs and invalid pricing before saving.");
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.apply_estimate_revision_edits($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[...args,JSON.stringify(plan.after)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.apply_estimate_revision_edits($1::uuid,$2,$3::uuid,$4::text::jsonb,$5::text::jsonb) as payload",[...args,JSON.stringify(plan.after)]);
     if(!r[0]?.payload)throw Error("Revision edit unavailable.");return r[0].payload;
   }}),
   read_estimate_revision_context:defineOperation({description:"Read one complete latest fictional estimate version, including saved scopes, lines, factors, pricing evidence and a source fingerprint. Use the version UUID, not the estimate UUID. Rejects oversized or obsolete versions; no writes.",inputSchema:z.object({source_version_id:target}).strict(),execute:async({source_version_id})=>{
@@ -102,11 +103,11 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
   }}),
   create_estimate_revision:defineOperation({description:"Clone a reviewed latest fictional estimate version into a new draft under the same estimate, preserving scopes, cost lines, factors and historical price snapshots. Supply the source fingerprint and revision reason. Atomic and retry-safe; no source changes, repricing, approval or delivery. Subsequent edits are separate.",inputSchema:z.object({source_version_id:target,source_fingerprint:z.string().min(32).max(32),revision_reason:z.string().min(1).max(500),request_id:requestId}).strict(),execute:async(input,call)=>{
     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.source_version_id)||!/^[a-f0-9]{32}$/.test(input.source_fingerprint)||!/^[a-zA-Z0-9_-]{8,100}$/.test(input.request_id)||!input.revision_reason.trim())throw Error("Invalid revision request.");
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::text::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
     if(!r[0]?.payload)throw Error("Estimate revision permission unavailable.");return r[0].payload;
   }}),
   find_estimate_rates:defineOperation({description:"Find current catalog candidates for up to 20 material, labor or subcontract rate requests in a single call. Use exact units and choose explicitly among candidates; no automatic rate selection or unit conversion.",inputSchema:z.object({requests:z.array(z.object({kind:z.enum(["MATERIAL","LABOR","SUBCONTRACT"]),query:z.string().min(2).max(100),unit_code:z.string().min(1).max(30)}).strict()).min(1).max(20)}).strict(),execute:async({requests})=>{
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.find_estimate_rates($1::uuid,$2,$3::jsonb) as payload",[key.credentialId,key.digest,JSON.stringify(requests)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.find_estimate_rates($1::uuid,$2,$3::text::jsonb) as payload",[key.credentialId,key.digest,JSON.stringify(requests)]);
     if(!r[0]?.payload)throw Error("Rate discovery unavailable.");return r[0].payload;
   }}),
   preview_estimate_bundle:defineOperation({description:"Calculate a hypothetical multi-scope estimate using the existing DPG cost engine. Missing DPG prices block totals. Supplied costs remain unverified; no records are saved or approved.",inputSchema:estimatePreviewSchema,execute:async input=>previewEstimateBundle(input)}),
@@ -124,15 +125,15 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
   }}),
   create_estimate_bundle:defineOperation({description:"Save one complete draft estimate with scopes, cost lines, factors and calculated totals for a fictional open opportunity. Optional catalog selections reference explicit rate and entity IDs by zero-based line position; the reviewed price and hourly burden must match the current catalog at commit. Unlinked costs remain provisional. No approval or delivery.",inputSchema:estimateBundleSchema,execute:async(input,call)=>{
     const prepared=prepareEstimateBundle(input);
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::jsonb,$5::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(prepared.input),JSON.stringify(prepared.totals)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_estimate_bundle($1::uuid,$2,$3::uuid,$4::text::jsonb,$5::text::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(prepared.input),JSON.stringify(prepared.totals)]);
     if(!r[0]?.payload)throw Error("Estimate draft permission unavailable.");return r[0].payload;
   }}),
   create_task_batch:defineOperation({description:"Create 1–10 internal tasks linked to a fictional project or opportunity, assigned to the current owner. Requires work read/write and the linked record's read scope. Atomic and retry-safe; no external communication.",inputSchema:z.object({related_type:z.enum(["project","opportunity"]),related_id:target,request_id:requestId,tasks:z.array(z.object({title:z.string().min(1).max(200),description:z.string().max(2000),priority:z.enum(["LOW","MEDIUM","HIGH","URGENT"]),due_at:z.string().min(20).max(25).describe("ISO timestamp with explicit timezone; within the next year")}).strict()).min(1).max(10)}).strict(),execute:async(input,call)=>{
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_task_batch($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_rehearsal_task_batch($1::uuid,$2,$3::uuid,$4::text::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
     if(!r[0]?.payload)throw Error("Task batch permission unavailable.");return r[0].payload;
   }}),
   create_invoice_bundle:defineOperation({description:"Create a complete internal invoice draft with 1–20 line items, calculated totals and one retry-safe request ID. Fictional staging projects only. Does not send, collect or finalize invoices.",inputSchema:z.object({project_id:target,request_id:requestId,milestone:z.string().min(1).max(200),lines:z.array(z.object({description,quantity:z.number().min(0.01).max(100000),unit_price:z.number().min(0).max(1000000)}).strict()).min(1).max(20)}).strict(),execute:async(input,call)=>{
-    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_invoice_bundle($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
+    const r=await db.query<{payload:unknown}>("select dpg_agent_private.create_invoice_bundle($1::uuid,$2,$3::uuid,$4::text::jsonb) as payload",[key.credentialId,key.digest,call.toolCallId,JSON.stringify(input)]);
     if(!r[0]?.payload)throw Error("Invoice draft permission unavailable.");return r[0].payload;
   }}),
   read_customer_workspace:read("customers","List customers, identifiers, city and notes. Start offset 0, advance 50 when has_more."),
