@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {buildProjectLaborReport,type ProjectLaborSource} from "./project-labor-report";
 import {parseHoursChanges,previewHoursChanges} from "./workforce-hours-review";
 import {normalizeScheduleSelection,previewWorkforceSchedule,type ScheduleSource} from "./workforce-schedule-preview";
 import {summarizeWorkforcePeriod,type WorkforcePeriodSource} from "./workforce-period-report";
@@ -11,7 +12,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -30,6 +31,13 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  read_project_labor_budget:defineOperation({description:"Compare all captured effective project labor against its original accepted LABOR category. Separates confirmed loaded costs from still-unconfirmed scheduled costs, shows tracked overrun risk without double counting, and reports approved change count without inventing labor breakdown. Not a full project forecast, payroll or expense ledger. Read only.",inputSchema:z.object({project_id:z.string().length(36)}).strict(),execute:async({project_id})=>{
+    if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(project_id))throw Error("Invalid project ID.");
+    const id=project_id.toLowerCase();
+    const r=await db.query<{payload:ProjectLaborSource|null}>("select dpg_agent_private.read_project_labor_source($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,id]);
+    if(!r[0]?.payload)throw Error("Project labor budget unavailable.");
+    return buildProjectLaborReport(id,r[0].payload);
+  }}),
   preview_workforce_hours:defineOperation({description:"Prepare a review of actual time for 1–100 existing workdays. Use scheduled mode with empty allocations only when the human confirms scheduled hours were worked; explicit mode supplies complete actual allocations for partial hours, absence or correction. Requires a reason per day. Closed, future, cancelled and stale days cannot be changed. Returns before/after evidence and a review plan, never a write or payroll payment.",inputSchema:z.object({changes:z.array(z.object({day_id:z.string().length(36),mode:z.enum(["scheduled","explicit"]),allocations:z.array(z.object({project_id:z.string().length(36).nullable(),scheduled_minutes:z.number().int().min(0).max(1440),actual_minutes:z.number().int().min(0).max(1440).nullable()}).strict()).max(20),reason:z.string().min(1).max(500)}).strict()).min(1).max(100)}).strict(),execute:async({changes})=>{
     const parsed=parseHoursChanges(changes),projects=[...new Set(parsed.flatMap(c=>c.allocations.flatMap(a=>a.project_id===null?[]:[a.project_id])))];
     const r=await db.query<{payload:Parameters<typeof previewHoursChanges>[1]|null}>("select dpg_agent_private.read_workforce_hours_source($1::uuid,$2,$3::uuid[],$4::uuid[]) as payload",[key.credentialId,key.digest,parsed.map(c=>c.day_id),projects]);
