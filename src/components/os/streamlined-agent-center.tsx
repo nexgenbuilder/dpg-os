@@ -86,6 +86,8 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
   const keyActive=typeof c.credentialExpiresAt==="number"&&c.credentialExpiresAt>Date.now()&&c.status==="active"&&!expired;
   const authorized=!!c.delegationExpiresAt&&c.delegationExpiresAt>Date.now()&&c.status==="active";
   const issued=keys[c.id];
+  const maximum=[...new Set([...c.scopes,...scopes])].sort();
+  const canExpand=maximum.length>c.scopes.length&&maximum.every(s=>scopes.includes(s));
   return <OsCard key={c.id}>
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div className="flex min-w-0 gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><Bot className="h-6 w-6"/></span><div className="min-w-0"><h3 className="break-words text-base font-semibold">{c.label}</h3><p className="text-xs text-muted-foreground">{providerName(c.provider)}</p></div></div>
@@ -102,6 +104,7 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
     {issued?keyPanel(issued):<p className="mt-4 text-xs text-muted-foreground">Your original key is not recoverable. If you didn't save it, generate a replacement for this agent.</p>}
     {endpointPanel()}
     <div className="mt-4 flex flex-wrap gap-2">
+     {canExpand&&<button className={primary} disabled={!available||busy!==null||!keyActive} onClick={()=>{const extra=maximum.filter(s=>!c.scopes.includes(s)).map(s=>PILOT_SCOPE_OPTIONS.find(p=>p.id===s)?.label??s).join(", ");if(window.confirm("Grant "+c.label+" all currently reviewed staging capabilities until its existing expiry? Additional permissions: "+extra+". Includes internal rehearsal drafts where available; no customer delivery or payments. Your existing key stays valid."))void mutate({action:"expand_owner_scopes",connectionId:c.id,scopes:maximum,consent:true},c.id);}}>Grant all reviewed capabilities</button>}
      {!authorized&&<button className={primary} disabled={!available||busy!==null} onClick={()=>{if(window.confirm("Authorize this agent's existing permissions until expiry?"))void mutate({action:"authorize",connectionId:c.id,consent:true},c.id);}}>Authorize access</button>}
      <button className={secondary} disabled={!available||busy!==null} onClick={()=>{if(window.confirm("Generate a replacement key for "+c.label+"? The previous key will stop working immediately."))void mutate({action:"rotate",connectionId:c.id,consent:true},c.id,{label:c.label,provider:c.provider});}}>{busy===c.id?"Updating…":"Generate replacement key"}</button>
      <button className={secondary+" text-destructive"} disabled={!available||busy!==null} onClick={()=>{if(window.confirm("Disconnect "+c.label+" and revoke its key?"))void mutate({action:"revoke",connectionId:c.id,consent:true},c.id);}}>Disconnect</button>
@@ -123,6 +126,7 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
     <div className="rounded-lg border border-[var(--os-border)] p-3">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{custom?"Custom permissions":"All currently available read capabilities"}</strong><button type="button" className={secondary} onClick={()=>{setChosen(readScopes);setCustom(!custom);}}><Settings2 className="mr-1 inline h-4 w-4"/>{custom?"Use defaults":"Customize"}</button></div>
      <div className="mt-3 space-y-2">{PILOT_SCOPE_OPTIONS.filter(s=>(custom?scopes:readScopes).includes(s.id)).map(s=>custom?<label key={s.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setChosen(old=>e.target.checked?[...old,s.id]:old.filter(v=>v!==s.id))}/>{s.label}</label>:<OsPill key={s.id} label={s.label}/>)}</div>
+     {custom&&<button type="button" className={secondary+" mt-2"} onClick={()=>setChosen(scopes)}>Select all reviewed permissions</button>}
      <p className="mt-3 text-xs text-muted-foreground">{eligible.length} available operations. Enable draft permissions with Customize to create internal rehearsal invoices and bids. No external sends or payments.</p>
     </div>
     <label className="block space-y-1 text-sm font-medium">Key validity<select className={field} value={days} onChange={e=>setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={7}>7 days</option><option value={1}>1 day</option></select></label>

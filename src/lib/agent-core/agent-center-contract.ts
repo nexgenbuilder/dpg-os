@@ -8,6 +8,7 @@ export const PROVIDERS = [
 export type ProviderId = typeof PROVIDERS[number]["id"];
 export const PILOT_SCOPE_OPTIONS = [
   {id:"workforce.read",label:"Workforce schedules, hours and labor costs"},
+  {id:"work.write",label:"Create internal rehearsal task batches"},
   {id:"finance.draft",label:"Create rehearsal invoice drafts"},
   {id:"estimating.draft",label:"Create rehearsal bid drafts"},
   { id:"crm.read", label:"Sales and customers" },
