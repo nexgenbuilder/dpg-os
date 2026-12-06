@@ -9,11 +9,19 @@ export type PostedReceiptSource={
  publication_enabled:boolean;
  generated_at:string;
 };
+// Older database-validated receipts may omit nullable catalog fields. Normalize
+// missing evidence to null, never derive a quantity or unit price from the total.
+function normalizePostedReceipt(value:unknown){
+ if(!value||typeof value!=="object"||Array.isArray(value))return value;
+ const raw=value as Record<string,unknown>;
+ const items=Array.isArray(raw.items)?raw.items.map(i=>i&&typeof i==="object"&&!Array.isArray(i)?{sku:null,quantity:null,unit:null,unitPrice:null,...i}:i):raw.items;
+ return {...{receiptNumber:null,subtotal:null,warnings:["Original warning metadata not recorded."]},...raw,items};
+}
 export function buildReceiptAllocationReport(expenseId:string,s:PostedReceiptSource,assignments?:LineAssignment[]){
  if(s.expense?.id!==expenseId||!Array.isArray(s.available_project_ids)||typeof s.publication_enabled!=="boolean"||!Number.isFinite(Date.parse(s.generated_at)))throw Error("Incomplete receipt snapshot.");
- const receipt=receiptSchema.parse(s.reviewed),review=reviewReceipt(receipt);
+ const receipt=receiptSchema.parse(normalizePostedReceipt(s.reviewed)),review=reviewReceipt(receipt);
  const amount=Number(s.expense.amount),total=Math.round(amount*100);
- if(!review.valid||!Number.isFinite(amount)||!Number.isSafeInteger(total)||total!==Math.round(Number(receipt.total)*100))throw Error("Posted expense and reviewed receipt do not reconcile.");
+ if(!review.valid||!Number.isFinite(amount)||!Number.isSafeInteger(total)||total!==Math.round(Number(receipt.total)*100)||receipt.vendor?.trim()!==s.expense.vendor||receipt.date!==s.expense.expense_date)throw Error("Posted expense and reviewed receipt do not reconcile.");
  const revision=s.latest_plan?.revision??0,published=s.publication?.revision??0;
  if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(published)||published<0||published>revision)throw Error("Receipt allocation revision mismatch.");
  const current=s.publication?allocateReceipt(receipt,s.publication.assignments):allocateReceipt(receipt,receipt.items.map((_,line)=>({line,project_id:s.expense.project_id})));

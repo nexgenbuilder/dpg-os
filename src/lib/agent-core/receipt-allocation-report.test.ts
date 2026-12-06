@@ -25,3 +25,10 @@ describe("Posted receipt intelligence",()=>{
   expect(()=>buildReceiptAllocationReport(id,{...fixture,latest_plan:{revision:1,assignments:split,expected_project_id:null},publication:{revision:1,assignments:split,project_totals:[{project_id:p,total_cents:10800}]}})).toThrow();
  });
 });
+
+it("accepts missing nullable fields on older database-validated receipts without inferring rates",()=>{
+ const raw=fixture.reviewed as Record<string,unknown>;
+ const r=buildReceiptAllocationReport(id,{...fixture,reviewed:{...raw,items:[{description:"Pavers",lineTotal:"60"},{description:"Sand",lineTotal:"40"}]}});
+ expect(r.receipt.items[0]).toMatchObject({sku:null,quantity:null,unit:null,unitPrice:null,lineTotal:"60"});
+ expect(()=>buildReceiptAllocationReport(id,{...fixture,expense:{...fixture.expense,vendor:"Wrong vendor"}})).toThrow();
+});
