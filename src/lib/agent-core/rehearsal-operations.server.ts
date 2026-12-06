@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {buildReceiptAllocationReport,type PostedReceiptSource} from "./receipt-allocation-report";
 import {buildProjectLaborReport,type ProjectLaborSource} from "./project-labor-report";
 import {parseHoursChanges,previewHoursChanges} from "./workforce-hours-review";
 import {normalizeScheduleSelection,previewWorkforceSchedule,type ScheduleSource} from "./workforce-schedule-preview";
@@ -12,7 +13,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["read_posted_receipt","read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -31,6 +32,12 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  read_posted_receipt:defineOperation({description:"Read the reviewed itemized evidence of one posted expense, current effective attribution, approval status and latest unpublished allocation. Optionally preview exact project assignments for every receipt line with shared tax, discount and charges. No personal draft, private file, posting, publication, inventory update or payment.",inputSchema:z.object({expense_id:z.string().uuid(),assignments:z.array(z.object({line:z.number().int().min(0).max(199),project_id:z.string().uuid().nullable()}).strict()).min(1).max(200).optional()}).strict(),execute:async({expense_id,assignments})=>{
+    const id=expense_id.toLowerCase(),projects=[...new Set((assignments??[]).flatMap(a=>a.project_id===null?[]:[a.project_id.toLowerCase()]))];
+    const r=await db.query<{payload:PostedReceiptSource|null}>("select dpg_agent_private.read_posted_receipt_source($1::uuid,$2,$3::uuid,$4::uuid[]) as payload",[key.credentialId,key.digest,id,projects]);
+    if(!r[0]?.payload)throw Error("Reviewed posted receipt unavailable.");
+    return buildReceiptAllocationReport(id,r[0].payload,assignments);
+  }}),
   read_project_labor_budget:defineOperation({description:"Compare all captured effective project labor against its original accepted LABOR category. Separates confirmed loaded costs from still-unconfirmed scheduled costs, shows tracked overrun risk without double counting, and reports approved change count without inventing labor breakdown. Not a full project forecast, payroll or expense ledger. Read only.",inputSchema:z.object({project_id:z.string().length(36)}).strict(),execute:async({project_id})=>{
     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(project_id))throw Error("Invalid project ID.");
     const id=project_id.toLowerCase();
