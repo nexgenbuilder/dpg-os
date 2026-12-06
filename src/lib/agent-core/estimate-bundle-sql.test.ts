@@ -32,6 +32,12 @@ CREATE TABLE public.estimate_versions(id uuid PRIMARY KEY,estimate_id uuid REFER
 CREATE TABLE public.estimate_scopes(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),name text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),execution_method text,commercial_class text,is_selected boolean,sort_order int,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
 CREATE TABLE public.estimate_cost_lines(id uuid PRIMARY KEY,scope_id uuid REFERENCES public.estimate_scopes(id),line_type text,responsibility text,description text,quantity numeric,unit_code text REFERENCES public.measurement_units(code),unit_cost numeric,waste_factor numeric,burden_factor numeric,crew_size numeric,duration numeric,allowance_amount numeric,basis text CHECK(basis IN ('VERIFIED','ESTIMATED','ASSUMPTION')),basis_source_ref text,sort_order int,markup_percent numeric DEFAULT 0,selected_actual_cost numeric,material_id uuid,vendor_id uuid,labor_class_id uuid,subcontractor_id uuid,rate_snapshot jsonb,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
 CREATE TABLE public.estimate_factor_applications(id uuid PRIMARY KEY,version_id uuid REFERENCES public.estimate_versions(id),scope_id uuid REFERENCES public.estimate_scopes(id),cost_line_id uuid REFERENCES public.estimate_cost_lines(id),name text,factor_type text,value numeric,calculation_mode text,applies_to text,sort_order int,created_at timestamptz DEFAULT now(),CHECK(factor_type<>'UNIT_BASED' OR scope_id IS NOT NULL OR cost_line_id IS NOT NULL));
+CREATE TABLE public.estimate_open_questions(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),version_id uuid NOT NULL REFERENCES public.estimate_versions(id) ON DELETE CASCADE,
+ scope_id uuid REFERENCES public.estimate_scopes(id) ON DELETE SET NULL,question text NOT NULL CHECK(char_length(question) BETWEEN 1 AND 500),
+ answer text CHECK(answer IS NULL OR char_length(answer)<=2000),status text NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','ANSWERED','DISMISSED')),
+ blocks_pricing boolean NOT NULL DEFAULT false,source text NOT NULL DEFAULT 'PERSON' CHECK(source IN ('PERSON','AI')),
+ created_by uuid,answered_by uuid,answered_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.audit_events(actor_id uuid,action text,record_type text,record_id uuid,record_label text,previous_value text,new_value text);
 CREATE TABLE public.materials(id uuid PRIMARY KEY,name text,sku text,is_active boolean);
 CREATE TABLE public.vendors(id uuid PRIMARY KEY,name text,is_active boolean);
@@ -203,6 +209,26 @@ describe("Estimate transaction and catalog SQL — disposable database",()=>{
   expect(pre.receipt).toMatchObject({replayed:true,version_id:rev.version_id});
   expect(await apply()).toMatchObject({replayed:true,version_id:rev.version_id});
   expect(Number((await db.query<any>("select unit_cost from public.estimate_cost_lines l join public.estimate_scopes s on s.id=l.scope_id where s.version_id=$1::uuid and s.commercial_class='BASE'",[original.version_id])).rows[0].unit_cost)).toBe(10);
+ },30000);
+ it("carries unresolved scoped and version-wide questions and invalidates stale pricing evidence",async()=>{
+  const original=await save(),source=original.version_id;
+  const context=(id:string)=>payload("select dpg_agent_private.read_estimate_revision_context($1::uuid,$2,$3::uuid) as payload",[key,"fixture-digest",id]);
+  const before=await context(source),scopeId=before.scopes[0].id;
+  await db.query("insert into public.estimate_open_questions(version_id,scope_id,question,blocks_pricing,created_by) values ($1::uuid,$2::uuid,'Verify patio area',true,$3::uuid),($1::uuid,null,'Confirm access',false,$3::uuid)",[source,scopeId,actor]);
+  await db.query("insert into public.estimate_open_questions(version_id,scope_id,question,answer,status,blocks_pricing) values ($1::uuid,$2::uuid,'Resolved question','Confirmed','ANSWERED',true)",[source,scopeId]);
+  const current=await context(source);expect(current.source_fingerprint).not.toBe(before.source_fingerprint);expect(current.questions).toHaveLength(3);
+  const call="88888888-8888-4888-8888-888888888888";
+  await db.query("insert into dpg_agent_private.execution_events values ($1::uuid,$2::uuid,$3::uuid,'create_estimate_revision','started')",[call,connection,actor]);
+  const revise=(fingerprint:string)=>payload("select dpg_agent_private.create_estimate_revision($1::uuid,$2,$3::uuid,$4::jsonb) as payload",[key,"fixture-digest",call,JSON.stringify({source_version_id:source,source_fingerprint:fingerprint,revision_reason:"Question review",request_id:"fixture-question-clone"})]);
+  await expect(revise(before.source_fingerprint)).rejects.toThrow(/Source estimate changed/);
+  const result=await revise(current.source_fingerprint);expect(result.open_question_count).toBe(2);
+  const clone=await context(result.version_id);expect(clone.questions).toHaveLength(2);
+  const scoped=clone.questions.find((q:any)=>q.question==="Verify patio area");
+  expect(scoped).toMatchObject({status:"OPEN",blocks_pricing:true,created_by:actor,answered_at:null});
+  expect(scoped.scope_id).not.toBe(scopeId);expect(clone.scopes.some((x:any)=>x.id===scoped.scope_id)).toBe(true);
+  expect(clone.questions.find((q:any)=>q.question==="Confirm access").scope_id).toBeNull();
+  expect((await db.query<{n:number}>("select count(*)::int n from public.estimate_open_questions where version_id=$1::uuid",[source])).rows[0]?.n).toBe(3);
+  await expect(db.query("insert into public.estimate_open_questions(version_id,scope_id,question) values ($1::uuid,$2::uuid,'Cross-version scope')",[result.version_id,scopeId])).rejects.toThrow(/Question scope must belong/);
  },30000);
  it("does not allow ordinary API roles to execute private estimating functions",async()=>{
   for(const signature of ["dpg_agent_private.find_estimate_rates(uuid,text,jsonb)","dpg_agent_private.create_estimate_bundle(uuid,text,uuid,jsonb,jsonb)","dpg_agent_private.read_estimate_revision_context(uuid,text,uuid)","dpg_agent_private.create_estimate_revision(uuid,text,uuid,jsonb)","dpg_agent_private.prepare_estimate_revision_edit(uuid,text,uuid,jsonb)","dpg_agent_private.apply_estimate_revision_edits(uuid,text,uuid,jsonb,jsonb)"]){

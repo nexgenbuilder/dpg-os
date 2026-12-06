@@ -5,7 +5,7 @@
 -- revision snapshots. Preserve existing portal question permissions; do not
 -- expand grants or edit historical migration 0021.
 CREATE FUNCTION public.guard_estimate_question_revision_snapshot() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE target uuid;
 BEGIN
  IF TG_OP='UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.version_id IS DISTINCT FROM OLD.version_id)
@@ -22,7 +22,7 @@ BEGIN
   RETURN NEW;
  END IF;
  RETURN OLD;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.guard_estimate_question_revision_snapshot() FROM PUBLIC,anon;
 CREATE TRIGGER guard_estimate_question_revision_snapshot BEFORE INSERT OR UPDATE OR DELETE ON public.estimate_open_questions
 FOR EACH ROW EXECUTE FUNCTION public.guard_estimate_question_revision_snapshot();
