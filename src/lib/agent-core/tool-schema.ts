@@ -28,6 +28,10 @@ function convert(schema: z.ZodTypeAny): ToolJsonSchema {
     for (const check of schema._def.checks) {
       if (check.kind === "min") result.minLength = Math.max(result.minLength ?? 0, check.value);
       else if (check.kind === "max") result.maxLength = Math.min(result.maxLength ?? Number.MAX_SAFE_INTEGER, check.value);
+      else if (check.kind === "length") {
+        result.minLength = Math.max(result.minLength ?? 0, check.value);
+        result.maxLength = Math.min(result.maxLength ?? Number.MAX_SAFE_INTEGER, check.value);
+      }
       else throw new Error("Unsupported string constraint.");
     }
   } else if (schema instanceof z.ZodNumber) {

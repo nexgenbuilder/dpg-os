@@ -91,3 +91,24 @@ it("publishes all three owner tools through both real HTTP handlers with a valid
  expect(read.status).toBe(200);
  expect(await read.json()).toMatchObject({status:"completed",result:{pipeline:{open_opportunities:0}}});
 });
+
+describe("Human-confirmed owner scope expansion",()=>{
+ it("keeps existing key, advances connection revision and rebinds grant in one transaction",async()=>{
+  const {createOwnerPreviewScopeExpander}=await import("./owner-preview.server");
+  const query=vi.fn(async(statement:string)=>statement.startsWith("update")?[{id:connectionId}]:statement.includes("for update")?[{id:connectionId,revision:2}]:[{connection_id:connectionId}]);
+  const transaction=vi.fn(async(run:(tx:MetadataSql)=>Promise<unknown>)=>run({query} as unknown as MetadataSql));
+  const expand=createOwnerPreviewScopeExpander({query,transaction} as unknown as import("./persistence.server").MetadataDatabase);
+  expect(await expand(connectionId,owner,1,["finance.read","crm.read"])).toBe(true);
+  expect(transaction).toHaveBeenCalledTimes(1);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("c.scopes <@ $4::text[]"),[connectionId,owner,1,["crm.read","finance.read"]]);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("insert into dpg_agent_private.owner_preview_grants"),[connectionId,owner,2]);
+  expect(query.mock.calls.every(([sql])=>!sql.includes("update dpg_agent_private.credentials"))).toBe(true);
+ });
+ it("fails on stale revision, scope reduction, or invalid duplicate selection without rebinding",async()=>{
+  const {createOwnerPreviewScopeExpander}=await import("./owner-preview.server");
+  const query=vi.fn(async()=>[]),transaction=vi.fn(async(run:(tx:MetadataSql)=>Promise<unknown>)=>run({query} as unknown as MetadataSql));
+  const expand=createOwnerPreviewScopeExpander({query,transaction} as unknown as import("./persistence.server").MetadataDatabase);
+  expect(await expand(connectionId,owner,1,["crm.read","crm.read"])).toBe(false);expect(query).not.toHaveBeenCalled();
+  expect(await expand(connectionId,owner,1,["crm.read"])).toBe(false);expect(query).toHaveBeenCalledTimes(1);
+ });
+});

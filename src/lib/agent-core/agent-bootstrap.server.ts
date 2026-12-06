@@ -61,10 +61,21 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Daily operational priorities",steps:["read_operational_priorities"]},
     {name:"Locate and review a project",steps:["search_workspace","read_project_context"]},
     {name:"One-call project dossier",steps:["read_project_context"]},
+    {name:"Create a linked internal task plan",steps:["search_workspace","create_task_batch"]},
     {name:"Multi-line invoice draft",steps:["read_project_context","create_invoice_bundle"]},
     {name:"Executive orientation",steps:["business_snapshot","sales_pipeline","read_project_workspace"]},
     {name:"Invoice draft",steps:["read_project_workspace","read_invoice_workspace","create_invoice_draft"]},
+    {name:"Discover rates and preview a provisional estimate",steps:["find_estimate_rates","preview_estimate_bundle"]},
+    {name:"Save a complete estimate draft with explicit catalog selections",steps:["find_estimate_rates","preview_estimate_bundle","create_estimate_bundle"]},
+    {name:"Create a new revision without changing the source",steps:["read_estimate_revision_context","create_estimate_revision"]},
+    {name:"Review and edit the latest revision draft",steps:["read_estimate_revision_context","preview_estimate_revision_edits","apply_estimate_revision_edits"]},
+    {name:"Prepare an internal customer-facing proposal preview",steps:["read_estimate_revision_context","preview_customer_proposal"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
+    {name:"Effective workforce and payroll period review",steps:["read_workforce_period"]},
+    {name:"Plan a crew schedule without changing records",steps:["search_workspace","preview_workforce_schedule"]},
+    {name:"Prepare reviewed hours and corrections",steps:["read_workforce_period","preview_workforce_hours"]},
+    {name:"Review tracked labor against accepted project budget",steps:["search_workspace","read_project_labor_budget"]},
+    {name:"Find expenses and review itemized receipt allocations",steps:["search_expenses","read_posted_receipt"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));
    const version=createHash("sha256").update(JSON.stringify({platform,connection,routes,planned_routes,tools,rules:OWNER_REHEARSAL_RULES,identity: {roles:identity.roles,scopes:identity.key_scopes},data_relationships,workflows})).digest("hex").slice(0,24);

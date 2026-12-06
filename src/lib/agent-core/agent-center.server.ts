@@ -21,6 +21,7 @@ const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("create_durable"),provider:z.enum(["muse","dots","claude","other"]),label:z.string().trim().min(1).max(100),scopes:z.tuple([z.literal("work.read")]),consent}).strict(),
   z.object({action:z.literal("record_durable_consent"),connectionId:uuid,securityRevision:z.number().int().positive().max(2147483647),scopes:z.array(z.string()).min(1).max(9),consent}).strict(),
   z.object({action:z.literal("authorize"),connectionId:uuid,consent}).strict(),
+  z.object({action:z.literal("expand_owner_scopes"),connectionId:uuid,scopes:z.array(z.string()).min(1).max(16),consent}).strict(),
   z.object({action:z.literal("rotate"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("revoke"),connectionId:uuid,consent}).strict(),
   z.object({action:z.literal("company_disconnect"),connectionId:uuid,revision:z.number().int().positive().max(2147483647),reason:z.string().trim().min(1).max(300),consent}).strict(),
@@ -30,6 +31,7 @@ const error = (status:number, code:string) => jsonResponse(status,{error:{code}}
 export type AgentCenterDependencies = {
   delegation: DelegationDependencies;
   ownerPreviewAuthorize?:(connectionId:string,employeeId:string)=>Promise<boolean>;
+  ownerPreviewExpandScopes?:(connectionId:string,employeeId:string,expectedRevision:number,scopes:readonly string[])=>Promise<boolean>;
   reader: (employeeId:string)=>Promise<Pick<AgentCenterSnapshot,"connections"|"activity">>;
   employeeLookup: EmployeeLookup;
   allowedOrigins: readonly string[];
@@ -123,6 +125,16 @@ export function createAgentCenterHandler(deps:AgentCenterDependencies) {
         if(!availableTools.some(t=>t.scopes.every(s=>input.scopes.includes(s))))return error(409,"NO_REVIEWED_TOOLS");
         return await deps.durableConsent.grant({employeeId:ctx.userId,connectionId:connection.id,securityRevision:input.securityRevision,approvedScopes:input.scopes,allowedScopes})
           ?jsonResponse(200,{ok:true,consentRecorded:true,accessEnabled:false}):error(409,"CONSENT_NOT_RECORDED");
+      }
+      if(input.action==="expand_owner_scopes"){
+        if(deps.teamMode||!deps.ownerPreviewExpandScopes||!effectiveContext.isAdmin)return error(403,"OWNER_SCOPE_EXPANSION_DISABLED");
+        const allowed=new Set(availableTools.flatMap(t=>[...t.scopes] as string[]));
+        const known=new Set(PILOT_SCOPE_OPTIONS.map(s=>s.id as string));
+        const next=[...new Set(input.scopes)].sort();
+        if(next.length!==input.scopes.length||next.some(s=>!allowed.has(s)||!known.has(s))||connection.scopes.some(s=>!next.includes(s)))return error(400,"INVALID_SCOPE");
+        if(connection.status!=="active"||connection.expiresAt<=now)return error(409,"CONNECTION_UNAVAILABLE");
+        if(next.length===connection.scopes.length)return jsonResponse(200,{ok:true});
+        return await deps.ownerPreviewExpandScopes(connection.id,employee.userId,connection.revision,next)?jsonResponse(200,{ok:true}):error(409,"CONNECTION_CHANGED");
       }
       if(input.action==="authorize"){
         const authorized=deps.ownerPreviewAuthorize?await deps.ownerPreviewAuthorize(connection.id,employee.userId):await authorizeShortDelegation(deps.delegation,request,connection.id);

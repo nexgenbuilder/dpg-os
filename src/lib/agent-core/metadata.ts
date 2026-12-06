@@ -1,10 +1,25 @@
 /** Proposed connection scopes; the existing employee RLS remains mandatory. */
 export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
+  search_expenses:{module:"finance",risk:"sensitive",scopes:["finance.read","projects.read"]},
+  read_posted_receipt:{module:"finance",risk:"sensitive",scopes:["finance.read","projects.read"]},
+  read_project_labor_budget:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read","estimating.read"]},
+  preview_workforce_hours:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
+  preview_workforce_schedule:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
+  read_workforce_period:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   // Compound reads enforce individual module scopes in their fixed database functions.
+  preview_customer_proposal:{module:"proposals",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read","crm.read"]},
+  preview_estimate_revision_edits:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read","crm.read"]},
+  apply_estimate_revision_edits:{module:"estimating",risk:"draft",scopes:["estimating.draft","estimating.read","finance.read","materials.read","crm.read"]},
+  read_estimate_revision_context:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read","crm.read"]},
+  create_estimate_revision:{module:"estimating",risk:"draft",scopes:["estimating.draft","estimating.read","finance.read","materials.read","crm.read"]},
+  find_estimate_rates:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read","materials.read"]},
+  preview_estimate_bundle:{module:"estimating",risk:"sensitive",scopes:["estimating.read","finance.read"]},
   search_workspace:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_operational_priorities:{module:"intelligence",risk:"sensitive",scopes:[]},
   read_project_context:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
+  create_estimate_bundle:{module:"estimating",risk:"draft",scopes:["estimating.draft","estimating.read","crm.read","finance.read","materials.read"]},
+  create_task_batch:{module:"work",risk:"draft",scopes:["work.read","work.write"]},
   create_invoice_bundle:{module:"finance",risk:"draft",scopes:["finance.draft","finance.read","projects.read"]},
   read_customer_workspace:{module:"crm",risk:"sensitive",scopes:["crm.read"]},
   read_project_workspace:{module:"projects",risk:"sensitive",scopes:["projects.read"]},
