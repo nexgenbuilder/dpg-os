@@ -1,4 +1,6 @@
 import {z} from "zod";
+import {summarizeWorkforcePeriod,type WorkforcePeriodSource} from "./workforce-period-report";
+import {validatePayPeriod} from "../workforce-pay-period";
 import {previewSavedProposal,type ProposalPreviewSource} from "./proposal-preview";
 import {revisionEditSchema,revisionEditCommitSchema,calculateRevisionEdit,checkRevisionEdit} from "./revision-edit-calculation";
 import type {RevisionSnapshot} from "./revision-edit-plan";
@@ -7,7 +9,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -26,6 +28,12 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
  const target=z.string().min(36).max(36).describe("Record UUID returned by a workspace tool");
  const description=z.string().min(1).max(500);
  return {
+  read_workforce_period:defineOperation({description:"Review a complete 1–31 day workforce period using latest effective workdays and the portal's straight-time wage and loaded-cost calculations. Includes employee and project totals, pending/future/absent/cancelled days and up to 100 exception details. No payroll disbursement, closing, or writes. Date basis UTC.",inputSchema:z.object({start_date:z.string().length(10),end_date:z.string().length(10)}).strict(),execute:async({start_date,end_date})=>{
+    validatePayPeriod(start_date,end_date);
+    const r=await db.query<{payload:WorkforcePeriodSource|null}>("select dpg_agent_private.read_workforce_period_source($1::uuid,$2,$3::date,$4::date) as payload",[key.credentialId,key.digest,start_date,end_date]);
+    if(!r[0]?.payload)throw Error("Workforce period unavailable.");
+    return summarizeWorkforcePeriod(r[0].payload,start_date,end_date);
+  }}),
   preview_customer_proposal:defineOperation({description:"Prepare an internal customer-facing draft preview from the latest saved fictional estimate version. Reconciles saved financial totals, checks pricing questions and required scope descriptions, and excludes internal structured cost data. Does not approve, create a PDF, store or send a proposal. Customer-facing text and allowances need human review.",inputSchema:z.object({version_id:target}).strict(),execute:async({version_id})=>{
     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(version_id))throw Error("Invalid estimate version.");
     const r=await db.query<{payload:ProposalPreviewSource|null}>("select dpg_agent_private.read_proposal_preview_source($1::uuid,$2,$3::uuid) as payload",[key.credentialId,key.digest,version_id]);

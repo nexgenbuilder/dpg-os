@@ -71,6 +71,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Review and edit the latest revision draft",steps:["read_estimate_revision_context","preview_estimate_revision_edits","apply_estimate_revision_edits"]},
     {name:"Prepare an internal customer-facing proposal preview",steps:["read_estimate_revision_context","preview_customer_proposal"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
+    {name:"Effective workforce and payroll period review",steps:["read_workforce_period"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));
    const version=createHash("sha256").update(JSON.stringify({platform,connection,routes,planned_routes,tools,rules:OWNER_REHEARSAL_RULES,identity: {roles:identity.roles,scopes:identity.key_scopes},data_relationships,workflows})).digest("hex").slice(0,24);

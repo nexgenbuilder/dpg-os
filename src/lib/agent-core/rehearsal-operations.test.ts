@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(15);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(16);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(7);
  });
@@ -119,4 +119,20 @@ it("routes a reviewed source revision only through the audited draft path",async
  const result=await executeGrantedDraft(registry,grant,"create_estimate_revision",input,audit);
  expect(result.status).toBe("completed");
  expect(query).toHaveBeenCalledWith(expect.stringContaining("create_estimate_revision"),[key.credentialId,key.digest,result.executionId,JSON.stringify(input)]);
+});
+
+it("requires workforce, finance and project read scopes and one bounded snapshot query",async()=>{
+ const key=createAgentCredential();
+ const query=vi.fn(async()=>[{payload:{as_of_date:"2026-12-08",generated_at:"2026-12-08T00:00:00Z",days:[],employees:[],projects:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:base},audit=vi.fn(async()=>{});
+ const input={start_date:"2026-12-01",end_date:"2026-12-07"};
+ for(const denied of ["workforce.read","finance.read","projects.read"])expect((await executeGrantedRead(registry,{...grant,scopes:base.filter(s=>s!==denied)},"read_workforce_period",input,audit)).status).toBe("rejected");
+ expect(query).not.toHaveBeenCalled();
+ await expect(registry["read_workforce_period"]!.invoke({...input,start_date:"2026-02-30"},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ const result=await executeGrantedRead(registry,grant,"read_workforce_period",input,audit);
+ expect(result.status).toBe("completed");
+ expect(query).toHaveBeenCalledTimes(1);
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("read_workforce_period_source"),[key.credentialId,key.digest,input.start_date,input.end_date]);
 });
