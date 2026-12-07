@@ -225,7 +225,7 @@ try {
       await transport.end();
     }
   });
-  await estimateCases({ check, db, audit, privateCall });
+  await estimateCases({ check, db, audit, privateCall, human, owner });
   await workforceCases({ check, db, human, metadata, privateCall, project, owner });
   await financeCases({check,db,privateCall,project});
   console.log("Native candidate groups:", passed, "passed,", failed, "failed");
