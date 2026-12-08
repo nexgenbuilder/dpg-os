@@ -75,6 +75,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Plan a crew schedule without changing records",steps:["search_workspace","preview_workforce_schedule"]},
     {name:"Prepare reviewed hours and corrections",steps:["read_workforce_period","preview_workforce_hours"]},
     {name:"Review tracked labor against accepted project budget",steps:["search_workspace","read_project_labor_budget"]},
+    {name:"Review company-wide receipt processing bottlenecks",steps:["read_receipt_command"]},
     {name:"Find expenses and review itemized receipt allocations",steps:["search_expenses","read_posted_receipt"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));

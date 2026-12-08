@@ -66,6 +66,7 @@ try {
     "workforce-hours-review",
     "project-labor-source",
     "receipt-allocation-report",
+    "receipt-command-source",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));
@@ -228,6 +229,21 @@ try {
   await estimateCases({ check, db, audit, privateCall });
   await workforceCases({ check, db, human, metadata, privateCall, project, owner });
   await financeCases({check,db,privateCall,project});
+  await check("receipt oversight matches human metadata and rejects invalid key or missing scope",async()=>{
+    const args=["2020-01-01","2020-01-07"],read=()=>privateCall("read_receipt_command_source","$3::date,$4::date",args);
+    const actual=await read();
+    const [expected]=await human(owner,tx=>tx`select public.read_company_receipt_command(${args[0]}::date,${args[1]}::date) as payload`);
+    assert.deepEqual(actual.drafts,expected.payload.drafts);
+    assert.deepEqual(actual.activity,expected.payload.activity);
+    assert.equal(actual.missingReceiptReferences,expected.payload.missingReceiptReferences);
+    assert.doesNotMatch(JSON.stringify(actual),/source_sha256|storage_path|"review":|receipt-private:/);
+    const [bad]=await metadata(tx=>tx`select dpg_agent_private.read_receipt_command_source(${key},${"0".repeat(64)},${args[0]}::date,${args[1]}::date) as payload`);
+    assert.equal(bad.payload,null);
+    await db`update dpg_agent_private.connections set scopes=array['work.read'] where id=${connection}`;
+    try{assert.equal(await read(),null);}finally{await db`update dpg_agent_private.connections set scopes=${scopes} where id=${connection}`;}
+    await assert.rejects(readReceiptBadRange, /activity range/i);
+    function readReceiptBadRange(){return privateCall("read_receipt_command_source","$3::date,$4::date",["2020-01-01","2020-02-01"]);}
+  });
   console.log("Native candidate groups:", passed, "passed,", failed, "failed");
   if (failed) process.exitCode = 1;
 } finally {

@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(21);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(22);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(7);
  });
@@ -170,4 +170,16 @@ it("publishes receipt inspection with a required nullable assignments field and 
  expect(schema.properties?.["assignments"]?.anyOf?.[1]).toEqual({type:"null"});
  await expect(registry["read_posted_receipt"]!.invoke({expense_id:"x".repeat(36),assignments:null},{toolCallId:"invalid"})).rejects.toThrow();
  expect(query).not.toHaveBeenCalled();
+});
+
+it("routes receipt oversight through a single finance-scoped metadata read and validates dates",async()=>{
+ const key=createAgentCredential(),query=vi.fn(async()=>[{payload:{asOf:"2026-12-07T00:00:00Z",drafts:[],activity:[],missingReceiptReferences:3}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:base},audit=vi.fn(async()=>{});
+ const input={start_date:"2026-12-01",end_date:"2026-12-07",queue_offset:0,activity_offset:0};
+ expect((await executeGrantedRead(registry,{...grant,scopes:["crm.read"]},"read_receipt_command",input,audit)).status).toBe("rejected");
+ await expect(registry["read_receipt_command"]!.invoke({...input,start_date:"2026-02-30"},{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ expect(await registry["read_receipt_command"]!.invoke(input,{toolCallId:"receipt-triage"})).toMatchObject({summary:{total:0},missing_receipt_references:3,queue:{total:0,next_offset:null}});
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("read_receipt_command_source"),[key.credentialId,key.digest,input.start_date,input.end_date]);
 });
