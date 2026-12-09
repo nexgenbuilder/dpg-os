@@ -67,6 +67,7 @@ try {
     "project-labor-source",
     "receipt-allocation-report",
     "receipt-command-source",
+    "purchase-evidence-search",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));
@@ -243,6 +244,44 @@ try {
     try{assert.equal(await read(),null);}finally{await db`update dpg_agent_private.connections set scopes=${scopes} where id=${connection}`;}
     await assert.rejects(readReceiptBadRange, /activity range/i);
     function readReceiptBadRange(){return privateCall("read_receipt_command_source","$3::date,$4::date",["2020-01-01","2020-02-01"]);}
+  });
+  await check("approved receipt purchase evidence preserves missing units and rejects incomplete scopes",async()=>{
+    const query=(term,vendor="",unit="")=>privateCall("search_purchase_evidence","$3::date,$4::date,$5,$6,$7,$8::integer",["2020-01-01","2020-01-01",term,vendor,unit,0]);
+    const legacy=await query("00000000-0000-4000-8000-000000000011","Another synthetic supplier");
+    assert.equal(legacy.total_lines,2);
+    assert.ok(legacy.records.every(r=>r.evidence_status==="missing_quantity_or_unit"&&r.observed_rate===null));
+    assert.equal((await query("00000000-0000-4000-8000-000000000010")).total_lines,0);
+    assert.equal((await query("00000000-0000-4000-8000-000000000011","","EA")).total_lines,0);
+    assert.equal((await query("%%")).total_lines,0);
+    assert.doesNotMatch(JSON.stringify(legacy),/storage_path|source_sha256|receipt-private:/);
+    await db`update dpg_agent_private.connections set scopes=array['finance.read'] where id=${connection}`;
+    try{assert.equal(await query("pavers"),null);}finally{await db`update dpg_agent_private.connections set scopes=${scopes} where id=${connection}`;}
+    await assert.rejects(()=>privateCall("search_purchase_evidence","$3::date,$4::date,$5,$6,$7,$8::integer",["2020-01-01","2022-01-01","pavers","","",0]),/Invalid purchase evidence search/);
+  });
+  await check("purchase evidence identifies candidate classes and distinguishes printed derived and mismatched rates",async()=>{
+    const id=randomUUID(),sha="d".repeat(64),path=owner+"/"+id+"/"+sha+".png";
+    const supplier="Synthetic Procurement Supplier",sku="SYN-PROC-001";
+    const [vendor]=await db`insert into public.vendors(name) values(${supplier}) returning id`;
+    const [category]=await db`insert into public.material_classes(name,default_unit_code) values('Synthetic Pavers','EA') returning id`;
+    const [material]=await db`insert into public.materials(name,sku,material_class_id,default_unit_code,preferred_vendor_id) values('Synthetic Procurement Paver',${sku},${category.id},'EA',${vendor.id}) returning id`;
+    const item={description:"Synthetic Procurement Paver",sku,quantity:"2",unit:"EA",unitPrice:"5.00",lineTotal:"10.00"};
+    const review={vendor:supplier,date:"2020-01-02",receiptNumber:"PROCUREMENT-TEST",currency:"USD",items:[item,{...item,unitPrice:null,lineTotal:"12.00"},{...item,unitPrice:"3.00",lineTotal:"10.00"},{...item,quantity:null,unit:null,unitPrice:null,lineTotal:"4.00"}],subtotal:"36.00",tax:"0.00",discount:"0.00",otherCharges:"0.00",total:"36.00",warnings:[]};
+    await human(owner,async tx=>{
+      await tx`insert into storage.objects(bucket_id,name) values('expense-receipts',${path})`;
+      await tx`select public.post_reviewed_expense(${id},${path},${sha},${JSON.stringify(review)}::jsonb,null,'Materials',false)`;
+    });
+    await db`update public.expenses set approval_status='approved' where id=${id}`;
+    const search=(unit="")=>privateCall("search_purchase_evidence","$3::date,$4::date,$5,$6,$7,$8::integer",["2020-01-02","2020-01-02",sku,supplier,unit,0]);
+    const r=await search();
+    assert.equal(r.total_lines,4);
+    assert.deepEqual(r.records.map(x=>x.evidence_status),["printed_rate_reconciled","derived_line_rate","printed_price_mismatch","missing_quantity_or_unit"]);
+    assert.deepEqual(r.records.map(x=>x.observed_rate===null?null:Number(x.observed_rate)),[5,6,null,null]);
+    assert.equal(r.records[0].material_candidates[0].material_id,material.id);
+    assert.equal(r.records[0].material_candidates[0].material_class,"Synthetic Pavers");
+    assert.equal(r.records[0].vendor_candidates[0].vendor_id,vendor.id);
+    assert.equal(r.records[0].material_candidates[0].same_default_unit,true);
+    assert.equal((await search("ea")).total_lines,3);
+    assert.equal((await search("SQFT")).total_lines,0);
   });
   console.log("Native candidate groups:", passed, "passed,", failed, "failed");
   if (failed) process.exitCode = 1;

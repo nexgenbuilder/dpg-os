@@ -12,7 +12,7 @@ describe("Operational rehearsal permissions",()=>{
   const registry=rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,key.token);
   expect(Object.keys(registry).sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
-  expect(discoverGrantedReads(registry,base)).toHaveLength(22);
+  expect(discoverGrantedReads(registry,base)).toHaveLength(23);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
   expect(discoverGrantedDrafts(registry,full)).toHaveLength(7);
  });
@@ -182,4 +182,16 @@ it("routes receipt oversight through a single finance-scoped metadata read and v
  expect(query).not.toHaveBeenCalled();
  expect(await registry["read_receipt_command"]!.invoke(input,{toolCallId:"receipt-triage"})).toMatchObject({summary:{total:0},missing_receipt_references:3,queue:{total:0,next_offset:null}});
  expect(query).toHaveBeenCalledWith(expect.stringContaining("read_receipt_command_source"),[key.credentialId,key.digest,input.start_date,input.end_date]);
+});
+
+it("requires materials and finance scopes for literal purchase evidence and rejects invalid ranges before SQL",async()=>{
+ const key=createAgentCredential(),query=vi.fn(async()=>[{payload:{total_lines:0,records:[]}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:base},audit=vi.fn(async()=>{});
+ const input={start_date:"2026-12-01",end_date:"2026-12-08",query:" pavers ",vendor:"",unit:"",offset:0};
+ for(const scope of ["finance.read","materials.read"])expect((await executeGrantedRead(registry,{...grant,scopes:base.filter(s=>s!==scope)},"search_purchase_evidence",input,audit)).status).toBe("rejected");
+ for(const invalid of [{...input,start_date:"2026-02-30"},{...input,end_date:"2028-01-01"},{...input,query:"  "}])await expect(registry["search_purchase_evidence"]!.invoke(invalid,{toolCallId:"invalid"})).rejects.toThrow();
+ expect(query).not.toHaveBeenCalled();
+ expect((await executeGrantedRead(registry,grant,"search_purchase_evidence",input,audit)).status).toBe("completed");
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("search_purchase_evidence"),[key.credentialId,key.digest,input.start_date,input.end_date,"pavers","","",0]);
 });
