@@ -39,3 +39,10 @@ it("exposes resolved line amounts and keeps missing prices null",()=>{
  expect(r.scope_breakdown[0]!.lines[1]).toMatchObject({line_cost:null,dpg_cost:null});
  expect(r.totals).toBeNull();
 });
+
+it("documents actual labor formula and flags unreviewed quantities and zero burden",()=>{
+ const r=previewEstimateBundle({...input,scopes:[{...scope,lines:[{...line,line_type:"LABOR",unit_code:"HOUR",quantity:999,crew_size:3,duration:24,unit_cost:48,burden_factor:0}]}]});
+ expect(r.totals?.projected_cost).toBe(3456);
+ expect(r.scope_breakdown[0]?.lines[0]).toMatchObject({person_hours:72,adjusted_quantity:72,base_cost:3456,rate_verification:"not_checked",quantity_verification:"not_verified"});
+ expect(r.scope_breakdown[0]?.lines[0]?.formula).toContain("3 × 24");expect(r.warnings).toHaveLength(1);
+});

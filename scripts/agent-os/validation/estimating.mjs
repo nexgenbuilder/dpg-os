@@ -42,7 +42,7 @@ export async function estimateCases({ check, db, audit, privateCall }) {
   };
   const input = {
     request_id: "validation-bundle",
-    name: "Synthetic",
+    name: "[DEMO] [DEMO] Synthetic",
     opportunity_id: opp,
     bundle: { selling_price: 100, scopes: [scope], project_factors: [] },
     rate_selections: [
@@ -111,11 +111,15 @@ export async function estimateCases({ check, db, audit, privateCall }) {
     assert.equal((await db`select id from public.estimates where opportunity_id=${opp}`).length, 0);
   });
   await check("estimate bundle saves immutable catalog evidence and replays receipt", async () => {
-    original = (await bundle(input)).version_id;
+    const saved=await bundle(input); original=saved.version_id;
+    assert.equal(saved.name,"[DEMO] Synthetic");assert.match(saved.estimate_code,/^DEMO-AI-EST-/);assert.equal(saved.existing_draft_estimate_count,0);assert.equal(saved.quantity_verified,false);
     assert.equal((await bundle(input)).replayed, true);
     const [{ rate_snapshot: snapshot }] =
       await db`select rate_snapshot from public.estimate_cost_lines l join public.estimate_scopes s on l.scope_id=s.id where s.version_id=${original}`;
     assert.equal(snapshot.labor_rate_id, rate);
+    assert.equal(snapshot.rate_verified,true);assert.equal(snapshot.quantity_verified,false);assert.equal(snapshot.submitted_basis,"ESTIMATED");
+    const extra=await bundle({...input,request_id:"validation-bundle-second"});
+    assert.equal(extra.existing_draft_estimate_count,1);assert.equal(extra.warnings.length,1);
   });
   await check("proposal projection excludes internal wage evidence", async () => {
     await db`update public.estimate_scopes set customer_description='Install fixture' where version_id=${original}`;

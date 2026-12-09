@@ -8,9 +8,9 @@ const amount=z.number().min(0).max(1000000);
 const factor=z.object({name:z.string().min(1).max(100),factor_type:z.enum(["PERCENTAGE","FLAT","UNIT_BASED"]),value:amount,calculation_mode:z.enum(["ADDITIVE","COMPOUND"])}).strict();
 const line=z.object({
  line_type:z.enum(LINE_TYPES),responsibility:z.enum(RESPONSIBILITIES),description:z.string().min(1).max(500),
- quantity:z.number().min(0).max(100000),unit_code:z.string().min(1).max(30),unit_cost:amount.nullable(),
- waste_factor:z.number().min(0).max(1),burden_factor:z.number().min(0).max(3),
- crew_size:z.number().int().min(1).max(100),duration:z.number().min(0).max(10000),
+ quantity:z.number().min(0).max(100000).describe("Material/subcontract quantity before waste. Hourly labor uses crew_size × duration instead; quantity does not multiply labor cost."),unit_code:z.string().min(1).max(30),unit_cost:amount.nullable(),
+ waste_factor:z.number().min(0).max(1),burden_factor:z.number().min(0).max(3).describe("Decimal labor burden: 0.18 means 18%. Catalog-linked labor must match the selected rate burden; zero does not establish actual payroll burden."),
+ crew_size:z.number().int().min(1).max(100).describe("Number of workers for hourly labor. Use 1 when duration is total person-hours."),duration:z.number().min(0).max(10000).describe("Hours per worker for hourly labor; crew_size × duration gives total person-hours."),
  allowance_amount:amount.nullable(),basis:z.enum(["ESTIMATED","ASSUMPTION","UNKNOWN"]),source_ref:z.string().min(1).max(500).nullable(),
  factors:z.array(factor).max(5)
 }).strict();
@@ -63,6 +63,7 @@ export function previewEstimateBundle(input:Preview){
  }:null;
  return {status:complete?"provisional":"incomplete",blockers,totals,scope_count:checked.scopes.length,
   scope_breakdown:result.scopes.map((s,i)=>({name:s.scope.name,commercial_class:s.scope.commercialClass,selected:isScopePriced(s.scope,model.includedOptionalScopeIds!),
-   lines:checked.scopes[i]!.lines.map((l,j)=>{const calculated=s.lines[j]!;const known=l.basis!=="UNKNOWN"&&(l.line_type==="ALLOWANCE"?(l.allowance_amount??0)>0:(l.unit_cost??0)>0&&(l.line_type==="LABOR"?l.unit_code==="HOUR"&&l.crew_size*l.duration>0:l.quantity>0));return {description:l.description,basis:l.basis,source_ref:l.source_ref,line_cost:known?calculated.totalAmount:null,dpg_cost:known?calculated.dpgCost:l.responsibility!=="DPG"?0:null};})})),
+   lines:checked.scopes[i]!.lines.map((l,j)=>{const calculated=s.lines[j]!;const known=l.basis!=="UNKNOWN"&&(l.line_type==="ALLOWANCE"?(l.allowance_amount??0)>0:(l.unit_cost??0)>0&&(l.line_type==="LABOR"?l.unit_code==="HOUR"&&l.crew_size*l.duration>0:l.quantity>0));return {description:l.description,basis:l.basis,source_ref:l.source_ref,rate_verification:"not_checked" as const,quantity_verification:"not_verified" as const,formula:calculated.formula,adjusted_quantity:calculated.adjustedQuantity,person_hours:l.line_type==="LABOR"?calculated.adjustedQuantity:null,base_cost:known?calculated.baseAmount:null,line_cost:known?calculated.totalAmount:null,dpg_cost:known?calculated.dpgCost:l.responsibility!=="DPG"?0:null};})})),
+  warnings:checked.scopes.flatMap((s,i)=>s.lines.flatMap((l,j)=>l.line_type==="LABOR"&&l.responsibility==="DPG"&&l.burden_factor===0&&isScopePriced(model.scopes[i]!,model.includedOptionalScopeIds!)?[{scope_index:i,line_index:j,message:"Zero labor burden supplied; confirm actual loaded labor cost before approval."}]:[])),
   verified:false,approved:false,saved:false,note:"Hypothetical calculation using DPG's existing financial engine. Supplied rates are not verified; no estimate records or approvals were created."};
 }

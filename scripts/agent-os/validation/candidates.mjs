@@ -57,6 +57,7 @@ try {
     "task-batch-workflow",
     "find-estimate-rates",
     "estimate-bundle-workflow",
+    "estimate-bundle-feedback",
     "estimate-revision-workflow",
     "estimate-revision-edits",
     "proposal-preview",
@@ -268,7 +269,7 @@ try {
     const review={vendor:supplier,date:"2020-01-02",receiptNumber:"PROCUREMENT-TEST",currency:"USD",items:[item,{...item,unitPrice:null,lineTotal:"12.00"},{...item,unitPrice:"3.00",lineTotal:"10.00"},{...item,quantity:null,unit:null,unitPrice:null,lineTotal:"4.00"}],subtotal:"36.00",tax:"0.00",discount:"0.00",otherCharges:"0.00",total:"36.00",warnings:[]};
     await human(owner,async tx=>{
       await tx`insert into storage.objects(bucket_id,name) values('expense-receipts',${path})`;
-      await tx`select public.post_reviewed_expense(${id},${path},${sha},${JSON.stringify(review)}::jsonb,null,'Materials',false)`;
+      await tx`select public.post_reviewed_expense(${id},${path},${sha},${JSON.stringify(review)}::text::jsonb,null,'Materials',false)`;
     });
     await db`update public.expenses set approval_status='approved' where id=${id}`;
     const search=(unit="")=>privateCall("search_purchase_evidence","$3::date,$4::date,$5,$6,$7,$8::integer",["2020-01-02","2020-01-02",sku,supplier,unit,0]);
