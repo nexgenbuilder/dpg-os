@@ -11,6 +11,7 @@ export const OPERATION_METADATA = {
   read_posted_receipt:{module:"finance",risk:"sensitive",scopes:["finance.read","projects.read"]},
   read_project_labor_budget:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read","estimating.read"]},
   preview_workforce_hours:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
+  preview_site_schedule:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   preview_workforce_schedule:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   read_workforce_period:{module:"workforce",risk:"sensitive",scopes:["workforce.read","finance.read","projects.read"]},
   // Compound reads enforce individual module scopes in their fixed database functions.

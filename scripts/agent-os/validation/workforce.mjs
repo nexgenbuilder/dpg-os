@@ -32,9 +32,16 @@ export async function workforceCases({ check, db, human, metadata, privateCall, 
     reason: "Synthetic hours review",
     allocations: [{ project_id: null, scheduled_minutes: 480, actual_minutes: actual }],
   });
+  await check("owner scheduling read returns roster and project without granting visit saves", async () => {
+    const view = await privateCall("read_site_schedule", "$3::date[]", [[today,tomorrow]]);
+    assert.ok(view.roster.some(row => row.id === worker));
+    assert.ok(view.projects.some(row => row.id === project));
+    assert.equal(view.date_basis,"America/Los_Angeles");
+  });
   await check("metadata cannot save schedules or hours; field role denied by invoker", async () => {
     for (const proc of [
       "save_reviewed_workforce_hours(jsonb)",
+      "save_reviewed_site_schedule(uuid[],date[],uuid,integer,jsonb,text,uuid,date,text,text,text,integer,integer)",
       "save_reviewed_workforce_schedule(uuid[],date[],uuid,integer,jsonb,text)",
     ]) {
       const [{ allowed }] = await metadata(

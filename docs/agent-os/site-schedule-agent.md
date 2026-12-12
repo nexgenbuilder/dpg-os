@@ -1,0 +1,8 @@
+# Shared staging scheduling rehearsal
+
+Install site-schedule-agent.sql after the workforce review, crew and site agenda migrations. Enable preview_site_schedule on the shared staging tool list only. Requires an active owner connection with workforce.read, finance.read and projects.read.
+
+1. Call preview_site_schedule with dates (one to seven distinct Pacific dates in a seven-day window) and plan set to null. Use the returned project IDs and crew employee_ids. Review availability across all dates, including closed periods and canceled assignments. An available date means no recorded workday or closed period. Check time off separately.
+2. Repeat with the same dates and plan containing employee_ids, project_id, minutes per worker per day and visit. Set visit to null for shifts only. For one appointment supply kind (delivery or subcontractor), partner, subject, day, starts and ends. Times are whole minutes after Pacific midnight on a selected date. Use synthetic data only.
+3. If blocked, report the conflict. Never infer attendance or supplier acceptance. Have an authorized person paste only review_plan into Financials → Payroll & workforce → Review an agent schedule. Check employees, rates, dates, site and appointment before explicitly saving. A combined save requires project and finance permissions and creates a planned appointment. The reviewer can decline by leaving the plan unsaved.
+4. Read again to verify recorded workdays and the visit. Never report a preview as a booking. The visit remains internal and has no vendor notification or goods-received effect. Partner matching uses names, so check spelling and aliases.

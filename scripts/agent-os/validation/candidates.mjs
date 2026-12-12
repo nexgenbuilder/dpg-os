@@ -68,6 +68,7 @@ try {
     "workforce-crews",
     "crew-site-pins",
     "site-agenda",
+    "site-schedule-agent",
     "workforce-hours-review",
     "project-labor-source",
     "receipt-allocation-report",

@@ -1,3 +1,4 @@
+import {siteInput,previewSite} from "./site-schedule";
 import {z} from "zod";
 import {normalizePurchaseEvidenceSearch} from "./purchase-evidence-search";
 import {buildReceiptCommandReport} from "./receipt-command-report";
@@ -17,7 +18,7 @@ import {estimatePreviewSchema,previewEstimateBundle} from "./estimate-bundle-pre
 import {parseAgentCredential} from "./credentials.server";
 import type {MetadataSql} from "./persistence.server";
 import {defineOperation,type OperationRegistry} from "./registry";
-export const REHEARSAL_READ_NAMES=["read_ask_inbox","read_cost_workspace","search_purchase_evidence","read_receipt_command","search_expenses","read_posted_receipt","read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
+export const REHEARSAL_READ_NAMES=["preview_site_schedule","read_ask_inbox","read_cost_workspace","search_purchase_evidence","read_receipt_command","search_expenses","read_posted_receipt","read_project_labor_budget","preview_workforce_hours","preview_workforce_schedule","read_workforce_period","preview_customer_proposal","preview_estimate_revision_edits","read_estimate_revision_context","find_estimate_rates","preview_estimate_bundle","search_workspace","read_operational_priorities","read_project_context","read_customer_workspace","read_project_workspace","read_invoice_workspace","read_estimate_workspace","read_material_workspace","read_payroll_workspace","read_task_workspace"] as const;
 export const REHEARSAL_DRAFT_NAMES=["reply_ask_turn","propose_cost_mapping","apply_estimate_revision_edits","create_estimate_revision","create_estimate_bundle","create_task_batch","create_invoice_bundle","create_invoice_draft","create_bid_draft"] as const;
 export function isRehearsalDraft(name:string){return REHEARSAL_DRAFT_NAMES.some(n=>n===name);}
 export function rehearsalOperations(db:MetadataSql,credential:unknown):OperationRegistry {
@@ -124,6 +125,7 @@ export function rehearsalOperations(db:MetadataSql,credential:unknown):Operation
     if(!r[0]?.payload)throw Error("Hours snapshot unavailable.");
     return previewHoursChanges(parsed,r[0].payload);
   }}),
+  preview_site_schedule:defineOperation({description:"Use dates (1–7 Pacific YYYY-MM-DD in one week) and plan:null to find saved crews, available employee IDs, demo projects, deadlines and visits. Then supply plan with employee_ids, project_id, minutes per day and visit (null or one delivery/subcontractor on a selected day, starts and ends in minutes after midnight). Returns conflicts and a human review plan only.",inputSchema:siteInput,execute:input=>previewSite(db,key,input)}),
   preview_workforce_schedule:defineOperation({description:"Preview one uniform project or overhead schedule for 1–100 employees and up to seven dates in a seven-day window. Uses current roster rates and latest effective workdays. Existing days (including cancelled), closed periods, missing/inactive employees, missing projects and past dates block the entire preview. Returns estimated loaded cost and exact conflicts. No writes or approval; Pacific business date.",inputSchema:z.object({employee_ids:z.array(z.string().length(36)).min(1).max(100),dates:z.array(z.string().length(10)).min(1).max(7),project_id:z.string().length(36).nullable(),minutes:z.number().int().min(1).max(1440)}).strict(),execute:async input=>{
     const selection=normalizeScheduleSelection(input);
     const r=await db.query<{payload:ScheduleSource|null}>("select dpg_agent_private.read_workforce_schedule_source($1::uuid,$2,$3::uuid[],$4::date[],$5::uuid,$6::integer) as payload",[key.credentialId,key.digest,selection.employee_ids,selection.dates,selection.project_id,selection.minutes]);

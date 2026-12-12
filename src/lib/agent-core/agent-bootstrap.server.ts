@@ -73,6 +73,7 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Prepare an internal customer-facing proposal preview",steps:["read_estimate_revision_context","preview_customer_proposal"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
     {name:"Effective workforce and payroll period review",steps:["read_workforce_period"]},
+    {name:"Check crew availability and coordinate a site visit for human review",steps:["preview_site_schedule"]},
     {name:"Plan a crew schedule without changing records",steps:["search_workspace","preview_workforce_schedule"]},
     {name:"Prepare reviewed hours and corrections",steps:["read_workforce_period","preview_workforce_hours"]},
     {name:"Review tracked labor against accepted project budget",steps:["search_workspace","read_project_labor_budget"]},

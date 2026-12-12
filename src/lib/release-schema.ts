@@ -121,6 +121,7 @@ type PendingFunctions = {
   post_reviewed_split_expense: Rpc<PostArgs & { _assignments: Json; _draft_revision: number }, string>;
   schedule_workforce_day: Rpc<{ _employees: string[]; _date: string; _project_id: string | null; _minutes: number }, number>;
   save_reviewed_workforce_hours: Rpc<{ _plan: Json }, number>;
+  save_reviewed_site_schedule: Rpc<{_employees:string[];_dates:string[];_project_id:string;_minutes:number;_rates:Json;_project_name:string;_visit:string;_day:string;_kind:string;_partner:string;_subject:string;_starts:number;_ends:number},number>;
   save_reviewed_workforce_schedule: Rpc<{ _employees: string[]; _dates: string[]; _project_id: string | null; _minutes: number; _rates: Json; _project_name: string | null }, number>;
   save_workforce_crew: Rpc<{_name:string; _members:string[]; _foreman:string},string>;
   archive_workforce_crew: Rpc<{_crew:string},boolean>;

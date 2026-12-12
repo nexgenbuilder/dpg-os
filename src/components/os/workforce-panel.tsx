@@ -113,6 +113,7 @@ export function WorkforcePanel() {
       "workforce-roster",
       "workforce-days",
       "workforce-week",
+      "site-agenda",
       "workforce-project-cost",
       "workforce-pay-period",
     ])
