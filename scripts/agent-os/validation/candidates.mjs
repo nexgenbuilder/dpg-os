@@ -228,7 +228,7 @@ try {
       await transport.end();
     }
   });
-  await estimateCases({ check, db, audit, privateCall });
+  await estimateCases({ check, db, audit, privateCall, human, owner });
   await workforceCases({ check, db, human, metadata, privateCall, project, owner });
   await financeCases({check,db,privateCall,project});
   await check("receipt oversight matches human metadata and rejects invalid key or missing scope",async()=>{

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { previewSavedProposal } from "../../../src/lib/agent-core/proposal-preview.ts";
 
-export async function estimateCases({ check, db, audit, privateCall }) {
+export async function estimateCases({ check, db, audit, privateCall, human, owner }) {
   await db`insert into public.measurement_units(code,name,abbreviation) values ('HOUR','Synthetic hour','hr') on conflict (code) do nothing`;
   const [{ id: contact }] =
     await db`insert into public.contacts(first_name,last_name) values ('Synthetic','Customer') returning id`;
@@ -186,5 +186,133 @@ export async function estimateCases({ check, db, audit, privateCall }) {
     await save(p);
     assert.equal((await save(p)).replayed, true);
     assert.equal(Number((await preview(copy)).version.selling_price), 125);
+  });
+
+  const questions = (tx, version) => tx`
+    select q.question, q.status, q.scope_id, q.created_by, s.version_id as scope_version
+    from public.estimate_open_questions q left join public.estimate_scopes s on s.id=q.scope_id
+    where q.version_id=${version} order by q.question`;
+  await check(
+    "human question edit invalidates an actual previously reviewed revision",
+    async () => {
+      const source = await preview(copy);
+      const [{ id: scope }] =
+        await db`select id from public.estimate_scopes where version_id=${copy} limit 1`;
+      await human(
+        owner,
+        (
+          tx,
+        ) => tx`insert into public.estimate_open_questions(version_id,scope_id,question,blocks_pricing,status)
+      values (${copy},${scope},'Scoped fixture question',true,'OPEN'),
+      (${copy},${scope},'Resolved fixture question',false,'ANSWERED'),
+      (${copy},null,'Dismissed fixture question',false,'DISMISSED')`,
+      );
+      await assert.rejects(
+        revision({
+          request_id: "review-before-question",
+          source_version_id: copy,
+          revision_reason: "Synthetic stale approval",
+          source_fingerprint: source.source_fingerprint,
+        }),
+        /changed/i,
+      );
+    },
+  );
+  await check("portal question editor rejects a scope from another version", async () => {
+    const [{ id: foreignScope }] =
+      await db`select id from public.estimate_scopes where version_id=${original} limit 1`;
+    await assert.rejects(
+      human(
+        owner,
+        (tx) => tx`insert into public.estimate_open_questions(version_id,scope_id,question)
+      values(${copy},${foreignScope},'Synthetic foreign scope')`,
+      ),
+      /scope must belong/i,
+    );
+  });
+  await check(
+    "overlapping portal question edit serializes against the agent revision",
+    async () => {
+      const source = await preview(copy);
+      const params = {
+        request_id: "validation-concurrent-review",
+        source_version_id: copy,
+        source_fingerprint: source.source_fingerprint,
+        revision_reason: "Synthetic concurrent edit",
+      };
+      let result;
+      await human(owner, async (tx) => {
+        const [{ pid }] = await tx`select pg_backend_pid() pid`;
+        await tx`update public.estimate_open_questions set question='Scoped fixture question (updated)'
+        where version_id=${copy} and question='Scoped fixture question'`;
+        result = Promise.allSettled([revision(params)]);
+        for (let attempt = 0; attempt < 150; attempt++) {
+          const [{ waiting }] =
+            await db`select exists(select 1 from pg_stat_activity where ${pid}::int=any(pg_blocking_pids(pid))) waiting`;
+          if (waiting) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw Error("Concurrent revision did not wait for the portal edit");
+      });
+      const [outcome] = await result;
+      assert.equal(outcome.status, "rejected");
+      assert.match(outcome.reason.message, /changed/i);
+    },
+  );
+  await check(
+    "agent revision remaps open scope questions and retains resolved source history",
+    async () => {
+      const source = await preview(copy);
+      const before = await questions(db, copy);
+      const result = await revision({
+        request_id: "validation-scoped-question",
+        source_version_id: copy,
+        revision_reason: "Synthetic scope remapping",
+        source_fingerprint: source.source_fingerprint,
+      });
+      const rows = await questions(db, result.version_id);
+      assert.deepEqual(
+        rows.map((r) => r.question),
+        before.filter((r) => r.status === "OPEN").map((r) => r.question),
+      );
+      const scoped = rows.find((r) => r.question === "Scoped fixture question (updated)");
+      assert.equal(scoped.scope_version, result.version_id);
+      assert.equal(scoped.created_by, owner);
+      assert.deepEqual(await questions(db, copy), before);
+    },
+  );
+  await check("human portal revision retains blocking questions", async () => {
+    const [{ id: clone }] = await human(
+      owner,
+      (tx) => tx`select public.clone_estimate_revision(${copy},'Synthetic portal clone') id`,
+    );
+    const before = await questions(db, copy);
+    assert.ok(before.some((q) => q.status === "OPEN"));
+    const after = await questions(db, clone);
+    assert.deepEqual(
+      after.map((q) => q.question),
+      before.filter((q) => q.status === "OPEN").map((q) => q.question),
+    );
+  });
+  await check("portal approval is refused while pricing blockers are open", async () => {
+    const [{ n }] =
+      await db`select count(*)::int n from public.estimate_open_questions where version_id=${copy} and status='OPEN' and blocks_pricing`;
+    assert.ok(n > 0);
+    // Roll back even if the business rule is missing so later tests cannot consume an approved fixture.
+    const rollback = Error("rollback fixture");
+    let approved = false;
+    try {
+      await human(owner, async (tx) => {
+        await tx`update public.estimate_versions set status='IN_REVIEW' where id=${copy}`;
+        const changed =
+          await tx`update public.estimate_versions set status='APPROVED',approved_by=${owner},approved_at=now(),locked_at=now()
+          where id=${copy} returning status`;
+        approved = changed[0]?.status === "APPROVED";
+        throw rollback;
+      });
+    } catch (e) {
+      if (e !== rollback && !/question|pricing blocker/i.test(e.message)) throw e;
+    }
+    assert.equal(approved, false, "Database accepted approval with unresolved pricing questions");
   });
 }
