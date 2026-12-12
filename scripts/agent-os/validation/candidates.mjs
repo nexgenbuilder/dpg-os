@@ -65,6 +65,7 @@ try {
     "workforce-period-source",
     "workforce-schedule-preview",
     "workforce-reviewed-schedule",
+    "workforce-crews",
     "workforce-hours-review",
     "project-labor-source",
     "receipt-allocation-report",

@@ -335,6 +335,14 @@ const assert = require("node:assert/strict");
           await page.getByRole("button", { name: "Apply activity range" }).click();
           await expect(page.getByText("Choose 1–31 valid calendar days.")).toBeVisible();
         } else if (view === "workforce") {
+          await expect(page.getByRole("heading", { name: "Crew calendar" })).toBeVisible();
+          const days = page.getByRole("button", { name: /^\d{4}-\d{2}-\d{2} · \d+ assigned$/ });
+          await expect(days).toHaveCount(7);
+          await page.getByRole("button", { name: "Month", exact: true }).click();
+          await expect(days.nth(27)).toBeVisible();
+          await days.nth(12).click();
+          await page.getByRole("button", { name: "Week", exact: true }).click();
+          await expect(days).toHaveCount(7);
           await page.getByLabel("Employee name").fill("Synthetic crew");
           await page.getByLabel("Hourly wage (USD)").fill("25");
           await page.getByLabel("Employer costs (%)").fill("18");

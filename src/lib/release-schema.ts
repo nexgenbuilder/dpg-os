@@ -61,6 +61,7 @@ type PendingTables = {
   receipt_recognition_attempts: Table<{
     id: string; owner_id: string; draft_id: string; draft_revision: number; reserved_at: string;
   }, { draft_id: string; draft_revision: number }>;
+  workforce_crews: Table<Stamp & { id:string; name:string; members:string[]; foreman:string; archived_at:string|null; archived_by:string|null },never,never>;
   workforce_employees: Table<Employee, Pick<Employee, "full_name" | "hourly_rate_cents"> & Partial<Employee>>;
   workforce_days: Table<Workday, Pick<Workday, "employee_id" | "work_date" | "scheduled_minutes"> & Partial<Workday>>;
   workforce_day_revisions: Table<Stamp & {
@@ -117,6 +118,8 @@ type PendingFunctions = {
   schedule_workforce_day: Rpc<{ _employees: string[]; _date: string; _project_id: string | null; _minutes: number }, number>;
   save_reviewed_workforce_hours: Rpc<{ _plan: Json }, number>;
   save_reviewed_workforce_schedule: Rpc<{ _employees: string[]; _dates: string[]; _project_id: string | null; _minutes: number; _rates: Json; _project_name: string | null }, number>;
+  save_workforce_crew: Rpc<{_name:string; _members:string[]; _foreman:string},string>;
+  archive_workforce_crew: Rpc<{_crew:string},boolean>;
   schedule_workforce_week: Rpc<{ _employees: string[]; _dates: string[]; _project_id: string | null; _minutes: number }, number>;
   confirm_workforce_days: Rpc<{ _ids: string[]; _minutes: number | null }, number>;
   read_workforce_period_snapshot: Rpc<{ _start: string; _end: string }, Json>;

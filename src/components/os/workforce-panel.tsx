@@ -226,6 +226,21 @@ export function WorkforcePanel() {
     ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
   return (
     <div className="space-y-4">
+      {roster.data && projects.data && session?.userId && (
+        <WorkforceWeek
+          userId={session.userId}
+          anchor={date}
+          roster={roster.data}
+          projects={projects.data}
+          onDay={(d) => {
+            document.getElementById("daily-crew-hours")?.scrollIntoView({ block: "start" });
+            setDate(d);
+            setSelected([]);
+            setConfirmIds([]);
+            setEditDay(null);
+          }}
+        />
+      )}
       <OsCard>
         <OsSectionTitle>Payroll & workforce</OsSectionTitle>
         <p className="text-sm text-muted-foreground">
@@ -351,21 +366,8 @@ export function WorkforcePanel() {
       {roster.data && projects.data && session?.userId && (
         <WorkforceAgentReview roster={roster.data} projects={projects.data} onSaved={refresh} />
       )}
-      {roster.data && projects.data && session?.userId && (
-        <WorkforceWeek
-          userId={session.userId}
-          anchor={date}
-          roster={roster.data}
-          projects={projects.data}
-          onDay={(d) => {
-            setDate(d);
-            setSelected([]);
-            setConfirmIds([]);
-            setEditDay(null);
-          }}
-        />
-      )}
       <OsCard>
+        <div id="daily-crew-hours" className="scroll-mt-24" />
         <OsSectionTitle>Schedule employees</OsSectionTitle>
         <div className="grid gap-3 sm:grid-cols-3">
           <OsInput
