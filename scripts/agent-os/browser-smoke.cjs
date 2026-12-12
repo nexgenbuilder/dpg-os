@@ -65,7 +65,7 @@ const assert = require("node:assert/strict");
         ];
       if (p.endsWith("/projects"))
         data = [
-          { id: "p1", name: "Cedar Court" },
+          { id: "p1", name: "Cedar Court", project_code: "DEMO-P-001", status: "ACTIVE" },
           { id: "p2", name: "Oak Lane" },
         ];
       if (p.endsWith("/projects") && u.searchParams.has("id"))
@@ -361,6 +361,15 @@ const assert = require("node:assert/strict");
           await days.nth(12).click();
           await page.getByRole("button", { name: "Week", exact: true }).click();
           await expect(days).toHaveCount(7);
+          await page.getByRole("button", { name: "Add visit or delivery" }).click();
+          await page.getByLabel("Job site", { exact: true }).selectOption("p1");
+          await page.getByLabel("Supplier", { exact: true }).fill("Demo supplier");
+          await page.getByLabel("Materials and order reference").fill("Demo stone");
+          await page.getByLabel("Until", { exact: true }).fill("07:30");
+          await expect(page.getByRole("button", { name: "Save plan", exact: true })).toBeDisabled();
+          await page.getByLabel("Until", { exact: true }).fill("09:30");
+          await expect(page.getByRole("button", { name: "Save plan", exact: true })).toBeEnabled();
+          await page.getByRole("button", { name: "Discard", exact: true }).click();
           await page.getByRole("button", { name: /Job-site map/ }).click();
           await expect(page.getByText(/Approximate city center/)).toBeVisible();
           await page.getByRole("button", { name: "Plan crew here" }).click();

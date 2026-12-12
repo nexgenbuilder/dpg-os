@@ -1,3 +1,5 @@
+import { SiteAgenda } from "./site-agenda";
+import { dayEntries } from "@/lib/site-agenda";
 import { CrewSiteMap } from "./crew-site-map";
 import { SavedCrews } from "./saved-crews";
 import { Link } from "@tanstack/react-router";
@@ -36,6 +38,23 @@ export function WorkforceWeek({ userId, anchor, roster, projects, onDay }: Props
     [notice, setNotice] = useState("");
   const dates = weekDates(focus),
     range = calendarDates(focus, month);
+  const agenda = useQuery({
+    queryKey: ["site-agenda", userId, range[0], range.length],
+    queryFn: () =>
+      readCompleteRows((from, to) =>
+        supabase
+          .from("site_agenda")
+          .select("*", { count: "exact" })
+          .gte("work_date", range[0]!)
+          .lte("work_date", range[range.length - 1]!)
+          .order("work_date")
+          .order("id")
+          .range(from, to),
+      ),
+  });
+  const events = agenda.error ? [] : (agenda.data ?? []);
+  const agendaDays = new Set(events.map((e) => e.work_date));
+  const entries = dayEntries(events, focus);
   const query = useQuery({
     queryKey: ["workforce-week", userId, range[0], range.length],
     queryFn: () =>
@@ -186,10 +205,13 @@ export function WorkforceWeek({ userId, anchor, roster, projects, onDay }: Props
                 <button
                   key={d}
                   type="button"
-                  aria-label={d + " · " + count + " assigned"}
+                  aria-label={
+                    d + " · " + count + " assigned" + (agendaDays.has(d) ? " · site agenda" : "")
+                  }
                   aria-pressed={d === focus}
                   className={
                     "min-h-12 rounded-md border py-1 " +
+                    (agendaDays.has(d) ? "border-b-4 border-b-emerald-600 " : "") +
                     (d === focus
                       ? "border-accent bg-accent/10 font-bold"
                       : month && d.slice(0, 7) !== focus.slice(0, 7)
@@ -206,10 +228,29 @@ export function WorkforceWeek({ userId, anchor, roster, projects, onDay }: Props
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Count below each date shows assigned people. Pick a date to review job sites and select
-            that day for scheduling.
+            Counts show assigned people. A green line marks site events or deadlines. Pick a date to
+            review job sites and select that day for scheduling.
           </p>
+          {agenda.error ? (
+            <p role="alert">
+              Site agenda unavailable.{" "}
+              <button className="underline" onClick={() => void agenda.refetch()}>
+                Retry
+              </button>
+            </p>
+          ) : agenda.data ? (
+            <SiteAgenda
+              key={focus}
+              date={focus}
+              projects={projects}
+              userId={userId}
+              items={entries}
+            />
+          ) : (
+            <p>Loading site agenda…</p>
+          )}
           <CrewSiteMap
+            entries={entries}
             userId={userId}
             date={focus}
             projectNames={projectNames}

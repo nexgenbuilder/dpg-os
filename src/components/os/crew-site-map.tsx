@@ -1,3 +1,4 @@
+import { entryLabel, type SiteEntry } from "@/lib/site-agenda";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -9,6 +10,7 @@ import type { crewDay } from "@/lib/crew-calendar";
 import { OsButton, OsSelect } from "./os-form";
 
 type Props = {
+  entries?: SiteEntry[];
   userId: string;
   date: string;
   projectNames: Map<string, string>;
@@ -39,7 +41,16 @@ export function CrewSiteMap(props: Props) {
     </div>
   );
 }
-export function SitePanel({ userId, date, projectNames, names, sites, disabled, plan }: Props) {
+export function SitePanel({
+  entries = [],
+  userId,
+  date,
+  projectNames,
+  names,
+  sites,
+  disabled,
+  plan,
+}: Props) {
   const permission = useCanWrite("projects");
   const key = ["crew-map-sites", userId];
   const records = useQuery({
@@ -79,13 +90,17 @@ export function SitePanel({ userId, date, projectNames, names, sites, disabled, 
       await qc.invalidateQueries({ queryKey: key });
     },
   });
+  const scheduled = new Set([...sites.keys(), ...entries.map((e) => e.project_id)]);
   const rows = (records.data ?? [])
     .filter(
       (s) =>
         projectNames.has(s.id) &&
-        (sites.has(s.id) || (all && !["COMPLETE", "CANCELLED"].includes(s.status))),
+        (scheduled.has(s.id) || (all && !["COMPLETE", "CANCELLED"].includes(s.status))),
     )
-    .sort((a, b) => Number(sites.has(b.id)) - Number(sites.has(a.id)) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        Number(scheduled.has(b.id)) - Number(scheduled.has(a.id)) || a.id.localeCompare(b.id),
+    );
   const active = rows.find((r) => r.id === selected) ?? rows[0];
   const points = rows.flatMap((s) => {
     const p = locateSite(s);
@@ -97,7 +112,7 @@ export function SitePanel({ userId, date, projectNames, names, sites, disabled, 
   const visible =
     marker && marker.left >= 0 && marker.left <= width && marker.top >= 0 && marker.top <= 320;
   const members = active ? (sites.get(active.id) ?? []) : [];
-  const missing = [...sites.keys()].filter((id) => id && !rows.some((s) => s.id === id)).length;
+  const missing = [...scheduled].filter((id) => id && !rows.some((s) => s.id === id)).length;
   const showMap = !!rows.length && !records.error;
   useEffect(() => {
     const el = container.current;
@@ -257,7 +272,9 @@ export function SitePanel({ userId, date, projectNames, names, sites, disabled, 
                     disabled={save.isPending}
                     className={
                       "absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white font-bold shadow-md " +
-                      (count ? "bg-emerald-800 text-white" : "bg-white text-stone-900") +
+                      (scheduled.has(s.id)
+                        ? "bg-emerald-800 text-white"
+                        : "bg-white text-stone-900") +
                       (active.id === s.id ? " z-10 ring-2 ring-orange-600" : "") +
                       (editing ? " pointer-events-none" : "")
                     }
@@ -293,7 +310,7 @@ export function SitePanel({ userId, date, projectNames, names, sites, disabled, 
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Green · scheduled. White · no assignment.{" "}
+            Green · crew, visit or deadline. White · no scheduled activity.{" "}
             {rows.filter((s) => !locateSite(s)?.exact).length} of {rows.length} sites lack a saved
             pin. City markers are approximate. Scheduled locations only.
           </p>
@@ -314,6 +331,14 @@ export function SitePanel({ userId, date, projectNames, names, sites, disabled, 
                   : "Location missing"}{" "}
               · {members.length} assigned
             </p>
+            {entries
+              .filter((e) => e.project_id === active.id)
+              .map((e) => (
+                <p key={e.id} className="break-words">
+                  {entryLabel(e)} · {e.partner && e.partner + " · "}
+                  {e.subject}
+                </p>
+              ))}
             {members.map((m) => (
               <p key={m.id}>
                 {names.get(m.id) ?? "Unavailable"} · {Math.floor(m.minutes / 60)}h {m.minutes % 60}m
