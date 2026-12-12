@@ -1,3 +1,4 @@
+import {costCases} from "./cost.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -69,6 +70,7 @@ try {
     "receipt-allocation-report",
     "receipt-command-source",
     "purchase-evidence-search",
+    "cost-workspace",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));
@@ -293,6 +295,7 @@ try {
     assert.equal((await search("ea")).total_lines,3);
     assert.equal((await search("SQFT")).total_lines,0);
   });
+  await costCases({check,db,owner,human,privateCall,audit,project});
   console.log("Native candidate groups:", passed, "passed,", failed, "failed");
   if (failed) process.exitCode = 1;
 } finally {
