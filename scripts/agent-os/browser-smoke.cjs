@@ -39,6 +39,8 @@ const assert = require("node:assert/strict");
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     const fieldLists = [];
+    const movements = [];
+    let fulfillment;
     const scoped = new Set();
     let role = "owner_admin";
     const errors = [];
@@ -119,6 +121,38 @@ const assert = require("node:assert/strict");
         }
         data = { id: item.id };
       }
+      if (p.endsWith("/record_field_fulfillment")) {
+        const input = route.request().postDataJSON();
+        assert.equal(input.p_item, fieldLists[0].material_list_items[0].id);
+        assert.equal(input.p_review, "Demo approval");
+        assert.equal(input.p_revision, movements.length);
+        movements.unshift({
+          revision: movements.length + 1,
+          kind: input.p_kind,
+          quantity: input.p_quantity,
+          reference: input.p_reference,
+          recorded_at: "2026-12-12T19:45:00Z",
+        });
+        const count = (k) =>
+          movements.filter((e) => e.kind === k).reduce((n, e) => n + Number(e.quantity), 0);
+        const [r, o, d, t, c] = ["request", "ordered", "received", "returned", "credited"].map(
+          count,
+        );
+        fulfillment = {
+          revision: movements.length,
+          recent: movements,
+          requested: String(r),
+          ordered: String(o),
+          received: String(d),
+          returned: String(t),
+          credited: String(c),
+          awaiting_order: String(r - o),
+          awaiting_delivery: String(o - d),
+          net_received: String(d - t),
+          awaiting_credit: String(t - c),
+        };
+        data = fulfillment;
+      }
       if (p.endsWith("/field_supply_plan")) {
         const list = fieldLists[0];
         assert.equal(route.request().postDataJSON().p_list, list.id);
@@ -138,6 +172,7 @@ const assert = require("node:assert/strict");
                 units_per_pack: "10",
                 surplus: "0",
                 source_review: "Demo approval",
+                fulfillment,
               }
             : { status: "supplier_missing" }),
         }));
@@ -255,6 +290,28 @@ const assert = require("node:assert/strict");
     await expect(handoff).toContainText("Add a supplier");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log("PASS signed material packaging and unresolved supplier on mobile");
+    async function record(label, ref, q) {
+      const n = movements.length;
+      await click(label);
+      await dialog.getByLabel(/Quantity in BOX/).fill(q);
+      await dialog.locator("input").last().fill(ref);
+      await click("Review entry");
+      await expect(dialog.getByText(ref, { exact: false })).toBeVisible();
+      assert.equal(movements.length, n);
+      await click("Save entry");
+      await expect(dialog).toHaveCount(0);
+      await expect(handoff).toContainText("Recent activity · " + (n + 1) + " of " + (n + 1));
+    }
+    await record("Draft request", "REQ-100", "60");
+    await record("Record existing order", "PO-20", "60");
+    await record("Record delivery", "DEL-1", "40");
+    await expect(handoff).toContainText("Due on site20 BOX");
+    await record("Record return", "RT-2", "3");
+    await record("Record supplier credit", "CR-1", "2");
+    await expect(handoff).toContainText("Credit due1 BOX");
+    await expect(handoff).toContainText("Net delivered37 BOX");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    console.log("PASS draft, order reference, partial delivery, return and credit on mobile");
     await expect(page.getByText("Add materials")).toHaveCount(0);
     console.log("PASS agent options, choice, sign-off and supplier handoff");
     await page.goto(origin + "/os/work-orders");

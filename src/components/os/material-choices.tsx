@@ -1,3 +1,4 @@
+import { Fulfillment } from "./field-fulfillment";
 import { useState } from "react";
 import { useOsSession } from "@/lib/os-session";
 import { withReleaseSchema } from "@/lib/release-schema";
@@ -323,7 +324,8 @@ export function SupplierHandoff({
   const plan = write && !query.isError && !query.isFetching ? query.data : undefined;
   const groups = supplierSummary(items, (item) => plan?.get(item.id)?.vendor);
   const pending = plan
-    ? [...plan.values()].filter((row) => !("purchase_quantity" in row)).length
+    ? [...plan.values()].filter((row) => !("purchase_quantity" in row) || row.mapping_changed)
+        .length
     : 0;
   return (
     <details
@@ -390,6 +392,7 @@ export function SupplierHandoff({
                         <p>Review {row.source_review}</p>
                       </details>
                     )}
+                    {"purchase_quantity" in row && <Fulfillment row={row} />}
                   </div>
                 )}
               </div>

@@ -11,6 +11,35 @@ const issue = {
   pack_review: "Confirm how this purchase unit should be rounded.",
 };
 const quantity = z.string().regex(/^\d+(\.\d+)?$/);
+export const eventLabels = {
+  request: "Draft request",
+  ordered: "Record existing order",
+  received: "Record delivery",
+  returned: "Record return",
+  credited: "Record supplier credit",
+};
+export type EventKind = keyof typeof eventLabels;
+const progress = z.object({
+  revision: z.number().int().positive(),
+  requested: quantity,
+  ordered: quantity,
+  received: quantity,
+  returned: quantity,
+  credited: quantity,
+  awaiting_order: quantity,
+  awaiting_delivery: quantity,
+  net_received: quantity,
+  awaiting_credit: quantity,
+  recent: z.array(
+    z.object({
+      kind: z.enum(["request", "ordered", "received", "returned", "credited"]),
+      quantity,
+      reference: z.string(),
+      recorded_at: z.string(),
+      revision: z.number(),
+    }),
+  ),
+});
 const base = z.object({
   item_id: z.string().min(1),
   list_id: z.string().min(1),
@@ -22,6 +51,8 @@ const base = z.object({
 export const supplyRow = z.union([
   base.extend({
     status: z.enum(["direct", "packaged"]),
+    fulfillment: progress.optional(),
+    mapping_changed: z.boolean().optional(),
     material: z.string(),
     vendor: z.string(),
     sku: z.string(),
@@ -71,4 +102,26 @@ export async function loadSupply(
   }
   if (result.size !== ids.length) throw Error("Incomplete purchasing summary.");
   return result;
+}
+
+export type MatchedSupply = Extract<SupplyRow, { purchase_quantity: string }>;
+export function availableSteps(row: MatchedSupply): Partial<Record<EventKind, string>> {
+  const f = row.fulfillment;
+  if (!f) return row.mapping_changed ? {} : { request: row.purchase_quantity };
+  const candidates = {
+    received: f.awaiting_delivery,
+    ordered: row.mapping_changed ? "0" : f.awaiting_order,
+    credited: f.awaiting_credit,
+    returned: f.net_received,
+  };
+  return Object.fromEntries(Object.entries(candidates).filter(([, q]) => Number(q) > 0));
+}
+export function validateMovement(row: MatchedSupply, kind: EventKind, q: string, ref: string) {
+  const cap = availableSteps(row)[kind];
+  if (!cap || !/^\d{1,12}(\.\d{1,6})?$/.test(q) || Number(q) <= 0)
+    return "Enter a positive quantity.";
+  if (row.status === "packaged" && /\.[0-9]*[1-9]/.test(q)) return "Use whole packages.";
+  if (Number(q) > Number(cap)) return "Maximum " + cap + " " + row.purchase_unit + ".";
+  if (!ref.trim() || ref.trim().length > 100) return "Add a reference of up to 100 characters.";
+  return null;
 }
