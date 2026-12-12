@@ -49,7 +49,7 @@ export const TOUR_COPY: Record<string, { summary: string; tip: string }> = {
   "/os/projects": {
     summary:
       "Manage active jobs, milestones, change orders, job-site materials, and the full project timeline.",
-    tip: "Use the History tab on any project to see every communication, task, bid, photo and decision in one place.",
+    tip: "Open Work orders inside the project for linked material lists. Use Materials for inventory and allocation. Review drafts before saving.",
   },
   "/os/tasks": {
     summary: "Create, assign and complete to-dos tied to leads, opportunities or projects.",

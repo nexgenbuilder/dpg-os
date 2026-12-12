@@ -72,6 +72,7 @@ try {
     "purchase-evidence-search",
     "cost-workspace",
     "ask-inbox",
+    "field-list-guard",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));
@@ -130,6 +131,21 @@ try {
   };
   const [{ id: project }] =
     await db`insert into public.projects(project_code,name) values('DEMO-P-VALIDATION','Synthetic validation') returning id`;
+  await check("linked draft and signed material list protection", async () => {
+    const order = randomUUID(), list = randomUUID();
+    await human(owner, async tx => {
+      await tx`insert into public.work_orders(id,work_order_number,title,project_id) values(${order},'DEMO-FIELD','Test scope',${project})`;
+      await tx`insert into public.material_lists(id,title,work_order_id,project_id) values(${list},'Test choices',${order},${project})`;
+      await tx`insert into public.material_list_items(material_list_id,name,quantity,unit) values(${list},'Test stone',12.5,'sq ft')`;
+      await tx`update public.material_lists set stage='ready_for_walkthrough' where id=${list}`;
+      await tx`update public.material_lists set stage='client_signed',client_signed_at=now() where id=${list}`;
+    });
+    await assert.rejects(human(owner, tx => tx`update public.material_list_items set quantity=5 where material_list_id=${list}`), /unsigned draft/);
+    await assert.rejects(human(owner, tx => tx`update public.material_lists set stage='draft',client_signed_at=null where id=${list}`), /locked/);
+    const [row] = await human(owner, tx => tx`select i.quantity,l.stage from public.material_list_items i join public.material_lists l on i.material_list_id=l.id where l.id=${list}`);
+    assert.equal(Number(row.quantity),12.5);
+    assert.equal(row.stage,"client_signed");
+  });
   const period = () => privateCall("read_workforce_period_source", "current_date,current_date", []);
   await check("real designated owner grant and digest", async () =>
     assert.ok((await period()).days),

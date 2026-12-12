@@ -39,6 +39,7 @@ const assert = require("node:assert/strict");
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     const fieldLists = [];
+    const scoped = new Set();
     let role = "owner_admin";
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -53,6 +54,17 @@ const assert = require("node:assert/strict");
           { id: "p1", name: "Cedar Court" },
           { id: "p2", name: "Oak Lane" },
         ];
+      if (p.endsWith("/projects") && u.searchParams.has("id"))
+        data = [
+          {
+            id: "p1",
+            name: "Cedar Court",
+            status: "ACTIVE",
+            project_code: "DEMO-001",
+            progress_percent: 0,
+          },
+        ];
+      if (u.searchParams.get("project_id") === "eq.p1") scoped.add(p.split("/").pop());
       if (p.endsWith("/work_orders"))
         data = [
           {
@@ -141,6 +153,24 @@ const assert = require("node:assert/strict");
     await click("View lists");
     await page.getByText("2 material lines").click();
     await expect(page.getByText("Sand", { exact: true })).toBeVisible();
+    await page.goto(origin + "/os/projects/p1?view=field");
+    await expect(page.getByText("Rear terrace", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Filter by project")).toHaveCount(0);
+    await expect(page.getByText("Pool", { exact: true })).toHaveCount(0);
+    assert.ok(scoped.has("work_orders") && scoped.has("material_lists"));
+    await click("New work order");
+    await expect(dialog.getByRole("combobox", { name: "Project", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("combobox", { name: "Project", exact: true })).toHaveValue("p1");
+    await page.keyboard.press("Escape");
+    await click("View lists");
+    await page.getByText("2 material lines").click();
+    await expect(page.getByText("Sand", { exact: true })).toBeVisible();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      "project workspace overflow",
+    );
+    console.log("PASS project-scoped orders, linked materials and locked project");
+    await page.goto(origin + "/os/work-orders");
     fieldLists[0].client_signed_at = "2026-12-11T00:00:00Z";
     await page.reload();
     await click("View lists");

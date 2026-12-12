@@ -1,3 +1,4 @@
+import { FieldWorkspace } from "@/components/os/field-workspace";
 import {loadEffectiveExpenseCosts} from "@/lib/effective-expense-costs";
 import { ProjectFieldReports } from "@/components/os/project-field-reports";
 import { ConstructionPlanningCard } from "@/components/os/construction-planning-card";
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/_authenticated/os/projects/$id")({
       [
         "overview",
         "photos",
+        "field",
         "scope",
         "materials",
         "changes",
@@ -282,6 +284,7 @@ function ProjectDetail() {
         tabs={[
           { id: "overview", label: "Overview" },
           { id: "scope", label: "Scope" },
+          { id: "field", label: "Work orders" },
           { id: "materials", label: "Materials" },
           { id: "changes", label: "Change orders" },
           { id: "financials", label: "Financials" },
@@ -400,6 +403,8 @@ function ProjectDetail() {
           {(data?.scopes ?? []).length === 0 ? <OsEmpty message="No scope recorded yet." /> : null}
         </div>
       ) : null}
+
+      {tab === "field" ? <FieldWorkspace key={p.id} job={{id:p.id,name:p.name}}/> : null}
 
       {tab === "materials" ? (
         <ProjectMaterials
