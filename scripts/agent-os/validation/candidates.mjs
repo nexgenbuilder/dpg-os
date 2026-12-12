@@ -131,6 +131,26 @@ try {
   };
   const [{ id: project }] =
     await db`insert into public.projects(project_code,name) values('DEMO-P-VALIDATION','Synthetic validation') returning id`;
+  await check("walkthrough selects one product, rejects stale choices and locks after signature", async () => {
+    const id=randomUUID(),list=randomUUID();
+    const options=JSON.stringify([{label:"Honed",supplier:"Test A",sku:"A1"},{label:"Sand",supplier:"Test B",sku:"B2",client_cents:450,source:"Test proposal"}]);
+    await human(owner,async tx=>{
+      await tx`insert into public.material_lists(id,project_id,title) values(${list},${project},'Walkthrough test')`;
+      await tx`insert into public.material_list_items(id,material_list_id,name,quantity,unit) values(${id},${list},'Paver',600,'sf')`;
+      await tx`update public.material_list_items set alternatives=${options}::text::jsonb where id=${id}`;
+      await tx`update public.material_lists set stage='ready_for_walkthrough' where id=${list}`;
+    });
+    const sign=()=>human(owner,tx=>tx`update public.material_lists set stage='client_signed',client_signed_at=now() where id=${list}`);
+    await assert.rejects(sign(),/Resolve material/);
+    const choose=(n,revision)=>human(owner,tx=>tx`update public.material_list_items set selected_option=${n} where id=${id} and choice_revision=${revision} returning *`);
+    await assert.rejects(choose(3,1),/Invalid walkthrough/);
+    const [row]=await choose(2,1);
+    assert.equal(row.vendor_name,"Test B");assert.equal(row.spec,"Sand · SKU B2");
+    assert.equal(row.choice_by,owner);assert.equal(Number(row.quantity),600);
+    assert.equal((await choose(1,1)).length,0);
+    await sign();
+    await assert.rejects(choose(1,2),/unsigned draft/);
+  });
   await check("linked draft and signed material list protection", async () => {
     const order = randomUUID(), list = randomUUID();
     await human(owner, async tx => {

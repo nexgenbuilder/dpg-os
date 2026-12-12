@@ -1,3 +1,4 @@
+import { choiceInstructions } from "../material-choices";
 import { materialInstructions } from "../field-materials";
 import { canSee, navGroups, ROLE_LABELS, type AppRole } from "../os-nav";
 import { TOUR_COPY } from "./workspace-tour";
@@ -48,6 +49,9 @@ export function onboarding(roles: readonly string[], tools: readonly Tool[]) {
     ...(pages.some((page) => page.path === "/os/work-orders")
       ? {
           material_draft: {
+            option_handoff:
+              choiceInstructions +
+              " Use Add options on the saved draft line, then Import an agent draft. Only a person can record the client choice during walkthrough.",
             instructions: materialInstructions,
             handoff:
               "Give the employee the array to paste into Add materials > Agent draft on the correct project list. This does not save or submit anything.",

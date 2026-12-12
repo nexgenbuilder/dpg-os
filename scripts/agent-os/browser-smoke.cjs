@@ -89,13 +89,36 @@ const assert = require("node:assert/strict");
           fieldLists.push({
             ...route.request().postDataJSON(),
             stage: "draft",
+            selection_revision: 0,
             id: "l1",
             material_list_items: [],
           });
+        if (route.request().method() === "PATCH")
+          Object.assign(fieldLists[0], route.request().postDataJSON());
         data = u.searchParams.has("id") ? fieldLists[0] : fieldLists;
       }
       if (p.endsWith("/material_list_items") && route.request().method() === "POST")
-        fieldLists[0].material_list_items.push(...route.request().postDataJSON());
+        fieldLists[0].material_list_items.push(
+          ...route
+            .request()
+            .postDataJSON()
+            .map((item) => ({ ...item, choice_revision: 0, alternatives: [] })),
+        );
+      if (p.endsWith("/material_list_items") && route.request().method() === "PATCH") {
+        const item = fieldLists[0].material_list_items.find(
+          (x) => u.searchParams.get("id") === "eq." + x.id,
+        );
+        assert.equal(u.searchParams.get("choice_revision"), "eq." + item.choice_revision);
+        Object.assign(item, route.request().postDataJSON());
+        item.choice_revision++;
+        fieldLists[0].selection_revision++;
+        if (item.selected_option) {
+          const choice = item.alternatives[item.selected_option - 1];
+          item.spec = choice.label + " · SKU " + choice.sku;
+          item.vendor_name = choice.supplier;
+        }
+        data = { id: item.id };
+      }
       if (p === "/auth/v1/user") data = user;
       if (p.endsWith("/profiles") && u.searchParams.has("id"))
         data = {
@@ -170,12 +193,43 @@ const assert = require("node:assert/strict");
       "project workspace overflow",
     );
     console.log("PASS project-scoped orders, linked materials and locked project");
-    await page.goto(origin + "/os/work-orders");
-    fieldLists[0].client_signed_at = "2026-12-11T00:00:00Z";
-    await page.reload();
-    await click("View lists");
-    await expect(page.getByText("2 material lines")).toBeVisible();
+    await page.getByRole("button", { name: "Add options" }).first().click();
+    await dialog.getByText("Import an agent draft").click();
+    await dialog.getByLabel("Option array").fill(
+      JSON.stringify([
+        { label: "Honed", supplier: "Supplier A", sku: "A1" },
+        {
+          label: "Brushed",
+          supplier: "Supplier B",
+          sku: "B2",
+          client_cents: 450,
+          source: "Demo quote",
+        },
+      ]),
+    );
+    await click("Replace form with draft");
+    await click("Review options");
+    await expect(dialog.getByText("Price pending")).toBeVisible();
+    await expect(dialog.getByText(/2,700.00/)).toBeVisible();
+    await click("Save options");
+    await expect(dialog).toHaveCount(0);
+    page.on("dialog", (prompt) => prompt.accept());
+    await page.getByText("Record stage").click();
+    await click("Ready for walkthrough");
+    await expect(page.getByText(/Choose before signing/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Client signed" })).toHaveCount(0);
+    await click("Choose finish");
+    await dialog.getByText("Brushed", { exact: true }).click();
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await click("Record client choice");
+    await click("Client signed");
+    await page.getByText("Supplier handoff").click();
+    const handoff = page.locator("details").filter({ hasText: "Supplier handoff" });
+    await expect(handoff).toContainText("Brushed · SKU B2");
+    await expect(handoff).not.toContainText("Supplier A");
     await expect(page.getByText("Add materials")).toHaveCount(0);
+    console.log("PASS agent options, choice, sign-off and supplier handoff");
+    await page.goto(origin + "/os/work-orders");
     role = "field";
     await page.reload();
     await expect(page.getByText("Rear terrace", { exact: true })).toBeVisible();

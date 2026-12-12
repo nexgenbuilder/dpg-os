@@ -1,3 +1,4 @@
+import { SupplierHandoff } from "./material-choices";
 import { FieldMaterialEntry, Materials } from "@/components/os/field-material-entry";
 import { useCanWrite } from "@/lib/os-permissions";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -146,6 +147,7 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
         )
         .eq("id", list.id)
         .eq("stage", list.stage)
+        .eq("selection_revision", list.selection_revision)
         .select("id")
         .single()
         .throwOnError();
@@ -346,6 +348,10 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                 </article>
               ))
             : materials.map((l) => {
+                const pending = l.material_list_items.filter(
+                  (it) =>
+                    Array.isArray(it.alternatives) && it.alternatives.length && !it.selected_option,
+                ).length;
                 const linked = orders.data?.find(
                   (o) => o.id === l.work_order_id && o.project_id === l.project_id,
                 );
@@ -360,6 +366,14 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                     <div>
                       <h2 className="text-lg font-semibold">{l.title}</h2>
                       {meta(l)}
+                      {pending > 0 && (
+                        <p className="text-sm mt-2 font-medium">
+                          {pending} {pending === 1 ? "choice" : "choices"} pending ·{" "}
+                          {l.stage === "draft"
+                            ? "Select during walkthrough"
+                            : "Choose before signing"}
+                        </p>
+                      )}
                     </div>
                     {l.material_list_items.length > 0 ? (
                       <details>
@@ -368,6 +382,8 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                           {l.material_list_items.length === 1 ? "material line" : "material lines"}
                         </summary>
                         <Materials
+                          list={l}
+                          write={write}
                           items={[...l.material_list_items].sort(
                             (a, b) => a.sort_order - b.sort_order,
                           )}
@@ -375,6 +391,9 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                       </details>
                     ) : (
                       <p className="text-sm text-muted-foreground">No materials recorded.</p>
+                    )}
+                    {l.client_signed_at && !pending && (
+                      <SupplierHandoff items={l.material_list_items} />
                     )}
                     {write && (
                       <div className="flex flex-wrap gap-3 items-center">
@@ -418,6 +437,7 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                                   return (
                                     s.value === "draft" ||
                                     (s.value === "client_signed" &&
+                                      pending === 0 &&
                                       l.material_list_items.length > 0)
                                   );
                                 }).map((s) => (

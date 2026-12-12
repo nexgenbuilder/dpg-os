@@ -1,3 +1,4 @@
+import { MaterialChoices } from "./material-choices";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,7 +17,15 @@ import type { Tables } from "@/integrations/supabase/types";
 import { parseLines, checkBatch, materialInstructions, type Line } from "@/lib/field-materials";
 
 type Item = Tables<"material_list_items">;
-export function Materials({ items }: { items: (Item | Line)[] }) {
+export function Materials({
+  items,
+  list,
+  write = false,
+}: {
+  items: (Item | Line)[];
+  list?: Tables<"material_lists">;
+  write?: boolean;
+}) {
   return (
     <ul className="divide-y text-sm">
       {items.map((it, i) => (
@@ -26,6 +35,9 @@ export function Materials({ items }: { items: (Item | Line)[] }) {
             <p className="text-muted-foreground">
               {[it.spec, it.vendor_name, it.notes].filter(Boolean).join(" · ")}
             </p>
+            {list && "material_list_id" in it && (
+              <MaterialChoices item={it} list={list} write={write} />
+            )}
           </div>
           <span className="font-medium tabular-nums max-w-[40%]">
             {it.quantity} {it.unit}
