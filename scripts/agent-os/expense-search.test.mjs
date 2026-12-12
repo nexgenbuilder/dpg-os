@@ -1,0 +1,7 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {normalizeExpenseSearch} from "../../src/lib/agent-core/expense-search.ts";
+const input={start_date:"2026-01-01",end_date:"2026-12-31",query:"  supplier  ",approval_status:"all",attribution:"all",project_id:null,receipt:"all",offset:0};
+test("normalizes text and exact project UUID; does not reinterpret overhead",()=>{assert.equal(normalizeExpenseSearch(input).query,"supplier");assert.equal(normalizeExpenseSearch({...input,attribution:"project",project_id:"AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"}).project_id,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");assert.equal(normalizeExpenseSearch({...input,attribution:"overhead"}).project_id,null);});
+test("bounds date range including leap year and rejects impossible dates",()=>{assert.equal(normalizeExpenseSearch({...input,start_date:"2024-01-01",end_date:"2024-12-31"}).end_date,"2024-12-31");for(const patch of [{end_date:"2027-01-02"},{start_date:"2026-02-30"},{end_date:"2025-12-31"}])assert.throws(()=>normalizeExpenseSearch({...input,...patch}));});
+test("rejects ambiguous attribution and unsupported filters or offsets",()=>{for(const patch of [{attribution:"project"},{project_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"},{attribution:"unknown"},{receipt:"all_private"},{approval_status:"paid"},{offset:-1},{offset:1.1},{offset:100001},{query:"x".repeat(151)}])assert.throws(()=>normalizeExpenseSearch({...input,...patch}));});

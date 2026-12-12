@@ -1,3 +1,4 @@
+import { AgentCoach } from "./agent-coach";
 import {StreamlinedAgentCenter} from "./streamlined-agent-center";
 import {connectionState} from "@/lib/agent-core/agent-connection-state";
 import { useState, type FormEvent } from "react";
@@ -10,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOsSession } from "@/lib/os-session";
 import { AGENT_CENTER_PATH, PROVIDERS, PILOT_SCOPE_OPTIONS, type AgentCenterSnapshot, type ProviderId } from "@/lib/agent-core/agent-center-contract";
 
-async function requestCenter<T>(body?: object):Promise<T> {
+export async function requestCenter<T>(body?: object):Promise<T> {
   const {data,error}=await supabase.auth.getSession();
   if(error||!data.session)throw new Error("Sign in again to manage your agents.");
   const r=await fetch(AGENT_CENTER_PATH,{method:body?"POST":"GET",cache:"no-store",headers:{
@@ -107,6 +108,7 @@ function EmployeeAgentCenter({employeeId,roles}:{employeeId:string;roles:ReturnT
   if(data?.streamlinedOwnerPilot)return <StreamlinedAgentCenter data={data} available={available} error={query.error?.message} request={body=>requestCenter(body)} refresh={()=>query.refetch()}/>;
   return <div className="space-y-6">
     <OsPageHeader eyebrow="DPG OS / Intelligence" title="Agent Center" subtitle="Connect personal AI agents to DPG. Manage their permissions, authorization and execution history."/>
+    {available&&data&&<AgentCoach data={data}/> }
     {!available&&<OsCard className="border-accent/40"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-accent"/><div><h2 className="font-semibold">{query.isLoading?"Checking connection setup":"Connection setup is not available"}</h2><p className="mt-1 text-sm text-muted-foreground">{query.isLoading?"Checking infrastructure…":(query.error?.message??"The pilot backend is unavailable.")}</p><button className={secondary+" mt-3"} onClick={()=>void query.refetch()} disabled={query.isFetching}>Check availability</button></div></div></OsCard>}
     {available&&<>
       {!data?.streamlinedOwnerPilot&&<PilotMfa onVerified={()=>void query.refetch()}/>}

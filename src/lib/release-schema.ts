@@ -61,6 +61,7 @@ type PendingTables = {
   receipt_recognition_attempts: Table<{
     id: string; owner_id: string; draft_id: string; draft_revision: number; reserved_at: string;
   }, { draft_id: string; draft_revision: number }>;
+  workforce_crews: Table<Stamp & { id:string; name:string; members:string[]; foreman:string; archived_at:string|null; archived_by:string|null },never,never>;
   workforce_employees: Table<Employee, Pick<Employee, "full_name" | "hourly_rate_cents"> & Partial<Employee>>;
   workforce_days: Table<Workday, Pick<Workday, "employee_id" | "work_date" | "scheduled_minutes"> & Partial<Workday>>;
   workforce_day_revisions: Table<Stamp & {
@@ -77,6 +78,8 @@ type PendingTables = {
   }, { period_id: string; expense_id: string; reviewed_expense: Json; note: string }>;
 };
 type PendingViews = {
+  site_agenda: View<{id:string;visit_id:string|null;revision:number;project_id:string;kind:"target"|"milestone"|"delivery"|"subcontractor";partner:string|null;subject:string;work_date:string;starts:number|null;ends:number|null;state:"open"|"planned"|"confirmed"}>;
+  crew_map_sites: View<{id:string;city:string|null;property_id:string|null;status:string;revision:number;latitude:number|null;longitude:number|null}>;
   expense_project_cost_rows: View<{
     id: string; expense_id: string; project_id: string | null; amount: number;
     vendor: string; category: string; expense_date: string; receipt_url: string | null;
@@ -98,6 +101,12 @@ type PostArgs = {
   _category: string; _duplicate_ack: boolean;
 };
 type PendingFunctions = {
+  record_site_visit: Rpc<{_visit:string;_revision:number;_project:string;_kind:string;_partner:string;_subject:string;_day:string;_starts:number;_ends:number;_state:string},number>;
+  record_crew_site_pin: Rpc<{_project:string;_property:string;_city:string;_revision:number;_latitude:number|null;_longitude:number|null},number>;
+  ask_personal_agent: Rpc<{action: string; p: Json}, Json>;
+  record_field_fulfillment: Rpc<{p_item:string;p_revision:number;p_kind:string;p_quantity:string;p_reference:string;p_review:string}, Json>;
+  field_supply_plan: Rpc<{p_list:string; p_offset:number}, Json>;
+  cost_workspace: Rpc<{action: string; p: Json}, Json>;
   apply_reviewed_catalog_rate: Rpc<{
     _version_id: string; _scope_id: string; _line_id: string;
     _version_revision: string; _scope_revision: string; _line_revision: string;
@@ -111,6 +120,11 @@ type PendingFunctions = {
   post_reviewed_expense: Rpc<PostArgs & { _project_id: string | null }, string>;
   post_reviewed_split_expense: Rpc<PostArgs & { _assignments: Json; _draft_revision: number }, string>;
   schedule_workforce_day: Rpc<{ _employees: string[]; _date: string; _project_id: string | null; _minutes: number }, number>;
+  save_reviewed_workforce_hours: Rpc<{ _plan: Json }, number>;
+  save_reviewed_site_schedule: Rpc<{_employees:string[];_dates:string[];_project_id:string;_minutes:number;_rates:Json;_project_name:string;_visit:string;_day:string;_kind:string;_partner:string;_subject:string;_starts:number;_ends:number},number>;
+  save_reviewed_workforce_schedule: Rpc<{ _employees: string[]; _dates: string[]; _project_id: string | null; _minutes: number; _rates: Json; _project_name: string | null }, number>;
+  save_workforce_crew: Rpc<{_name:string; _members:string[]; _foreman:string},string>;
+  archive_workforce_crew: Rpc<{_crew:string},boolean>;
   schedule_workforce_week: Rpc<{ _employees: string[]; _dates: string[]; _project_id: string | null; _minutes: number }, number>;
   confirm_workforce_days: Rpc<{ _ids: string[]; _minutes: number | null }, number>;
   read_workforce_period_snapshot: Rpc<{ _start: string; _end: string }, Json>;

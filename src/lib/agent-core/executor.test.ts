@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { buildBusinessOperations } from "./operations.server";
 import { OPERATION_METADATA } from "./metadata";
+import { rehearsalOperations, REHEARSAL_READ_NAMES, REHEARSAL_DRAFT_NAMES } from "./rehearsal-operations.server";
+import { createAgentCredential } from "./credentials.server";
+import type { MetadataSql } from "./persistence.server";
 import { defineOperation } from "./registry";
 import { discoverGrantedReads, executeGrantedRead } from "./executor.server";
 import type { BusinessOperationContext } from "./context.server";
@@ -18,7 +21,11 @@ describe("scoped read executor", () => {
     return { registry, run, audit };
   };
   it("covers all operations in the metadata catalog", () => {
-    expect(Object.keys(OPERATION_METADATA).sort()).toEqual(Object.keys(buildBusinessOperations({} as BusinessOperationContext)).sort());
+    const ordinary=Object.keys(buildBusinessOperations({} as BusinessOperationContext));
+    const rehearsal=Object.keys(rehearsalOperations({query:vi.fn()} as unknown as MetadataSql,createAgentCredential().token));
+    expect(rehearsal.sort()).toEqual([...REHEARSAL_READ_NAMES,...REHEARSAL_DRAFT_NAMES].sort());
+    expect(ordinary.filter(name=>rehearsal.includes(name))).toEqual([]);
+    expect(Object.keys(OPERATION_METADATA).sort()).toEqual([...ordinary,...rehearsal].sort());
   });
   it("only discovers and executes granted reads", async () => {
     const { registry, run, audit } = fixture();

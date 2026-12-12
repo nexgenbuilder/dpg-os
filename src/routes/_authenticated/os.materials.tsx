@@ -1,3 +1,5 @@
+import { CostWorkspace } from "@/components/os/cost-workspace";
+import { useOsSession } from "@/lib/os-session";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -33,9 +35,10 @@ export const Route = createFileRoute("/_authenticated/os/materials")({
   component: MaterialsPage,
 });
 
-type Tab = "materials" | "vendors" | "rates";
+type Tab = "history" | "materials" | "vendors" | "rates";
 
 function MaterialsPage() {
+  const {data: session} = useOsSession();
   const { data, isLoading, error, refetch } = useEstimatingCatalog(true);
   const { data: canWrite = false } = useCanWrite("estimating");
   const client = useQueryClient();
@@ -330,7 +333,7 @@ function MaterialsPage() {
         eyebrow="Estimating"
         title="Materials management"
         subtitle="Manage materials, suppliers, and the rates used for new estimates."
-        actions={
+        actions={tab !== "history" &&
           <OsActionButton
             action="add"
             variant="primary"
@@ -372,6 +375,7 @@ function MaterialsPage() {
           { id: "materials", label: "Materials" },
           { id: "vendors", label: "Vendors" },
           { id: "rates", label: "Vendor rates" },
+          ...(session?.isAdmin ? [{ id: "history", label: "Cost workspace" }] : []),
         ]}
         active={tab}
         onChange={(id) => {
@@ -381,7 +385,7 @@ function MaterialsPage() {
         }}
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {tab === "history" ? (session?.isAdmin && <CostWorkspace key={session.userId} user={session.userId} owner={session.isOwner} vendors={vendorNames} materials={materialNames} />) : <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {tab === "rates"
             ? "Update a rate to keep pricing current."
@@ -398,7 +402,7 @@ function MaterialsPage() {
             <option value="archived">Archived records</option>
           </OsSelect>
         ) : null}
-      </div>
+      </div>}
       {tab === "materials" ? (
         <>
           <OsCard className="mb-4">

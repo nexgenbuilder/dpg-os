@@ -1,3 +1,4 @@
+import {onboarding} from "./onboarding";
 import {createHash} from "node:crypto";
 import {describePilotTools,openPilotSession,runPilotTool,type AgentSessionDependencies} from "./agent-session.server";
 import {parseAgentCredential} from "./credentials.server";
@@ -61,14 +62,31 @@ export function createAgentDiscoveryHandler(opts:Options){
     {name:"Daily operational priorities",steps:["read_operational_priorities"]},
     {name:"Locate and review a project",steps:["search_workspace","read_project_context"]},
     {name:"One-call project dossier",steps:["read_project_context"]},
+    {name:"Create a linked internal task plan",steps:["search_workspace","create_task_batch"]},
     {name:"Multi-line invoice draft",steps:["read_project_context","create_invoice_bundle"]},
     {name:"Executive orientation",steps:["business_snapshot","sales_pipeline","read_project_workspace"]},
     {name:"Invoice draft",steps:["read_project_workspace","read_invoice_workspace","create_invoice_draft"]},
+    {name:"Discover rates and preview a provisional estimate",steps:["find_estimate_rates","preview_estimate_bundle"]},
+    {name:"Save a complete estimate draft with explicit catalog selections",steps:["find_estimate_rates","preview_estimate_bundle","create_estimate_bundle"]},
+    {name:"Create a new revision without changing the source",steps:["read_estimate_revision_context","create_estimate_revision"]},
+    {name:"Review and edit the latest revision draft",steps:["read_estimate_revision_context","preview_estimate_revision_edits","apply_estimate_revision_edits"]},
+    {name:"Prepare an internal customer-facing proposal preview",steps:["read_estimate_revision_context","preview_customer_proposal"]},
     {name:"Bid draft",steps:["sales_pipeline","read_estimate_workspace","create_bid_draft"]},
+    {name:"Effective workforce and payroll period review",steps:["read_workforce_period"]},
+    {name:"Check crew availability and coordinate a site visit for human review",steps:["preview_site_schedule"]},
+    {name:"Plan a crew schedule without changing records",steps:["search_workspace","preview_workforce_schedule"]},
+    {name:"Prepare reviewed hours and corrections",steps:["read_workforce_period","preview_workforce_hours"]},
+    {name:"Review tracked labor against accepted project budget",steps:["search_workspace","read_project_labor_budget"]},
+    {name:"Review shared supplier evidence, propose SKU matches and check approved benchmarks",steps:["read_cost_workspace","propose_cost_mapping","read_cost_workspace"]},
+    {name:"Coach your employee through a personal Ask DPG question",steps:["read_ask_inbox","reply_ask_turn"]},
+    {name:"Compare historical purchase evidence with current estimating catalog",steps:["search_purchase_evidence","find_estimate_rates"]},
+    {name:"Review company-wide receipt processing bottlenecks",steps:["read_receipt_command"]},
+    {name:"Find expenses and review itemized receipt allocations",steps:["search_expenses","read_posted_receipt"]},
     {name:"Payroll review",steps:["read_payroll_workspace","read_project_workspace"]}
    ].filter(w=>w.steps.every(name=>tools.some(t=>t.name===name)));
-   const version=createHash("sha256").update(JSON.stringify({platform,connection,routes,planned_routes,tools,rules:OWNER_REHEARSAL_RULES,identity: {roles:identity.roles,scopes:identity.key_scopes},data_relationships,workflows})).digest("hex").slice(0,24);
-   const pack={protocol_version:"1.0",pack_version:version,registry_version:version,platform:{...platform,generated_at},identity,connection:{...connection,registry_version:version},routes,planned_routes,tools,house_rules:OWNER_REHEARSAL_RULES,data_relationships,workflows,agent_pack_url:url("/api/agent/v1/agent-pack"),context_url:url("/api/agent/v1/context"),generated_at,data_source:"seed",limitations:["Owner-only staging pilot","No event stream, delta sync or persistent MCP sessions yet","Only listed actions are available; full portal parity is not yet implemented","Stable production host not assigned"]};
+   const guide=onboarding(session.roles,tools);
+   const version=createHash("sha256").update(JSON.stringify({onboarding:guide,platform,connection,routes,planned_routes,tools,rules:OWNER_REHEARSAL_RULES,identity: {roles:identity.roles,scopes:identity.key_scopes},data_relationships,workflows})).digest("hex").slice(0,24);
+   const pack={onboarding:guide,protocol_version:"1.0",pack_version:version,registry_version:version,platform:{...platform,generated_at},identity,connection:{...connection,registry_version:version},routes,planned_routes,tools,house_rules:OWNER_REHEARSAL_RULES,data_relationships,workflows,agent_pack_url:url("/api/agent/v1/agent-pack"),context_url:url("/api/agent/v1/context"),generated_at,data_source:"seed",limitations:["Owner-only staging pilot","No event stream, delta sync or persistent MCP sessions yet","Only listed actions are available; full portal parity is not yet implemented","Stable production host not assigned"]};
    if(path==="/api/agent/v1/agent-pack")return jsonResponse(200,pack);
    if(!["/api/agent/v1/bootstrap","/api/agent/v1/context"].includes(path))return fail(404,"NOT_FOUND","Unknown discovery route.","Use "+url("/api/agent/v1/bootstrap"));
    const snapshotAllowed=tools.some(t=>t.name==="business_snapshot");

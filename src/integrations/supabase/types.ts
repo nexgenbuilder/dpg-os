@@ -3121,6 +3121,11 @@ export type Database = {
       }
       material_list_items: {
         Row: {
+          alternatives: Json
+          selected_option: number | null
+          choice_revision: number
+          choice_by: string | null
+          choice_at: string | null
           id: string
           material_list_id: string
           name: string
@@ -3134,6 +3139,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          alternatives?: Json
+          selected_option?: number | null
+          choice_revision?: number
+          choice_by?: string | null
+          choice_at?: string | null
           id?: string
           material_list_id: string
           name: string
@@ -3146,6 +3156,11 @@ export type Database = {
           verified_in_walkthrough?: boolean
         }
         Update: {
+          alternatives?: Json
+          selected_option?: number | null
+          choice_revision?: number
+          choice_by?: string | null
+          choice_at?: string | null
           id?: string
           material_list_id?: string
           name?: string
@@ -3169,6 +3184,7 @@ export type Database = {
       }
       material_lists: {
         Row: {
+          selection_revision: number
           assigned_to: string | null
           client_signed_at: string | null
           client_signed_by: string | null
@@ -3187,6 +3203,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          selection_revision?: number
           assigned_to?: string | null
           client_signed_at?: string | null
           client_signed_by?: string | null
@@ -3204,6 +3221,7 @@ export type Database = {
           work_order_id?: string | null
         }
         Update: {
+          selection_revision?: number
           assigned_to?: string | null
           client_signed_at?: string | null
           client_signed_by?: string | null

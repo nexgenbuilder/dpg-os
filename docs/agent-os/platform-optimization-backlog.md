@@ -11,3 +11,7 @@ User requested completing the current Agent OS sprints first, then a full platfo
 - Acceptance: permission and audit tests, duplicate/overlap prevention, concurrent edits, rate changes, split projects, overtime/break/timezone rules, cost reconciliation, mobile and desktop.
 ## Platform-wide optimization pass
 After Agent OS roadmap, audit each existing portal module with real workflows and role-based acceptance: CRM, estimating, materials, construction, receipts, payroll, reports, communications, employee UX. Consolidate pending branches, run full build/typecheck/regression/browser tests, then improve workflows rather than adding isolated duplicate dashboards.
+
+## Dave’s payroll handoff — December 12, 2026
+
+DPG collects timesheets, reviews hours and calculates payroll, then enters the results in QuickBooks. Keep QuickBooks as the final destination. Future integration only. Confirm the edition, payroll product, employee and job identifiers, pay codes, overtime handling and actual import options with Dave. Start with a reviewed pay-period export and reconcile hours and amounts against QuickBooks. Require explicit authorization, duplicate prevention and an audit receipt before any direct sync. Never send estimated employer costs or unconfirmed shifts as wages. No connection, fees, posting or payment authorized in Sprint 1.

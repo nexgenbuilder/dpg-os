@@ -34,6 +34,9 @@ describe("Live owner bootstrap",()=>{
   const pack=await (await f.call("agent-pack")).json();
   expect(pack.pack_version).toBe(b.pack_version);
   expect(pack.tools).toEqual(b.tools);
+  expect(pack.onboarding).toEqual(b.onboarding);
+  expect(pack.onboarding.reads.sort()).toEqual(["business_snapshot","sales_pipeline"]);
+  expect(pack.onboarding.drafts).toEqual([]);
   expect(await (await f.call("health")).json()).toMatchObject({ready:true,data_source:"seed"});
  });
  it("does not expose an executive snapshot to a narrow CRM key",async()=>{
