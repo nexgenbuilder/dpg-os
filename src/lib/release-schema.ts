@@ -98,6 +98,7 @@ type PostArgs = {
   _category: string; _duplicate_ack: boolean;
 };
 type PendingFunctions = {
+  ask_personal_agent: Rpc<{action: string; p: Json}, Json>;
   cost_workspace: Rpc<{action: string; p: Json}, Json>;
   apply_reviewed_catalog_rate: Rpc<{
     _version_id: string; _scope_id: string; _line_id: string;

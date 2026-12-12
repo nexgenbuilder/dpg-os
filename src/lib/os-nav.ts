@@ -139,7 +139,7 @@ export const navGroups: NavGroup[] = [
       { label: "SOPs", to: "/os/sops", icon: BookOpen },
       { label: "Reports", to: "/os/reports", icon: Gauge, roles: ALL_BUT_FIELD },
       { label: "Agent Center", to: "/os/agents", icon: Network },
-      { label: "Ask DPG (legacy)", to: "/os/ask", icon: Bot },
+      { label: "Ask DPG", to: "/os/ask", icon: Bot },
       {
         label: "Communications",
         to: "/os/communications",

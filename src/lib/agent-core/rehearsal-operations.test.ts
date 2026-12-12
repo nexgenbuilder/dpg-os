@@ -14,7 +14,7 @@ describe("Operational rehearsal permissions",()=>{
   for(const op of Object.values(registry))expect(operationInputSchema(op.inputSchema).type).toBe("object");
   expect(discoverGrantedReads(registry,base)).toHaveLength(24);
   expect(discoverGrantedDrafts(registry,base)).toHaveLength(0);
-  expect(discoverGrantedDrafts(registry,full)).toHaveLength(8);
+  expect(discoverGrantedDrafts(registry,full)).toHaveLength(9);
  });
  it("writes only on the explicit draft path with authorized scopes",async()=>{
   const key=createAgentCredential();

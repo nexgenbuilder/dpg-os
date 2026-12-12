@@ -1,3 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { AgentCoach } from "@/components/os/agent-coach";
+import { requestCenter } from "@/components/os/agent-center";
+import type { AgentCenterSnapshot } from "@/lib/agent-core/agent-center-contract";
+import { useOsSession } from "@/lib/os-session";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, Plus } from "lucide-react";
 
@@ -48,6 +53,8 @@ function OsAskRoute() {
 function AssistantLanding() {
   const navigate = useNavigate();
   const create = useCreateAssistantThread();
+  const {data:employee}=useOsSession();
+  const center=useQuery({queryKey:["agent-center",employee?.userId],enabled:!!employee,queryFn:()=>requestCenter<AgentCenterSnapshot>(),retry:false,refetchInterval:30000});
 
   const start = (text?: string) => {
     if (create.isPending) return;
@@ -71,10 +78,12 @@ function AssistantLanding() {
       <div className="min-w-0 flex-1 space-y-5">
         <OsPageHeader
           eyebrow="Assistant"
-          title="DPG Intelligence"
-          subtitle="Ask about the pipeline, a customer, a job, materials still needed, money owed, or what the team should chase today. Every conversation is saved to your account."
+          title="Ask DPG"
+          subtitle="Learn your workspace or ask your connected personal agent. Company-wide answering is not enabled."
         />
 
+        {center.isSuccess?<AgentCoach data={center.data} inbox/>:center.isLoading?<p>Checking agent access…</p>:<p>Check enrollment in <a className="underline" href="/os/agents">Agent Center</a>.</p>}
+        <details><summary className="cursor-pointer text-sm">Legacy chat · separate model service required</summary>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <OsCard className="p-6">
             <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
@@ -118,6 +127,7 @@ function AssistantLanding() {
             </div>
           </OsCard>
         </div>
+        </details>
       </div>
     </div>
   );

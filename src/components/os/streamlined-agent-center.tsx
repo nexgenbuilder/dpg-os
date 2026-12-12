@@ -1,3 +1,4 @@
+import { AgentCoach } from "./agent-coach";
 import {useRef,useState,type FormEvent} from "react";
 import {Activity,Bot,Copy,KeyRound,Plus,Settings2} from "lucide-react";
 import {OsCard,OsPageHeader,OsPill,OsSectionTitle} from "./os-ui";
@@ -116,6 +117,7 @@ export function StreamlinedAgentCenter({data,available,error,refresh,request}:Pr
  }
  return <div className="space-y-5">
   <OsPageHeader eyebrow="DPG OS / Intelligence" title="Your AI agents" subtitle="One agent. One operator key. Connect once and collaborate from your AI app." actions={<button className={primary} disabled={!available} onClick={()=>setAdding(v=>!v)}><Plus className="mr-2 inline h-4 w-4"/>{adding?"Cancel":"Add agent"}</button>}/>
+  {available&&<AgentCoach data={data}/> }
   {!available&&<OsCard><p className="text-sm">{error??"Connection settings are temporarily unavailable."}</p><button className={secondary+" mt-3"} onClick={()=>void refresh()}>Refresh</button></OsCard>}
   <div className="flex flex-wrap gap-2 text-sm"><OsPill label={data.connections.filter(c=>c.status==="active").length+" registered"}/><OsPill label={connected+" verified connections"} tone={connected?"good":"muted"}/><OsPill label="Persistent scoped access"/></div>
   {notice&&<p role="status" className="rounded-lg border border-[var(--os-border)] p-3 text-sm">{notice}</p>}

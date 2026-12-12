@@ -1,6 +1,8 @@
 /** Proposed connection scopes; the existing employee RLS remains mandatory. */
 export type OperationMetadata = { module: string; risk: "internal" | "sensitive" | "approval" | "draft"; scopes: readonly string[] };
 export const OPERATION_METADATA = {
+  read_ask_inbox:{module:"work",risk:"sensitive",scopes:["work.read","work.write"]},
+  reply_ask_turn:{module:"work",risk:"draft",scopes:["work.read","work.write"]},
   read_cost_workspace:{module:"materials",risk:"sensitive",scopes:["materials.read","finance.read","projects.read","estimating.read"]},
   propose_cost_mapping:{module:"materials",risk:"draft",scopes:["materials.read","finance.read","projects.read","estimating.read","estimating.draft"]},
   search_purchase_evidence:{module:"materials",risk:"sensitive",scopes:["finance.read","materials.read"]},

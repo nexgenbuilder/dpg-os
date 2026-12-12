@@ -71,6 +71,7 @@ try {
     "receipt-command-source",
     "purchase-evidence-search",
     "cost-workspace",
+    "ask-inbox",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));
@@ -296,6 +297,34 @@ try {
     assert.equal((await search("SQFT")).total_lines,0);
   });
   await costCases({check,db,owner,human,privateCall,audit,project});
+  await check("personal inbox binds requester, connection revision and execution; retries cannot replace answers",async()=>{
+    const call=async(action,p,who=owner)=>(await human(who,tx=>tx`select public.ask_personal_agent(${action},${JSON.stringify({connection,...p})}::text::jsonb) result`))[0].result;
+    const read=async(k=key)=>metadata(async tx=>(await tx`select dpg_agent_private.read_ask_inbox(${k},${digest}) result`)[0].result);
+    const reply=async(id,text,exec)=>privateCall("reply_ask_turn","$3::uuid,$4::uuid,$5",[exec??await audit("reply_ask_turn"),id,text]);
+    const question={id:randomUUID(),prompt:"Walk me through the platform."};
+    await assert.rejects(()=>call("ask",question,randomUUID()),/Owner pilot/);
+    await assert.rejects(()=>call("ask",{...question,connection:randomUUID()}),/unavailable/);
+    assert.equal((await call("ask",question)).id,question.id);
+    assert.equal((await call("ask",question)).replayed,true);
+    await assert.rejects(()=>call("ask",{...question,prompt:"Changed"}),/conflict/);
+    assert.equal((await read())[0].id,question.id);
+    assert.equal(await read(randomUUID()),null);
+    await assert.rejects(()=>reply(question.id,"Hello",randomUUID()),/audit/);
+    const answer=await reply(question.id,"Hello");
+    assert.equal((await reply(question.id,"Hello")).execution_id,answer.execution_id);
+    await assert.rejects(()=>reply(question.id,"Replacement"),/Already answered/);
+    assert.deepEqual(await read(),[]);
+    assert.equal((await call("history",{}))[0].reply,"Hello");
+    for(const change of ["cancel","expire","revision"]){
+      const id=randomUUID();
+      await call("ask",{...question,id});
+      if(change==="cancel")await call("cancel",{id});
+      if(change==="expire")await db`update dpg_agent_private.ask_turns set expires_at=now()-interval '1 minute' where id=${id}`;
+      if(change==="revision")await db`update dpg_agent_private.ask_turns set revision=revision+1 where id=${id}`;
+      assert.deepEqual(await read(),[]);
+      await assert.rejects(()=>reply(id,"Too late"),/unavailable/);
+    }
+  });
   console.log("Native candidate groups:", passed, "passed,", failed, "failed");
   if (failed) process.exitCode = 1;
 } finally {
