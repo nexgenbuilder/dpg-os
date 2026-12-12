@@ -271,7 +271,16 @@ try {
       await tx`insert into storage.objects(bucket_id,name) values('expense-receipts',${path})`;
       await tx`select public.post_reviewed_expense(${id},${path},${sha},${JSON.stringify(review)}::text::jsonb,null,'Materials',false)`;
     });
-    await db`update public.expenses set approval_status='approved' where id=${id}`;
+    await assert.rejects(
+      async () => { await db`update public.expenses set approval_status='approved' where id=${id}`; },
+      /Active owner approval required/,
+    );
+    const [approved] = await human(owner, tx =>
+      tx`update public.expenses set approval_status='approved' where id=${id}
+         returning approved_by, approved_at`,
+    );
+    assert.equal(approved.approved_by, owner);
+    assert.ok(approved.approved_at);
     const search=(unit="")=>privateCall("search_purchase_evidence","$3::date,$4::date,$5,$6,$7,$8::integer",["2020-01-02","2020-01-02",sku,supplier,unit,0]);
     const r=await search();
     assert.equal(r.total_lines,4);
