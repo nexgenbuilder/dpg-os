@@ -52,4 +52,46 @@ export async function costCases({check,db,owner,human,privateCall,audit,project}
     await assert.rejects(()=>rpc("approve_mapping",duplicate),/duplicate/);
     assert.equal((await read("mappings"))[0].factor,10);
   });
+  await check("signed demand reconciles with reviewed SKU and pack evidence for staff and agents",async()=>{
+    const list=randomUUID();
+    const plan=async(user=owner,offset=0)=>(await human(user,tx=>tx`select public.field_supply_plan(${list},${offset}) result`))[0].result;
+    await assert.rejects(()=>plan(randomUUID()),/Project write/);
+    const cases=[
+      ["Synthetic Yard","DEMO-A","EA",21,"packaged"],
+      ["Synthetic Yard","DEMO-A","EA",20,"packaged"],
+      ["Synthetic Yard","DEMO-A","SF",20,"unit_conflict"],
+      ["Synthetic Yard","demo-a","EA",3,"sku_unknown"],
+      ["Other Yard","DEMO-A","EA",9,"supplier_unknown"]
+    ];
+    await human(owner,async tx=>{
+      await tx`insert into public.material_lists(id,title,project_id) values(${list},'Synthetic sourcing',${project})`;
+      for(const [idx,[supplier,sku,unit,qty]] of cases.entries()){
+        const opts=JSON.stringify([{supplier,sku,label:"Honed"},{supplier,sku:"Other",label:"Brushed"}]);
+        await tx`insert into public.material_list_items(material_list_id,name,unit,quantity,sort_order,alternatives)
+        values(${list},'Test block',${unit},${qty},${idx},${opts}::text::jsonb)`;
+      }
+      await tx`update public.material_lists set stage='ready_for_walkthrough' where id=${list}`;
+      await tx`update public.material_list_items set selected_option=1 where material_list_id=${list}`;
+    });
+    assert.deepEqual(await plan(),[]);
+    await human(owner,tx=>tx`update public.material_lists set stage='client_signed',client_signed_at=now() where id=${list}`);
+    const lines=await plan();
+    assert.deepEqual(lines.map(l=>l.status),cases.map(c=>c[4]));
+    assert.equal(lines[0].purchase_quantity,"3");
+    assert.equal(lines[0].purchase_unit,"BOX");
+    assert.equal(lines[0].surplus,"9");
+    assert.equal(lines[1].purchase_quantity,"2");
+    assert.ok(lines.slice(2).every(l=>!Object.hasOwn(l,"purchase_quantity")));
+    assert.deepEqual(await plan(owner,5),[]);
+    const agent=await read("supply_plan",{query:project,offset:0});
+    assert.deepEqual(agent.filter(l=>l.list_id===list),lines);
+    assert.deepEqual(await read("supply_plan",{query:randomUUID(),offset:0}),[]);
+    assert.ok(!JSON.stringify(lines).includes("client_cents"));
+    await db`update public.vendors set name='Synthetic Yard Holdings' where id=${lines[0].vendor_id}`;
+    const [alias]=await plan();
+    assert.equal(alias.vendor,"Synthetic Yard Holdings");
+    assert.equal(alias.purchase_quantity,"3");
+    await db`insert into public.vendors(name) values('SYNTHETIC YARD')`;
+    assert.equal((await plan())[0].status,"supplier_conflict");
+  });
 }

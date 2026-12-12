@@ -34,9 +34,13 @@ it("groups quantities once and keeps missing suppliers visible", () => {
     spec: "Ivory · SKU TR-01",
     vendor_name: "A",
   };
-  const summary = supplierSummary([line, { ...line, name: "Drain", vendor_name: null }]);
+  const missing = { ...line, name: "Drain", vendor_name: null };
+  const alias = { ...line, name: "Brick", vendor_name: "A North" };
+  const summary = supplierSummary([line, missing, alias], (item) =>
+    item.vendor_name === "A North" ? "A" : undefined,
+  );
   expect(summary).toEqual([
-    { supplier: "A", rows: ["600 sf · Stone · Ivory · SKU TR-01"] },
-    { supplier: "Supplier pending", rows: ["600 sf · Drain · Ivory · SKU TR-01"] },
+    { supplier: "A", rows: [line, alias] },
+    { supplier: "Supplier pending", rows: [missing] },
   ]);
 });

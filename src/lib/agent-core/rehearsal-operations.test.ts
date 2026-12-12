@@ -215,6 +215,7 @@ it("cost desk requires scoped read and draft paths and blocks owner decisions",a
  expect((await executeGrantedDraft(registry,grant,"propose_cost_mapping",{...proposal,decision:"approved"},audit)).status).toBe("rejected");
  expect(query).not.toHaveBeenCalled();
  expect((await executeGrantedRead(registry,grant,"read_cost_workspace",read,audit)).status).toBe("completed");
+ expect((await executeGrantedRead(registry,grant,"read_cost_workspace",{...read,mode:"supply_plan",query:"11111111-1111-4111-8111-111111111111"},audit)).status).toBe("completed");
  const saved=await executeGrantedDraft(registry,grant,"propose_cost_mapping",proposal,audit);
  expect(saved.status).toBe("completed");
  expect(query).toHaveBeenLastCalledWith(expect.stringContaining("propose_cost_mapping"),[key.credentialId,key.digest,saved.executionId,expect.any(String)]);

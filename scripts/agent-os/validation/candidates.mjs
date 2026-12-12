@@ -73,6 +73,7 @@ try {
     "cost-workspace",
     "ask-inbox",
     "field-list-guard",
+    "field-supply-plan",
     "expense-search",
   ]) {
     await db.begin((tx) => tx.unsafe(readFileSync("docs/agent-os/" + name + ".sql", "utf8")));

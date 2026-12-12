@@ -53,20 +53,15 @@ export function extendedPrice(qty: number, cents?: number) {
   const total = (BigInt(units + fraction) * BigInt(cents) + divisor / 2n) / divisor;
   return total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
 }
-export function supplierSummary(
-  lines: {
-    name: string;
-    spec: string | null;
-    vendor_name: string | null;
-    quantity: number;
-    unit: string;
-  }[],
+export function supplierSummary<T extends { vendor_name: string | null }>(
+  lines: T[],
+  canonical: (line: T) => string | undefined = () => undefined,
 ) {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, T[]>();
   for (const item of lines) {
-    const supplier = item.vendor_name?.trim() || "Supplier pending";
+    const supplier = canonical(item) || item.vendor_name?.trim() || "Supplier pending";
     const rows = groups.get(supplier) ?? [];
-    rows.push([item.quantity + " " + item.unit, item.name, item.spec].filter(Boolean).join(" · "));
+    rows.push(item);
     groups.set(supplier, rows);
   }
   return Array.from(groups, ([supplier, rows]) => ({ supplier, rows }));

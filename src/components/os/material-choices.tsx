@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useOsSession } from "@/lib/os-session";
+import { withReleaseSchema } from "@/lib/release-schema";
+import { loadSupply, supplyText } from "@/lib/field-supply";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,11 +18,11 @@ import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
   choices,
+  supplierSummary,
   choiceInstructions,
   parseChoices,
   priceCents,
   extendedPrice,
-  supplierSummary,
   type Choice,
 } from "@/lib/material-choices";
 
@@ -288,19 +291,110 @@ export function MaterialChoices({ item, list, write }: { item: Item; list: List;
     </Dialog>
   );
 }
-export function SupplierHandoff({ items }: { items: Item[] }) {
+export function SupplierHandoff({
+  items,
+  listId,
+  write,
+}: {
+  items: Item[];
+  listId: string;
+  write: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const { data: session } = useOsSession();
+  const query = useQuery({
+    queryKey: ["field-supply", session?.userId, listId, items.map((i) => i.id)],
+    enabled: open && write && !!session?.userId,
+    retry: false,
+    queryFn: async () =>
+      loadSupply(
+        listId,
+        items.map((i) => i.id),
+        async (offset) => {
+          const { data, error } = await withReleaseSchema(supabase).rpc("field_supply_plan", {
+            p_list: listId,
+            p_offset: offset,
+          });
+          if (error) throw error;
+          return data;
+        },
+      ),
+  });
+  const plan = write && !query.isError && !query.isFetching ? query.data : undefined;
+  const groups = supplierSummary(items, (item) => plan?.get(item.id)?.vendor);
+  const pending = plan
+    ? [...plan.values()].filter((row) => !("purchase_quantity" in row)).length
+    : 0;
   return (
-    <details className="border rounded-lg p-3 text-sm">
+    <details
+      className="border rounded-lg p-3 text-sm"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary className="cursor-pointer font-medium">Supplier handoff</summary>
       <p className="text-muted-foreground my-2">
-        Internal review only. Confirm packaging and waste before ordering.
+        Signed quantities before waste. Check inventory and prior orders before purchasing.
       </p>
-      {supplierSummary(items).map(({ supplier, rows }) => (
-        <section key={supplier} className="py-2 border-t">
+      {write && (
+        <div className="flex flex-wrap gap-2 items-center justify-between my-3">
+          <span role="status">
+            {query.isFetching
+              ? "Checking catalog…"
+              : query.isError
+                ? "Catalog check unavailable. Verify each line manually."
+                : plan
+                  ? plan.size - pending + " matched · " + pending + " to review"
+                  : "Waiting for catalog check"}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Recheck
+          </Button>
+        </div>
+      )}
+      {groups.map(({ supplier, rows: lines }) => (
+        <section key={supplier} className="pt-3 border-t">
           <strong>{supplier}</strong>
-          {rows.map((row, i) => (
-            <p key={i}>{row}</p>
-          ))}
+          {lines.map((item) => {
+            const row = plan?.get(item.id);
+            return (
+              <div key={item.id} className="my-2 space-y-1">
+                <p>
+                  {item.quantity} {item.unit} · {item.name}
+                  {item.spec && " · " + item.spec}
+                  {row?.vendor && item.vendor_name !== row.vendor && (
+                    <span className="block text-xs text-muted-foreground">
+                      Listed as {item.vendor_name}
+                    </span>
+                  )}
+                </p>
+                {row && (
+                  <div
+                    className={
+                      "rounded-md border-l-2 p-2 " +
+                      ("purchase_quantity" in row
+                        ? "bg-muted/60 border-emerald-600"
+                        : "bg-muted/40 border-amber-500")
+                    }
+                  >
+                    <p className="font-medium">{supplyText(row)}</p>
+                    {"purchase_quantity" in row && (
+                      <details className="mt-1 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">Reviewed mapping</summary>
+                        <p>
+                          {row.vendor} · {row.sku} · {row.material}
+                        </p>
+                        <p>Review {row.source_review}</p>
+                      </details>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </section>
       ))}
     </details>

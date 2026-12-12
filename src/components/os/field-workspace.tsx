@@ -393,7 +393,7 @@ export function FieldWorkspace({ job }: { job?: { id: string; name: string } }) 
                       <p className="text-sm text-muted-foreground">No materials recorded.</p>
                     )}
                     {l.client_signed_at && !pending && (
-                      <SupplierHandoff items={l.material_list_items} />
+                      <SupplierHandoff items={l.material_list_items} listId={l.id} write={write} />
                     )}
                     {write && (
                       <div className="flex flex-wrap gap-3 items-center">

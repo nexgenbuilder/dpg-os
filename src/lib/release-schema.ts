@@ -99,6 +99,7 @@ type PostArgs = {
 };
 type PendingFunctions = {
   ask_personal_agent: Rpc<{action: string; p: Json}, Json>;
+  field_supply_plan: Rpc<{p_list:string; p_offset:number}, Json>;
   cost_workspace: Rpc<{action: string; p: Json}, Json>;
   apply_reviewed_catalog_rate: Rpc<{
     _version_id: string; _scope_id: string; _line_id: string;

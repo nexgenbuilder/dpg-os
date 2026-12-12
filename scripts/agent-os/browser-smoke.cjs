@@ -119,6 +119,29 @@ const assert = require("node:assert/strict");
         }
         data = { id: item.id };
       }
+      if (p.endsWith("/field_supply_plan")) {
+        const list = fieldLists[0];
+        assert.equal(route.request().postDataJSON().p_list, list.id);
+        data = list.material_list_items.map((item, index) => ({
+          item_id: item.id,
+          list_id: list.id,
+          unit: item.unit,
+          required: String(item.quantity),
+          ...(index === 0
+            ? {
+                status: "packaged",
+                vendor: "Supplier B",
+                material: "Stone",
+                sku: "B2",
+                purchase_quantity: "60",
+                purchase_unit: "BOX",
+                units_per_pack: "10",
+                surplus: "0",
+                source_review: "Demo approval",
+              }
+            : { status: "supplier_missing" }),
+        }));
+      }
       if (p === "/auth/v1/user") data = user;
       if (p.endsWith("/profiles") && u.searchParams.has("id"))
         data = {
@@ -227,6 +250,11 @@ const assert = require("node:assert/strict");
     const handoff = page.locator("details").filter({ hasText: "Supplier handoff" });
     await expect(handoff).toContainText("Brushed · SKU B2");
     await expect(handoff).not.toContainText("Supplier A");
+    await expect(handoff).toContainText("60 BOX × 10 sq ft · Exact coverage");
+    await expect(handoff).toContainText("1 matched · 1 to review");
+    await expect(handoff).toContainText("Add a supplier");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    console.log("PASS signed material packaging and unresolved supplier on mobile");
     await expect(page.getByText("Add materials")).toHaveCount(0);
     console.log("PASS agent options, choice, sign-off and supplier handoff");
     await page.goto(origin + "/os/work-orders");
