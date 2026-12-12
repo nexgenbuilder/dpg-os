@@ -38,6 +38,7 @@ const assert = require("node:assert/strict");
     );
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
+    const fieldLists = [];
     let role = "owner_admin";
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -47,9 +48,50 @@ const assert = require("node:assert/strict");
       if (u.origin !== "http://127.0.0.1:54321") return route.abort();
       const p = u.pathname;
       let data = [];
+      if (p.endsWith("/projects"))
+        data = [
+          { id: "p1", name: "Cedar Court" },
+          { id: "p2", name: "Oak Lane" },
+        ];
+      if (p.endsWith("/work_orders"))
+        data = [
+          {
+            id: "o1",
+            project_id: "p1",
+            title: "Rear terrace",
+            work_order_number: "WO-001",
+            status: "draft",
+            assigned_to: null,
+            due_date: "2026-12-14",
+          },
+          {
+            id: "o2",
+            project_id: "p2",
+            title: "Pool",
+            work_order_number: "WO-002",
+            status: "draft",
+          },
+        ];
+      if (p.endsWith("/material_lists")) {
+        if (route.request().method() === "POST")
+          fieldLists.push({
+            ...route.request().postDataJSON(),
+            stage: "draft",
+            id: "l1",
+            material_list_items: [],
+          });
+        data = u.searchParams.has("id") ? fieldLists[0] : fieldLists;
+      }
+      if (p.endsWith("/material_list_items") && route.request().method() === "POST")
+        fieldLists[0].material_list_items.push(...route.request().postDataJSON());
       if (p === "/auth/v1/user") data = user;
       if (p.endsWith("/profiles") && u.searchParams.has("id"))
-        data = { email: user.email, full_name: "Synthetic owner", tour_completed_at: "2026-01-01", is_active: true };
+        data = {
+          email: user.email,
+          full_name: "Synthetic owner",
+          tour_completed_at: "2026-01-01",
+          is_active: true,
+        };
       if (p.endsWith("/user_roles")) data = [{ role }];
       if (p.endsWith("/can_write")) data = role === "owner_admin";
       if (p.endsWith("/read_company_receipt_command"))
@@ -64,6 +106,52 @@ const assert = require("node:assert/strict");
         headers: { "content-range": "*/0", "access-control-expose-headers": "content-range" },
       });
     });
+    await page.setViewportSize({ width: 360, height: 840 });
+    await page.goto(origin + "/os/work-orders");
+    const click = async (name) => page.getByRole("button", { name, exact: true }).click();
+    await page.getByLabel("Filter by project").selectOption("p1");
+    await expect(page.getByText("Pool", { exact: true })).toHaveCount(0);
+    await click("Create linked list");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Due date")).toHaveValue("2026-12-14");
+    await click("Save draft");
+    await click("Add materials");
+    assert.equal(fieldLists[0].work_order_id, "o1");
+    assert.equal(fieldLists[0].project_id, "p1");
+    await click("Agent draft");
+    await dialog.locator("textarea").fill('[{"name":"Ivory stone","unit":"sq ft","quantity":600}]');
+    await click("Review materials");
+    await expect(dialog.getByText("600 sq ft")).toBeVisible();
+    assert.equal(fieldLists[0].material_list_items.length, 0);
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await click("Save 1 item");
+    await expect(dialog).toHaveCount(0);
+    await page.getByText("1 material line").click();
+    await expect(page.getByText("Ivory stone")).toBeVisible();
+    await click("Add materials");
+    await dialog.getByLabel("Material", { exact: true }).fill("Sand");
+    await dialog.getByLabel("Quantity").fill("2");
+    await dialog.getByLabel("Unit").fill("bags");
+    await click("Review materials");
+    await click("Save 1 item");
+    await expect(dialog).toHaveCount(0);
+    assert.equal(fieldLists[0].material_list_items.length, 2);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.reload();
+    await click("View lists");
+    await page.getByText("2 material lines").click();
+    await expect(page.getByText("Sand", { exact: true })).toBeVisible();
+    fieldLists[0].client_signed_at = "2026-12-11T00:00:00Z";
+    await page.reload();
+    await click("View lists");
+    await expect(page.getByText("2 material lines")).toBeVisible();
+    await expect(page.getByText("Add materials")).toHaveCount(0);
+    role = "field";
+    await page.reload();
+    await expect(page.getByText("Rear terrace", { exact: true })).toBeVisible();
+    await expect(page.getByText("Create linked list")).toHaveCount(0);
+    role = "owner_admin";
+    console.log("PASS linked draft, review, manual and agent lines, read-only access");
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [view, title] of [
@@ -92,13 +180,20 @@ const assert = require("node:assert/strict");
         console.log("PASS", width, view);
       }
     }
-    for (const [route, heading] of [["work-orders", "Work Orders & Material Lists"], ["payroll", "Crew Timesheets & Payroll"], ["library", "Document Library"], ["messages", "Messages"]]) {
+    for (const [route, heading] of [
+      ["work-orders", "Work Orders & Material Lists"],
+      ["payroll", "Crew Timesheets & Payroll"],
+      ["library", "Document Library"],
+      ["messages", "Messages"],
+    ]) {
       await page.goto(origin + "/os/" + route);
-      await expect(page.getByRole("heading", {name: heading, exact: true}).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
     }
-    await page.getByRole("button", {name: "New conversation"}).click();
+    await page.getByRole("button", { name: "New conversation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    console.log("PASS recovered mobile work orders, payroll, document library and new conversation");
+    console.log(
+      "PASS recovered mobile work orders, payroll, document library and new conversation",
+    );
     role = "field";
     await page.goto(origin + "/os/financials?view=receipt-command");
     await expect(page.getByText(/Company receipt oversight is restricted/)).toBeVisible();

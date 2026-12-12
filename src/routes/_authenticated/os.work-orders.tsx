@@ -1,23 +1,33 @@
+import { FieldMaterialEntry, Materials } from "@/components/os/field-material-entry";
+import { useCanWrite } from "@/lib/os-permissions";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import type { Tables } from "@/integrations/supabase/types";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ClipboardList, PackageCheck, Plus } from "lucide-react";
+import { CalendarDays, ClipboardList, PackageCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/os/work-orders")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Work Orders & Material Lists — DPG OS" },
-      { name: "description", content: "Manage sold-job work orders, material lists, client walkthrough sign-off, and vendor handoff." },
+      {
+        name: "description",
+        content:
+          "Manage sold-job work orders, material lists, client walkthrough sign-off, and vendor handoff.",
+      },
       { property: "og:title", content: "Work Orders & Material Lists — DPG OS" },
-      { property: "og:description", content: "Work orders and material lists for DPG Outdoor Living projects." },
+      {
+        property: "og:description",
+        content: "Work orders and material lists for DPG Outdoor Living projects.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -33,191 +43,480 @@ const STAGES = [
   { value: "assigned_to_coordinator", label: "Assigned to coordinator" },
 ] as const;
 
+type Mode = "orders" | "lists";
+type Order = Tables<"work_orders">;
+const select = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 function WorkOrdersPage() {
   const qc = useQueryClient();
-  const [woTitle, setWoTitle] = useState("");
-  const [woScope, setWoScope] = useState("");
-  const [mlTitle, setMlTitle] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState("");
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const { data: projects = [] } = useQuery({
+  const write = useCanWrite("projects").data === true;
+  const [mode, setMode] = useState<Mode>("orders"),
+    [filter, setFilter] = useState(""),
+    [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<{ mode: Mode; order?: Order } | null>(null),
+    [project, setProject] = useState(""),
+    [saving, setSaving] = useState(false);
+  const projects = useQuery({
     queryKey: ["wo-projects"],
-    queryFn: async () => (await supabase.from("projects").select("id, name").order("name")).data ?? [],
+    queryFn: async () =>
+      (await supabase.from("projects").select("id,name").order("name").throwOnError()).data,
   });
-  const { data: team = [] } = useQuery({
+  const team = useQuery({
     queryKey: ["wo-team"],
-    queryFn: async () => (await supabase.from("profiles").select("id, full_name").order("full_name")).data ?? [],
+    queryFn: async () =>
+      (await supabase.from("profiles").select("id,full_name").order("full_name").throwOnError())
+        .data,
   });
-  const { data: workOrders = [] } = useQuery({
+  const orders = useQuery({
     queryKey: ["work-orders"],
-    queryFn: async () => (await supabase.from("work_orders").select("*").order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("work_orders")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .throwOnError()
+      ).data,
   });
-  const { data: materialLists = [] } = useQuery({
-    queryKey: ["material-lists"],
-    queryFn: async () => (await supabase.from("material_lists").select("*").order("created_at", { ascending: false })).data ?? [],
+  const lists = useQuery({
+    queryKey: ["field-lists"],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("material_lists")
+          .select("*,material_list_items(*)")
+          .order("created_at", { ascending: false })
+          .throwOnError()
+      ).data,
   });
-
-  const nameOf = (id: string | null) => team.find((t) => t.id === id)?.full_name ?? "Unassigned";
-  const projectOf = (id: string | null) => projects.find((p) => p.id === id)?.name ?? "No project";
-
-  async function createWorkOrder() {
-    if (!woTitle.trim()) { toast.error("Enter a work order title."); return; }
+  const queries = [projects, team, orders, lists];
+  const projectName = (id: string | null) =>
+    projects.data?.find((p) => p.id === id)?.name ?? (id ? "Unknown project" : "No project");
+  const owner = (id: string | null) =>
+    team.data?.find((t) => t.id === id)?.full_name ?? "Unassigned";
+  const options = projects.data?.map((p) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  ));
+  function start(order?: Order) {
+    setProject(order?.project_id ?? filter);
+    setDraft(order ? { mode: "lists", order } : { mode });
+  }
+  async function create(form: HTMLFormElement) {
+    if (!draft || !write || saving) return;
+    const data = new FormData(form);
+    const field = (name: string) => String(data.get(name) ?? "").trim();
+    const common = {
+      title: field("title"),
+      project_id: project || null,
+      assigned_to: field("assigned") || null,
+      due_date: field("due") || null,
+    };
+    if (!common.title) {
+      toast.error("Enter a title.");
+      return;
+    }
     setSaving(true);
-    const { error } = await supabase.from("work_orders").insert({
-      work_order_number: `WO-${Date.now().toString().slice(-5)}`,
-      title: woTitle.trim(),
-      scope_summary: woScope.trim(),
-      project_id: selectedProjectId || null,
-      assigned_to: selectedAssigneeId || null,
-    });
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    setWoTitle("");
-    setWoScope("");
-    await qc.invalidateQueries({ queryKey: ["work-orders"] });
-    toast.success("Work order created.");
+    try {
+      if (draft.mode === "orders") {
+        await supabase
+          .from("work_orders")
+          .insert({
+            ...common,
+            scope_summary: field("scope"),
+            work_order_number: "WO-" + crypto.randomUUID().slice(0, 8).toUpperCase(),
+          })
+          .throwOnError();
+      } else {
+        const id = field("order");
+        if (id && !orders.data?.some((o) => o.id === id && o.project_id === common.project_id))
+          throw Error("Project mismatch");
+        await supabase
+          .from("material_lists")
+          .insert({ ...common, work_order_id: id || null })
+          .throwOnError();
+      }
+      await qc.invalidateQueries({
+        queryKey: [draft.mode === "orders" ? "work-orders" : "field-lists"],
+      });
+      setMode(draft.mode);
+      setDraft(null);
+      setFilter(project);
+      setSearch("");
+      toast.success("Draft saved.");
+    } catch {
+      toast.error("Could not confirm the draft. Check the project and try again.");
+    } finally {
+      setSaving(false);
+    }
   }
-
-  async function createMaterialList() {
-    if (!mlTitle.trim()) { toast.error("Enter a material list title."); return; }
+  async function changeStage(list: Tables<"material_lists">, stage: string) {
+    if (!write || saving || list.stage === stage) return;
+    if (
+      !window.confirm(
+        `Record “${STAGES.find((s) => s.value === stage)?.label}” for ${list.title}? Only record completed actions. This does not collect a signature or send an order.`,
+      )
+    )
+      return;
     setSaving(true);
-    const { error } = await supabase.from("material_lists").insert({
-      title: mlTitle.trim(),
-      project_id: selectedProjectId || null,
-      assigned_to: selectedAssigneeId || null,
-    });
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    setMlTitle("");
-    await qc.invalidateQueries({ queryKey: ["material-lists"] });
-    toast.success("Material list created.");
+    try {
+      await supabase
+        .from("material_lists")
+        .update(
+          stage === "client_signed"
+            ? { stage, client_signed_at: new Date().toISOString() }
+            : { stage },
+        )
+        .eq("id", list.id)
+        .eq("stage", list.stage)
+        .select("id")
+        .single()
+        .throwOnError();
+      toast.success("Stage recorded.");
+    } catch {
+      toast.error("Unable to update. Check the current stage.");
+    } finally {
+      setSaving(false);
+      void lists.refetch();
+    }
   }
-
-  async function advanceStage(id: string, stage: string) {
-    const updates =
-      stage === "client_signed"
-        ? { stage, client_signed_at: new Date().toISOString() }
-        : { stage };
-    const { error } = await supabase.from("material_lists").update(updates).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    await qc.invalidateQueries({ queryKey: ["material-lists"] });
-    toast.success("Material list stage updated.");
-  }
-
+  const visible = (r: Order | Tables<"material_lists">) =>
+    (!filter || r.project_id === filter) &&
+    [
+      r.title,
+      projectName(r.project_id),
+      owner(r.assigned_to),
+      "work_order_number" in r
+        ? r.work_order_number
+        : orders.data?.find((o) => o.id === r.work_order_id)?.work_order_number,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
+  const work = orders.data?.filter(visible) ?? [],
+    materials = lists.data?.filter(visible) ?? [];
+  const isOrder = mode === "orders";
+  const meta = (r: Order | Tables<"material_lists">) => (
+    <p className="text-sm text-muted-foreground mt-1">
+      {projectName(r.project_id)} · {owner(r.assigned_to)}
+      {r.due_date && (
+        <span className="mt-2 flex items-center gap-1.5">
+          <CalendarDays className="size-4" aria-hidden="true" />
+          <time dateTime={r.due_date}>
+            Due{" "}
+            {new Date(r.due_date + "T00:00:00").toLocaleDateString("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </time>
+        </span>
+      )}
+    </p>
+  );
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Work Orders & Material Lists</h1>
-        <p className="text-sm text-muted-foreground">
-          Turn sold jobs into field work orders and walkthrough-ready material lists for sales reps, supervisors, and vendors.
-        </p>
+    <main className="mx-auto w-full max-w-4xl space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="border-l-4 border-accent pl-3 text-xl sm:text-2xl font-semibold tracking-tight">
+            Work Orders &amp; Material Lists
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Plan the work, then confirm materials for the walkthrough.
+          </p>
+        </div>
+        {write && (
+          <Button className="min-h-11 rounded-lg w-full sm:w-auto" onClick={() => start()}>
+            <Plus className="size-4" />
+            {isOrder ? "New work order" : "New material list"}
+          </Button>
+        )}
       </header>
-
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-[1fr_2fr] [&>*]:rounded-lg">
         <select
-          className="h-9 rounded-md border bg-background px-3 text-sm"
-          value={selectedProjectId}
-          onChange={(e) => setSelectedProjectId(e.target.value)}
+          className={select}
+          aria-label="Filter by project"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="">Select project (optional)</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
+          <option value="">All projects</option>
+          {options}
         </select>
-        <select
-          className="h-9 rounded-md border bg-background px-3 text-sm"
-          value={selectedAssigneeId}
-          onChange={(e) => setSelectedAssigneeId(e.target.value)}
-        >
-          <option value="">Assign to team member (optional)</option>
-          {team.map((t) => (
-            <option key={t.id} value={t.id}>{t.full_name}</option>
-          ))}
-        </select>
+        <Input
+          type="search"
+          className="h-10"
+          aria-label="Search records"
+          placeholder="Search by title, person or order number"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
-
-      <Tabs defaultValue="work-orders">
-        <TabsList>
-          <TabsTrigger value="work-orders">
-            <ClipboardList className="mr-1.5 h-4 w-4" /> Work Orders ({workOrders.length})
-          </TabsTrigger>
-          <TabsTrigger value="material-lists">
-            <PackageCheck className="mr-1.5 h-4 w-4" /> Material Lists ({materialLists.length})
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="work-orders" className="space-y-4 pt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">New work order</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 sm:flex-row">
-              <Input placeholder="Work order title" value={woTitle} onChange={(e) => setWoTitle(e.target.value)} />
-              <Input placeholder="Scope summary" value={woScope} onChange={(e) => setWoScope(e.target.value)} />
-              <Button disabled={saving} onClick={() => void createWorkOrder()}>
-                <Plus className="mr-1.5 h-4 w-4" /> Create
-              </Button>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            {workOrders.map((wo) => (
-              <Card key={wo.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-base">{wo.work_order_number} · {wo.title}</CardTitle>
-                    <Badge variant="secondary">{wo.status}</Badge>
+      <div className="flex gap-4 border-b">
+        {(["orders", "lists"] as const).map((m) => (
+          <button
+            key={m}
+            aria-pressed={mode === m}
+            className="flex items-center gap-1.5 border-b-2 border-transparent py-3 text-sm font-medium text-muted-foreground aria-pressed:border-accent aria-pressed:text-foreground"
+            onClick={() => setMode(m)}
+          >
+            {m === "orders" ? (
+              <>
+                <ClipboardList className="hidden size-4 sm:block" />
+                Work orders{" "}
+                <span className="rounded-full bg-muted px-2 text-xs">{work.length}</span>
+              </>
+            ) : (
+              <>
+                <PackageCheck className="hidden size-4 sm:block" />
+                Material lists{" "}
+                <span className="rounded-full bg-muted px-2 text-xs">{materials.length}</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+      {queries.some((q) => q.isError) ? (
+        <div role="alert">
+          Some records could not load.{" "}
+          <Button variant="outline" onClick={() => queries.forEach((q) => void q.refetch())}>
+            Retry
+          </Button>
+        </div>
+      ) : queries.some((q) => q.isPending) ? (
+        <p role="status">Loading project records…</p>
+      ) : !(isOrder ? work : materials).length ? (
+        <div className="py-12 text-center text-sm text-muted-foreground">
+          {search || filter ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFilter("");
+                setSearch("");
+              }}
+            >
+              No matches · Clear filters
+            </Button>
+          ) : isOrder ? (
+            "No work orders yet."
+          ) : (
+            "No lists yet. Start one from a work order or create a separate list."
+          )}
+        </div>
+      ) : (
+        <div className="divide-y rounded-xl border bg-card [overflow-wrap:anywhere]">
+          {isOrder
+            ? work.map((o) => (
+                <article key={o.id} className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {o.work_order_number}
+                    <Badge className="capitalize rounded-full" variant="secondary">
+                      {o.status.replaceAll("_", " ")}
+                    </Badge>
                   </div>
-                  <CardDescription>{projectOf(wo.project_id)} · Assigned to {nameOf(wo.assigned_to)}</CardDescription>
-                </CardHeader>
-                {wo.scope_summary && <CardContent className="text-sm text-muted-foreground">{wo.scope_summary}</CardContent>}
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="material-lists" className="space-y-4 pt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">New material list</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 sm:flex-row">
-              <Input placeholder="Material list title" value={mlTitle} onChange={(e) => setMlTitle(e.target.value)} />
-              <Button disabled={saving} onClick={() => void createMaterialList()}>
-                <Plus className="mr-1.5 h-4 w-4" /> Create
-              </Button>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            {materialLists.map((ml) => (
-              <Card key={ml.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-base">{ml.title}</CardTitle>
-                    <Badge>{STAGES.find((s) => s.value === ml.stage)?.label ?? ml.stage}</Badge>
+                  <div>
+                    <h2 className="text-lg font-semibold">{o.title}</h2>
+                    {meta(o)}
                   </div>
-                  <CardDescription>{projectOf(ml.project_id)} · Owner: {nameOf(ml.assigned_to)}</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-1.5">
-                  {STAGES.map((s) => (
-                    <Button
-                      key={s.value}
-                      size="sm"
-                      variant={ml.stage === s.value ? "default" : "outline"}
-                      onClick={() => void advanceStage(ml.id, s.value)}
-                    >
-                      {s.label}
-                    </Button>
+                  {o.scope_summary && (
+                    <p className="text-sm whitespace-pre-wrap">{o.scope_summary}</p>
+                  )}
+                  <div className="flex gap-2 flex-wrap">
+                    {lists.data?.some((l) => l.work_order_id === o.id) && (
+                      <Button
+                        className="min-h-10 rounded-lg"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearch(o.work_order_number);
+                          setMode("lists");
+                        }}
+                      >
+                        View lists
+                      </Button>
+                    )}
+                    {write && (
+                      <Button
+                        className="min-h-10 rounded-lg"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => start(o)}
+                      >
+                        <ClipboardList className="size-4 text-accent" />
+                        Create linked list
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))
+            : materials.map((l) => {
+                const linked = orders.data?.find((o) => o.id === l.work_order_id);
+                return (
+                  <article key={l.id} className="p-5 space-y-4">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <Badge className="capitalize rounded-full" variant="secondary">
+                        {STAGES.find((s) => s.value === l.stage)?.label ?? l.stage}
+                      </Badge>
+                      {linked?.work_order_number}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold">{l.title}</h2>
+                      {meta(l)}
+                    </div>
+                    {l.material_list_items.length > 0 ? (
+                      <details>
+                        <summary className="cursor-pointer text-sm font-medium">
+                          {l.material_list_items.length}{" "}
+                          {l.material_list_items.length === 1 ? "material line" : "material lines"}
+                        </summary>
+                        <Materials
+                          items={[...l.material_list_items].sort(
+                            (a, b) => a.sort_order - b.sort_order,
+                          )}
+                        />
+                      </details>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No materials recorded.</p>
+                    )}
+                    {write && (
+                      <div className="flex flex-wrap gap-3 items-center">
+                        {l.stage === "draft" && !l.client_signed_at && (
+                          <FieldMaterialEntry
+                            list={l}
+                            project={projectName(l.project_id)}
+                            items={l.material_list_items}
+                          />
+                        )}
+                        <details>
+                          <summary className="text-sm cursor-pointer text-muted-foreground">
+                            Record stage
+                          </summary>
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {STAGES.filter(
+                              (s) =>
+                                s.value !== l.stage &&
+                                !(
+                                  l.client_signed_at &&
+                                  ["draft", "ready_for_walkthrough", "client_signed"].includes(
+                                    s.value,
+                                  )
+                                ),
+                            ).map((s) => (
+                              <Button
+                                key={s.value}
+                                disabled={saving}
+                                className="min-h-10 rounded-lg"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => changeStage(l, s.value)}
+                              >
+                                {s.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </details>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+        </div>
+      )}
+      <Dialog
+        open={!!draft}
+        onOpenChange={(v) => {
+          if (!v && !saving) setDraft(null);
+        }}
+      >
+        {draft && (
+          <DialogContent className="w-[calc(100%-1rem)] max-h-[90dvh] overflow-y-auto rounded-xl [&>*]:min-w-0">
+            <DialogTitle>
+              New {draft.mode === "orders" ? "work order" : "material list"}
+            </DialogTitle>
+            <DialogDescription>
+              {draft.order
+                ? "Project and assignment copied from " + draft.order.work_order_number
+                : "Start with a title. Add the details you know."}
+            </DialogDescription>
+            <form
+              className="grid gap-4 text-sm [&>label]:grid [&>label]:gap-1 [&>label]:min-w-0"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void create(e.currentTarget);
+              }}
+            >
+              <label>
+                Title
+                <Input
+                  name="title"
+                  required
+                  defaultValue={draft.order ? draft.order.title + " materials" : ""}
+                />
+              </label>
+              <label>
+                Project
+                <select
+                  className={select}
+                  value={project}
+                  disabled={!!draft.order}
+                  onChange={(e) => setProject(e.target.value)}
+                >
+                  <option value="">No project yet</option>
+                  {options}
+                </select>
+              </label>
+              {draft.mode === "orders" ? (
+                <label>
+                  Scope
+                  <Textarea
+                    name="scope"
+                    placeholder="Work area, tasks and completion requirements"
+                  />
+                </label>
+              ) : (
+                <label>
+                  Work order
+                  <select
+                    className={select}
+                    name="order"
+                    key={project}
+                    defaultValue={draft.order?.id ?? ""}
+                  >
+                    <option value="">Separate list</option>
+                    {orders.data
+                      ?.filter((o) => o.project_id === (project || null))
+                      .map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.work_order_number} · {o.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Assigned to
+                <select
+                  className={select}
+                  name="assigned"
+                  defaultValue={draft.order?.assigned_to ?? ""}
+                >
+                  <option value="">Unassigned</option>
+                  {team.data?.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.full_name}
+                    </option>
                   ))}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
-    </div>
+                </select>
+              </label>
+              <label>
+                Due date
+                <Input type="date" name="due" defaultValue={draft.order?.due_date ?? ""} />
+              </label>
+              <Button disabled={saving || !write}>{saving ? "Saving…" : "Save draft"}</Button>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
+    </main>
   );
 }
