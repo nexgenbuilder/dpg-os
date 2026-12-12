@@ -74,7 +74,7 @@ begin
     r.id review_id,coalesce(r.revision,0) revision,coalesce(r.decision,'pending') status,r.note,r.execution
    from dpg_agent_private.cost_documents d left join lateral
     (select * from dpg_agent_private.cost_reviews where document_id=d.id order by revision desc limit 1) r on true
-   where strpos(lower(concat_ws(' ',d.filename,d.batch_id,d.kind,d.project_id,r.proposal->>'supplier',r.proposal->>'reference',r.decision)),term)>0
+   where strpos(lower(concat_ws(' ',d.id,d.filename,d.batch_id,d.kind,d.project_id,r.proposal->>'supplier',r.proposal->>'reference',r.decision)),term)>0
    order by d.created_at desc,d.id limit 20 offset skip
   ) t;
  elsif mode='review' then

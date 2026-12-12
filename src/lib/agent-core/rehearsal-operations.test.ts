@@ -195,3 +195,27 @@ it("requires materials and finance scopes for literal purchase evidence and reje
  expect((await executeGrantedRead(registry,grant,"search_purchase_evidence",input,audit)).status).toBe("completed");
  expect(query).toHaveBeenCalledWith(expect.stringContaining("search_purchase_evidence"),[key.credentialId,key.digest,input.start_date,input.end_date,"pavers","","",0]);
 });
+
+it("cost desk requires scoped read and draft paths and blocks owner decisions",async()=>{
+ const key=createAgentCredential();
+ const query=vi.fn(async()=>[{payload:{status:"pending"}}]);
+ const registry=rehearsalOperations({query} as unknown as MetadataSql,key.token);
+ const grant={employeeId:"owner",connectionId:"connection",scopes:full};
+ const audit=vi.fn(async()=>{});
+ const read={mode:"queue",query:"",document_id:"",offset:0};
+ const proposal={request_id:"synthetic-case",document_id:"11111111-1111-4111-8111-111111111111",revision:0,
+  supplier:"Synthetic Yard",vendor_id:"",reference:"A",currency:"USD",date:"2026-01-01",total:"2",adjustment:"0",rationale:"Needs matching",
+  lines:[{locator:"row 1",description:"Demo",sku:"ABC",quantity:"1",unit:"EA",unit_price:"2",amount:"2",material_id:"",factor:"1",canonical_unit:"EA",conversion_basis:""}]};
+ for(const scope of ["finance.read","materials.read","projects.read","estimating.read"]){
+  const restricted={...grant,scopes:full.filter(s=>s!==scope)};
+  expect((await executeGrantedRead(registry,restricted,"read_cost_workspace",read,audit)).status).toBe("rejected");
+ }
+ expect((await executeGrantedRead(registry,grant,"read_cost_workspace",{...read,mode:"approve_rate"},audit)).status).toBe("rejected");
+ expect((await executeGrantedDraft(registry,{...grant,scopes:base},"propose_cost_mapping",proposal,audit)).status).toBe("rejected");
+ expect((await executeGrantedDraft(registry,grant,"propose_cost_mapping",{...proposal,decision:"approved"},audit)).status).toBe("rejected");
+ expect(query).not.toHaveBeenCalled();
+ expect((await executeGrantedRead(registry,grant,"read_cost_workspace",read,audit)).status).toBe("completed");
+ const saved=await executeGrantedDraft(registry,grant,"propose_cost_mapping",proposal,audit);
+ expect(saved.status).toBe("completed");
+ expect(query).toHaveBeenLastCalledWith(expect.stringContaining("propose_cost_mapping"),[key.credentialId,key.digest,saved.executionId,expect.any(String)]);
+});
