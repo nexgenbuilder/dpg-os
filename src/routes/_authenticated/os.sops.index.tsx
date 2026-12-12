@@ -9,9 +9,15 @@ export const Route = createFileRoute("/_authenticated/os/sops/")({
   head: () => ({
     meta: [
       { title: "Portal SOPs — DPG OS" },
-      { name: "description", content: "Step-by-step operating procedures and screenshots for every feature in DPG OS." },
+      {
+        name: "description",
+        content: "Step-by-step operating procedures and screenshots for every feature in DPG OS.",
+      },
       { property: "og:title", content: "Portal SOPs — DPG OS" },
-      { property: "og:description", content: "Step-by-step operating procedures and screenshots for every feature in DPG OS." },
+      {
+        property: "og:description",
+        content: "Step-by-step operating procedures and screenshots for every feature in DPG OS.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -96,17 +102,21 @@ function SopsIndexPage() {
               params={{ slug: guide.slug }}
               className="group flex flex-col overflow-hidden rounded-xl border border-[var(--os-border)] bg-[var(--os-surface)] transition hover:border-accent"
             >
-              <div className="aspect-[16/10] w-full overflow-hidden border-b border-[var(--os-border)] bg-muted">
-                <img
-                  src={guide.screenshot}
-                  alt={`${guide.title} screen`}
-                  className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
-                />
-              </div>
+              {guide.screenshot && (
+                <div className="aspect-[16/10] w-full overflow-hidden border-b border-[var(--os-border)] bg-muted">
+                  <img
+                    src={guide.screenshot}
+                    alt={`${guide.title} screen`}
+                    className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
+                  />
+                </div>
+              )}
               <div className="flex flex-1 flex-col p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <OsPill label={guide.category} tone="muted" />
-                  <span className="text-[11px] text-muted-foreground">{guide.steps.length} steps</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {guide.steps.length} steps
+                  </span>
                 </div>
                 <h2 className="text-base font-semibold text-foreground group-hover:text-accent">
                   {guide.title}

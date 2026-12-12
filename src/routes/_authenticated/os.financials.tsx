@@ -1,5 +1,8 @@
-import {CompanyReceiptCommand} from "@/components/os/company-receipt-command";
-import {loadEffectiveExpenseCosts,assertExpenseCostCoverage} from "@/lib/effective-expense-costs";
+import { CompanyReceiptCommand } from "@/components/os/company-receipt-command";
+import {
+  loadEffectiveExpenseCosts,
+  assertExpenseCostCoverage,
+} from "@/lib/effective-expense-costs";
 import { WorkforcePanel } from "@/components/os/workforce-panel";
 import { ReceiptIntake } from "@/components/os/receipt-intake";
 import { ExpenseProjectAssignment } from "@/components/os/expense-project-assignment";
@@ -9,7 +12,6 @@ import { readCompleteRows } from "@/lib/agent-core/complete-rows";
 import { calcProjectPortfolio } from "@/lib/estimating/calc";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 
 import { OsFinancialRecordButton } from "@/components/os/os-financial-record";
 import { ExpensesPanel } from "@/components/os/expenses-panel";
@@ -36,7 +38,15 @@ export const Route = createFileRoute("/_authenticated/os/financials")({
   validateSearch: (search: Record<string, unknown>): { view?: string } => {
     const view = search["view"];
     return typeof view === "string" &&
-      ["overview", "invoices", "payments", "expenses", "margins", "workforce", "receipt-command"].includes(view)
+      [
+        "overview",
+        "invoices",
+        "payments",
+        "expenses",
+        "margins",
+        "workforce",
+        "receipt-command",
+      ].includes(view)
       ? { view }
       : {};
   },
@@ -48,29 +58,72 @@ export const Route = createFileRoute("/_authenticated/os/financials")({
 
 function FinancialsPage() {
   const { view } = Route.useSearch();
-  const [tab, setTab] = useState(view ?? "overview");
-  useEffect(() => {
-    setTab(view ?? "overview");
-  }, [view]);
+  const navigate = Route.useNavigate();
+  const tab = view ?? "overview";
+  return (
+    <>
+      <OsPageHeader eyebrow="Operations" title="Financials" />
+      <OsTabs
+        tabs={[
+          { id: "overview", label: "Overview" },
+          { id: "invoices", label: "Invoices" },
+          { id: "payments", label: "Payments" },
+          { id: "expenses", label: "Expenses" },
+          { id: "receipt-command", label: "Receipt command center" },
+          { id: "workforce", label: "Payroll & workforce" },
+          { id: "margins", label: "Project margins" },
+        ]}
+        active={tab}
+        onChange={(view) => void navigate({ search: { view } })}
+      />
 
+      {tab === "workforce" ? <WorkforcePanel /> : <FinanceReports tab={tab} />}
+    </>
+  );
+}
+
+function FinanceReports({ tab }: { tab: string }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["os-financials"],
     queryFn: async () => {
-      const [projects, changeOrders, invoices, payments, expenses, contacts, effectiveCosts] = await Promise.all([
-        supabase
-          .from("projects")
-          .select("id, project_code, name, contract_value, estimated_cost, status"),
-        loadChangeOrderBudgetRows(),
-        readCompleteRows((from, to) => supabase.from("invoices").select("*", { count: "exact" }).order("issue_date", { ascending: false }).order("id").range(from, to)),
-        readCompleteRows((from, to) => supabase.from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false }).order("id").range(from, to)),
-        readCompleteRows((from,to)=>supabase.from("expenses").select("*",{count:"exact"}).eq("approval_status","approved").order("expense_date",{ascending:false}).order("id").range(from,to)),
-        supabase.from("contacts").select("id, first_name, last_name"),
-        loadEffectiveExpenseCosts(supabase),
-      ]);
+      const [projects, changeOrders, invoices, payments, expenses, contacts, effectiveCosts] =
+        await Promise.all([
+          supabase
+            .from("projects")
+            .select("id, project_code, name, contract_value, estimated_cost, status"),
+          loadChangeOrderBudgetRows(),
+          readCompleteRows((from, to) =>
+            supabase
+              .from("invoices")
+              .select("*", { count: "exact" })
+              .order("issue_date", { ascending: false })
+              .order("id")
+              .range(from, to),
+          ),
+          readCompleteRows((from, to) =>
+            supabase
+              .from("payments")
+              .select("*", { count: "exact" })
+              .order("payment_date", { ascending: false })
+              .order("id")
+              .range(from, to),
+          ),
+          readCompleteRows((from, to) =>
+            supabase
+              .from("expenses")
+              .select("*", { count: "exact" })
+              .eq("approval_status", "approved")
+              .order("expense_date", { ascending: false })
+              .order("id")
+              .range(from, to),
+          ),
+          supabase.from("contacts").select("id, first_name, last_name"),
+          loadEffectiveExpenseCosts(supabase),
+        ]);
       for (const result of [projects, contacts]) {
         if (result.error) throw result.error;
       }
-      assertExpenseCostCoverage(expenses,effectiveCosts);
+      assertExpenseCostCoverage(expenses, effectiveCosts);
       const projMap = new Map((projects.data ?? []).map((p) => [p.id, p]));
       const people = new Map(
         (contacts.data ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`]),
@@ -105,8 +158,8 @@ function FinancialsPage() {
   const contracted = portfolio.contracted;
   const ledger = reconcileInvoices(data?.invoices ?? [], data?.payments ?? []);
   const { invoiced, collected, outstanding } = ledger;
-  const balanceById = new Map(ledger.issued.map(i => [i.id, i.balance]));
-  const invoiceProject = new Map((data?.invoices ?? []).map(i => [i.id, i.project_id]));
+  const balanceById = new Map(ledger.issued.map((i) => [i.id, i.balance]));
+  const invoiceProject = new Map((data?.invoices ?? []).map((i) => [i.id, i.project_id]));
   const expenseTotal = portfolio.recordedCost;
   const projectedProfit = portfolio.projectedProfit;
 
@@ -118,19 +171,15 @@ function FinancialsPage() {
   ).sort((a, b) => b[1] - a[1]);
   const maxCat = byCategory[0]?.[1] ?? 1;
 
-  const overdue = overdueInvoices(ledger.issued, new Date().toISOString().slice(0,10));
+  const overdue = overdueInvoices(ledger.issued, new Date().toISOString().slice(0, 10));
 
   return (
     <>
-      <OsPageHeader
-        eyebrow="Operations"
-        title="Financials"
-        subtitle="Operational money movement — contracts, invoices, payments, costs and margin. Not a general ledger."
-      />
-
-      <div className="mb-6">
-        <ExpensesPanel />
-      </div>
+      {tab === "expenses" && (
+        <div className="mb-6">
+          <ExpensesPanel />
+        </div>
+      )}
 
       {!data?.schemaReady ? (
         <OsCard className="mb-5 border-accent/40">
@@ -161,23 +210,8 @@ function FinancialsPage() {
         />
       </div>
 
-      <OsTabs
-        tabs={[
-          { id: "overview", label: "Overview" },
-          { id: "invoices", label: "Invoices" },
-          { id: "payments", label: "Payments" },
-          { id: "expenses", label: "Expenses" },
-          { id: "receipt-command", label: "Receipt command center" },
-          { id: "workforce", label: "Payroll & workforce" },
-          { id: "margins", label: "Project margins" },
-        ]}
-        active={tab}
-        onChange={setTab}
-      />
-
-      {tab === "receipt-command" ? <CompanyReceiptCommand/> : null}
-      {tab === "workforce" ? <WorkforcePanel/> : null}
-      {tab === "overview" ? <FinancialExceptionReview/> : null}
+      {tab === "receipt-command" ? <CompanyReceiptCommand /> : null}
+      {tab === "overview" ? <FinancialExceptionReview /> : null}
 
       {tab === "overview" ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -312,7 +346,7 @@ function FinancialsPage() {
         </OsCard>
       ) : null}
 
-      {tab === "expenses" ? <ReceiptIntake/> : null}
+      {tab === "expenses" ? <ReceiptIntake /> : null}
 
       {tab === "expenses" ? (
         <OsCard className="overflow-x-auto p-0">
@@ -322,7 +356,22 @@ function FinancialsPage() {
                 <td className="px-4 py-3 text-foreground">{e.vendor}</td>
                 <td className="px-4 py-3 text-muted-foreground">{e.category}</td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  {data?.effectiveCosts.some(c=>c.expense_id===e.id&&c.allocation_revision>0)?data.effectiveCosts.filter(c=>c.expense_id===e.id).map(c=><div key={c.id}>{c.project_id?(data.projMap.get(c.project_id)?.name??"Unavailable project"):"Company"} · {money(c.amount)}</div>):e.project_id?(data?.projMap.get(e.project_id)?.name??"—"):"Company"}
+                  {data?.effectiveCosts.some(
+                    (c) => c.expense_id === e.id && c.allocation_revision > 0,
+                  )
+                    ? data.effectiveCosts
+                        .filter((c) => c.expense_id === e.id)
+                        .map((c) => (
+                          <div key={c.id}>
+                            {c.project_id
+                              ? (data.projMap.get(c.project_id)?.name ?? "Unavailable project")
+                              : "Company"}{" "}
+                            · {money(c.amount)}
+                          </div>
+                        ))
+                    : e.project_id
+                      ? (data?.projMap.get(e.project_id)?.name ?? "—")
+                      : "Company"}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{shortDate(e.expense_date)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{e.payment_method ?? "—"}</td>
@@ -330,7 +379,14 @@ function FinancialsPage() {
                   {money(Number(e.amount ?? 0))}
                 </td>
                 <td>
-                  <div className="flex flex-wrap gap-2"><OsFinancialRecordButton kind="expenses" id={e.id} />{!data?.effectiveCosts.some(c=>c.expense_id===e.id&&c.allocation_revision>0)&&<ExpenseProjectAssignment expenseId={e.id} currentProject={e.project_id}/>}</div>
+                  <div className="flex flex-wrap gap-2">
+                    <OsFinancialRecordButton kind="expenses" id={e.id} />
+                    {!data?.effectiveCosts.some(
+                      (c) => c.expense_id === e.id && c.allocation_revision > 0,
+                    ) && (
+                      <ExpenseProjectAssignment expenseId={e.id} currentProject={e.project_id} />
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -356,7 +412,9 @@ function FinancialsPage() {
               const summary = portfolio.rows.find((r) => r.projectId === p.id)!;
               const contract = summary.currentContract;
               const paid = (data?.payments ?? [])
-                .filter((x) => (x.invoice_id ? invoiceProject.get(x.invoice_id) : x.project_id) === p.id)
+                .filter(
+                  (x) => (x.invoice_id ? invoiceProject.get(x.invoice_id) : x.project_id) === p.id,
+                )
                 .reduce((s, x) => s + Number(x.amount ?? 0), 0);
               const cost = summary.recordedCost;
               const profit = summary.projectedProfit;

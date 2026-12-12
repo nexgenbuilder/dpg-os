@@ -8,7 +8,6 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
-  Clock,
   DollarSign,
   FileSignature,
   FileText,
@@ -118,12 +117,6 @@ export const navGroups: NavGroup[] = [
       { label: "Materials", to: "/os/materials", icon: Package, roles: ESTIMATING_ROLES },
       { label: "Labor & subcontractors", to: "/os/labor", icon: Wrench, roles: ESTIMATING_ROLES },
       {
-        label: "Payroll & Timesheets",
-        to: "/os/payroll",
-        icon: Clock,
-        roles: ["owner_admin", "admin", "accounting", "project_manager"],
-      },
-      {
         label: "Financials",
         to: "/os/financials",
         icon: DollarSign,
@@ -159,8 +152,18 @@ export const navGroups: NavGroup[] = [
         icon: FileText,
         roles: ["owner_admin", "admin", "business_development", "accounting"],
       },
-      { label: "Automation Center", to: "/os/automations", icon: Workflow, roles: ["owner_admin", "admin"] },
-      { label: "Team & Permissions", to: "/os/admin", icon: Settings, roles: ["owner_admin", "admin"] },
+      {
+        label: "Automation Center",
+        to: "/os/automations",
+        icon: Workflow,
+        roles: ["owner_admin", "admin"],
+      },
+      {
+        label: "Team & Permissions",
+        to: "/os/admin",
+        icon: Settings,
+        roles: ["owner_admin", "admin"],
+      },
     ],
   },
 ];

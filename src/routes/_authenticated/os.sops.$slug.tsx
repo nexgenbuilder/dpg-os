@@ -36,7 +36,10 @@ function SopDetailPage() {
     return (
       <OsCard>
         <OsEmpty message="That SOP guide could not be found." />
-        <Link to="/os/sops" className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
+        <Link
+          to="/os/sops"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"
+        >
           <ArrowLeft className="h-4 w-4" /> Back to all SOPs
         </Link>
       </OsCard>
@@ -65,7 +68,10 @@ function SopDetailPage() {
   return (
     <>
       <div className="mb-4">
-        <Link to="/os/sops" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-accent">
+        <Link
+          to="/os/sops"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-accent"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> All Portal SOPs
         </Link>
       </div>
@@ -98,13 +104,15 @@ function SopDetailPage() {
         <OsPill label={`Who can use it: ${guide.audience}`} tone="muted" />
       </div>
 
-      <div className="mb-6 overflow-hidden rounded-xl border border-[var(--os-border)] bg-muted">
-        <img
-          src={guide.screenshot}
-          alt={`${guide.title} screenshot`}
-          className="w-full object-cover object-top"
-        />
-      </div>
+      {guide.screenshot && (
+        <div className="mb-6 overflow-hidden rounded-xl border border-[var(--os-border)] bg-muted">
+          <img
+            src={guide.screenshot}
+            alt={`${guide.title} screenshot`}
+            className="w-full object-cover object-top"
+          />
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-3">
         <OsCard className="lg:col-span-2">

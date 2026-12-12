@@ -336,6 +336,10 @@ const assert = require("node:assert/strict");
           await expect(page.getByText("Choose 1–31 valid calendar days.")).toBeVisible();
         } else if (view === "workforce") {
           await page.getByLabel("Employee name").fill("Synthetic crew");
+          await page.getByLabel("Hourly wage (USD)").fill("25");
+          await page.getByLabel("Employer costs (%)").fill("18");
+          await expect(page.getByText("$29.50/hr", { exact: true })).toBeVisible();
+          await page.getByLabel("Employer costs (%)").fill("101");
           await expect(page.getByRole("button", { name: "Add employee" })).toBeDisabled();
         } else {
           const count = await page.getByRole("button", { name: "Remove line" }).count();
@@ -351,11 +355,13 @@ const assert = require("node:assert/strict");
     }
     for (const [route, heading] of [
       ["work-orders", "Work Orders & Material Lists"],
-      ["payroll", "Crew Timesheets & Payroll"],
+      ["payroll", "Payroll & workforce"],
       ["library", "Document Library"],
       ["messages", "Messages"],
     ]) {
       await page.goto(origin + "/os/" + route);
+      if (route === "payroll")
+        await expect(page).toHaveURL(origin + "/os/financials?view=workforce");
       await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
     }
     await page.getByRole("button", { name: "New conversation" }).click();

@@ -11,10 +11,6 @@ export const TOUR_COPY: Record<string, { summary: string; tip: string }> = {
     summary: "Find issues preventing the next step on a job.",
     tip: "Identify who can resolve the issue and what evidence they need.",
   },
-  "/os/payroll": {
-    summary: "Review scheduled time and actual hours for each project.",
-    tip: "Compare planned and confirmed hours. Never assume a scheduled shift was worked.",
-  },
   "/os/library": {
     summary: "Find reference material for your work.",
     tip: "Check the source and revision before relying on a document.",
@@ -91,8 +87,8 @@ export const TOUR_COPY: Record<string, { summary: string; tip: string }> = {
     tip: "Rate updates keep historical bids intact while new bids use current rates.",
   },
   "/os/financials": {
-    summary: "Track invoices, customer payments, project expenses and past-due balances.",
-    tip: "Review overdue invoices here or from your Home briefing.",
+    summary: "Track invoices, customer payments, expenses, balances and payroll.",
+    tip: "Open Payroll & workforce to compare scheduled and confirmed hours. Never assume a scheduled shift was worked.",
   },
   "/os/reports": {
     summary: "Read-only pipeline, estimating and project performance summaries.",
