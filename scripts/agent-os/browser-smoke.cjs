@@ -51,6 +51,18 @@ const assert = require("node:assert/strict");
       if (u.origin !== "http://127.0.0.1:54321") return route.abort();
       const p = u.pathname;
       let data = [];
+      if (p.endsWith("/crew_map_sites"))
+        data = [
+          {
+            id: "p1",
+            city: "Lafayette",
+            property_id: "fixture-property",
+            status: "ACTIVE",
+            latitude: null,
+            longitude: null,
+            revision: 0,
+          },
+        ];
       if (p.endsWith("/projects"))
         data = [
           { id: "p1", name: "Cedar Court" },
@@ -196,7 +208,13 @@ const assert = require("node:assert/strict");
         };
       return route.fulfill({
         json: data,
-        headers: { "content-range": "*/0", "access-control-expose-headers": "content-range" },
+        headers: {
+          "content-range":
+            Array.isArray(data) && data.length
+              ? "0-" + (data.length - 1) + "/" + data.length
+              : "*/0",
+          "access-control-expose-headers": "content-range",
+        },
       });
     });
     await page.setViewportSize({ width: 360, height: 840 });
@@ -343,6 +361,10 @@ const assert = require("node:assert/strict");
           await days.nth(12).click();
           await page.getByRole("button", { name: "Week", exact: true }).click();
           await expect(days).toHaveCount(7);
+          await page.getByRole("button", { name: /Job-site map/ }).click();
+          await expect(page.getByText(/Approximate city center/)).toBeVisible();
+          await page.getByRole("button", { name: "Plan crew here" }).click();
+          await expect(page.getByLabel("Project for selected assignments")).toHaveValue("p1");
           await page.getByLabel("Employee name").fill("Synthetic crew");
           await page.getByLabel("Hourly wage (USD)").fill("25");
           await page.getByLabel("Employer costs (%)").fill("18");

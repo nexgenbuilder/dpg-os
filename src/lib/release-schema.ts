@@ -78,6 +78,7 @@ type PendingTables = {
   }, { period_id: string; expense_id: string; reviewed_expense: Json; note: string }>;
 };
 type PendingViews = {
+  crew_map_sites: View<{id:string;city:string|null;property_id:string|null;status:string;revision:number;latitude:number|null;longitude:number|null}>;
   expense_project_cost_rows: View<{
     id: string; expense_id: string; project_id: string | null; amount: number;
     vendor: string; category: string; expense_date: string; receipt_url: string | null;
@@ -99,6 +100,7 @@ type PostArgs = {
   _category: string; _duplicate_ack: boolean;
 };
 type PendingFunctions = {
+  record_crew_site_pin: Rpc<{_project:string;_property:string;_city:string;_revision:number;_latitude:number|null;_longitude:number|null},number>;
   ask_personal_agent: Rpc<{action: string; p: Json}, Json>;
   record_field_fulfillment: Rpc<{p_item:string;p_revision:number;p_kind:string;p_quantity:string;p_reference:string;p_review:string}, Json>;
   field_supply_plan: Rpc<{p_list:string; p_offset:number}, Json>;

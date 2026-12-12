@@ -1,3 +1,4 @@
+import { CrewSiteMap } from "./crew-site-map";
 import { SavedCrews } from "./saved-crews";
 import { Link } from "@tanstack/react-router";
 import { calendarDates, changeMonth, crewDay } from "@/lib/crew-calendar";
@@ -208,6 +209,21 @@ export function WorkforceWeek({ userId, anchor, roster, projects, onDay }: Props
             Count below each date shows assigned people. Pick a date to review job sites and select
             that day for scheduling.
           </p>
+          <CrewSiteMap
+            userId={userId}
+            date={focus}
+            projectNames={projectNames}
+            names={names}
+            sites={day.sites}
+            disabled={busy}
+            plan={(id) => {
+              setProject(id);
+              setSelectedDates([focus]);
+              setNotice("");
+              batch.reset();
+              document.getElementById("plan-site-crew")?.scrollIntoView({ block: "start" });
+            }}
+          />
           <div className="rounded-lg border p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>
@@ -260,6 +276,7 @@ export function WorkforceWeek({ userId, anchor, roster, projects, onDay }: Props
               />
             </div>
           )}
+          <div id="plan-site-crew" className="scroll-mt-24" />
           <SavedCrews
             userId={userId}
             people={active}
